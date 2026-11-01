@@ -1684,7 +1684,6 @@ class Cowboy_MCP_OAuth {
         if ( $hub && '' === ( $src['resource'] ?? '' ) ) {
             self::authorize_fatal( __( 'This connection request is for a different address than this site\'s MCP endpoint. Check the server URL in your AI app.', 'cowboy-mcp' ) );
         }
-        $hub_request = $hub ? Cowboy_MCP_Hub::parse_request( sanitize_text_field( wp_unslash( $src['hub_request'] ?? '' ) ) ) : [];
 
         // Validate client + redirect_uri BEFORE trusting them for any redirect.
         // Verify only: this runs for unauthenticated visitors and must not write.
@@ -1797,8 +1796,11 @@ class Cowboy_MCP_OAuth {
         // (this also clears any token that outlived its row — see resolve_client()).
         $client  = $cimd ? $client : ( self::resolve_client( $client_id, true ) ?? $client );
         $clients = get_option( self::CLIENTS_OPTION, [] );
-        // A repeat Hub consent starts from the connection it would replace.
-        $live = $hub ? self::live_hub_row( $client_id ) : null;
+        // A repeat Hub consent starts from the connection it would replace, and only there does
+        // hub_request count. It is an open URL parameter: a crafted link must not change what a
+        // first connection preselects, offers or records.
+        $live        = $hub ? self::live_hub_row( $client_id ) : null;
+        $hub_request = null === $live ? [] : Cowboy_MCP_Hub::parse_request( sanitize_text_field( wp_unslash( $src['hub_request'] ?? '' ) ) );
 
         if ( $is_post ) {
             if ( ! isset( $_POST['_wpnonce'] )

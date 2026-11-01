@@ -80,7 +80,7 @@ class Cowboy_MCP_Hub {
     public static function workspace_name( string $name ): string {
         $name = sanitize_text_field( html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
         $name = (string) preg_replace( '/(?:&#?\w+;|[\p{C}\p{Zl}\p{Zp}\s])+/u', ' ', $name );
-        $name = trim( function_exists( 'mb_substr' ) ? mb_substr( $name, 0, self::NAME_MAX ) : substr( $name, 0, self::NAME_MAX ) );
+        $name = trim( mb_substr( $name, 0, self::NAME_MAX ) );
         return '' === $name ? __( '(no name)', 'cowboy-mcp' ) : $name;
     }
 
@@ -98,7 +98,7 @@ class Cowboy_MCP_Hub {
             'key_label' => (string) ( $row['client_name'] ?? '' ),
             'tool'      => 'hub_consent',
             'args'      => [
-                'changed'      => [ 'power_mode' => true ],
+                'changed'      => [ 'power_mode' => [ 'from' => false, 'to' => true ] ],
                 'hub_approval' => [ 'approved_by' => wp_get_current_user()->user_login, 'approved_at' => gmdate( 'c' ) ],
                 'cimd_url'     => (string) ( $row['cimd_url'] ?? '' ),
             ],
@@ -118,41 +118,41 @@ class Cowboy_MCP_Hub {
      * headers. A mail failure must never stop the Approve.
      */
     public static function notify_admin( array $row, string $access ): void {
-        $site = sanitize_text_field( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
-        switch ( $access ) {
-            case 'full':
-                $level = __( 'Full access', 'cowboy-mcp' );
-                break;
-            case 'custom':
-                /* translators: %d: number of tools the connection may use */
-                $level = sprintf( __( 'Custom (%d tools)', 'cowboy-mcp' ), count( (array) ( $row['tool_scope']['allowed_tools'] ?? [] ) ) );
-                break;
-            default:
-                $level = __( 'Read only', 'cowboy-mcp' );
-        }
-        $settings = get_option( 'cowboy_mcp_settings', [] );
-        $message  = implode( "\n", [
-            /* translators: %s: site name */
-            sprintf( __( 'A Cowboy Hub workspace now has access to %s.', 'cowboy-mcp' ), $site ),
-            '',
-            /* translators: %s: workspace name, chosen by the workspace */
-            sprintf( __( 'Workspace: "%s"', 'cowboy-mcp' ), self::workspace_name( (string) ( $row['client_name'] ?? '' ) ) ),
-            /* translators: %s: access level */
-            sprintf( __( 'Access: %s', 'cowboy-mcp' ), $level ),
-            /* translators: %s: Yes or No */
-            sprintf( __( 'Can manage Cowboy MCP settings: %s', 'cowboy-mcp' ), empty( $row['manage_settings'] ) ? __( 'No', 'cowboy-mcp' ) : __( 'Yes', 'cowboy-mcp' ) ),
-            /* translators: %s: On or Off */
-            sprintf( __( 'Power mode on this site: %s', 'cowboy-mcp' ), empty( $settings['power_mode'] ) ? __( 'Off', 'cowboy-mcp' ) : __( 'On', 'cowboy-mcp' ) ),
-            /* translators: %s: WordPress username */
-            sprintf( __( 'Approved by: %s', 'cowboy-mcp' ), wp_get_current_user()->user_login ),
-            /* translators: %s: date and time */
-            sprintf( __( 'Time: %s', 'cowboy-mcp' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) . ' T' ) ),
-            '',
-            __( 'The workspace chose its own name. Cowboy Hub has not checked it.', 'cowboy-mcp' ),
-            __( 'To remove this access, open this page and click Revoke:', 'cowboy-mcp' ),
-            admin_url( 'options-general.php?page=cowboy-mcp' ),
-        ] );
         try {
+            $site = sanitize_text_field( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
+            switch ( $access ) {
+                case 'full':
+                    $level = __( 'Full access', 'cowboy-mcp' );
+                    break;
+                case 'custom':
+                    /* translators: %d: number of tools the connection may use */
+                    $level = sprintf( __( 'Custom (%d tools)', 'cowboy-mcp' ), count( (array) ( $row['tool_scope']['allowed_tools'] ?? [] ) ) );
+                    break;
+                default:
+                    $level = __( 'Read only', 'cowboy-mcp' );
+            }
+            $settings = get_option( 'cowboy_mcp_settings', [] );
+            $message  = implode( "\n", [
+                /* translators: %s: site name */
+                sprintf( __( 'A Cowboy Hub workspace now has access to %s.', 'cowboy-mcp' ), $site ),
+                '',
+                /* translators: %s: workspace name, chosen by the workspace */
+                sprintf( __( 'Workspace: "%s"', 'cowboy-mcp' ), self::workspace_name( (string) ( $row['client_name'] ?? '' ) ) ),
+                /* translators: %s: access level */
+                sprintf( __( 'Access: %s', 'cowboy-mcp' ), $level ),
+                /* translators: %s: Yes or No */
+                sprintf( __( 'Can manage Cowboy MCP settings: %s', 'cowboy-mcp' ), empty( $row['manage_settings'] ) ? __( 'No', 'cowboy-mcp' ) : __( 'Yes', 'cowboy-mcp' ) ),
+                /* translators: %s: On or Off */
+                sprintf( __( 'Power mode on this site: %s', 'cowboy-mcp' ), empty( $settings['power_mode'] ) ? __( 'Off', 'cowboy-mcp' ) : __( 'On', 'cowboy-mcp' ) ),
+                /* translators: %s: WordPress username */
+                sprintf( __( 'Approved by: %s', 'cowboy-mcp' ), wp_get_current_user()->user_login ),
+                /* translators: %s: date and time */
+                sprintf( __( 'Time: %s', 'cowboy-mcp' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) . ' T' ) ),
+                '',
+                __( 'The workspace chose its own name. Cowboy Hub has not checked it.', 'cowboy-mcp' ),
+                __( 'To remove this access, open this page and click Revoke:', 'cowboy-mcp' ),
+                admin_url( 'options-general.php?page=cowboy-mcp' ),
+            ] );
             /* translators: %s: site name */
             $sent = wp_mail( (string) get_option( 'admin_email' ), sprintf( __( 'Cowboy Hub connected to %s', 'cowboy-mcp' ), $site ), $message );
         } catch ( \Throwable $e ) {
