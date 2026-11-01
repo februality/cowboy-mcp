@@ -299,6 +299,10 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 5. About tab - what Cowboy MCP does, with links to the project site and source.
 6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full or read-only access; no access is granted until you approve it as an administrator.
 
+== External services ==
+
+**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. Nothing about your site is sent beyond the request itself. The Hub is a service of cowboymcp.com: [Terms of service](https://cowboymcp.com/terms) and [Privacy policy](https://cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
+
 == Changelog ==
 
 = 1.7.6 =
