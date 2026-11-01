@@ -37,13 +37,15 @@ class Cowboy_MCP_Hub {
         return is_array( $s ) && ! empty( $s['enabled'] );
     }
 
-    /** Master switch on and the Hub switch not turned off (absent means on). */
-    public static function connections_on(): bool {
-        if ( ! self::master_on() ) {
-            return false;
-        }
+    /** The Hub switch alone, whatever the master switch says: absent means on. */
+    public static function switch_on(): bool {
         $s = get_option( 'cowboy_mcp_settings', [] );
         return ! is_array( $s ) || ! array_key_exists( 'hub_connections', $s ) || (bool) $s['hub_connections'];
+    }
+
+    /** Master switch on and the Hub switch not turned off. */
+    public static function connections_on(): bool {
+        return self::master_on() && self::switch_on();
     }
 
     public static function trust_active(): bool {
@@ -65,6 +67,17 @@ class Cowboy_MCP_Hub {
 
     public static function hub_open(): bool {
         return self::connections_on() && self::trust_active() && self::at_domain_root();
+    }
+
+    /** Ends every Hub connection, rows and tokens. Nothing dormant is left to come back. */
+    public static function revoke_all(): int {
+        $revoked = 0;
+        foreach ( get_option( Cowboy_MCP_OAuth::CLIENTS_OPTION, [] ) as $row_key => $row ) {
+            if ( is_array( $row ) && self::is_hub_row( $row ) && Cowboy_MCP_OAuth::revoke_connection( (string) $row_key ) ) {
+                $revoked++;
+            }
+        }
+        return $revoked;
     }
 
     /** The authorize parameter hub_request: the words this build knows, deduped, in a fixed order. */

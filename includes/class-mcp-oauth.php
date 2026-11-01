@@ -35,6 +35,7 @@ class Cowboy_MCP_OAuth {
     const MAX_REDIRECT_URIS    = 10;  // VS Code registers six; leave headroom
     const MAX_REDIRECT_URI_LEN = 512;
     const REGISTER_RATE_LIMIT  = 20;  // per IP per minute; its own bucket, never the auth-failure one
+    const HUB_RATE_LIMIT       = 20;  // per IP per minute, token and revoke together; its own bucket too
     /**
      * Safety lock: registration only answers while an administrator has "New
      * connections" switched on (Connections tab button; auto-off after 30 minutes;
@@ -894,6 +895,29 @@ class Cowboy_MCP_OAuth {
         return false;
     }
 
+    /** Whether this Hub workspace has a connection row here. */
+    private static function hub_row_exists( string $client_id ): bool {
+        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $row ) {
+            if ( is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) && $row['cimd_url'] === $client_id ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The gate a connection answers to: a Hub row to the Hub's switches, any other row to Browser sign-in. */
+    private static function connection_gate_open( string $row_key ): bool {
+        $row = get_option( self::CLIENTS_OPTION, [] )[ $row_key ] ?? null;
+        return is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) ? Cowboy_MCP_Hub::connections_on() : self::is_enabled();
+    }
+
+    /** Whether an access token's own connection may authenticate at all. The token itself is checked by validate_access_token(). */
+    public static function token_gate_open( string $token ): bool {
+        $id     = explode( '.', substr( $token, strlen( 'cmcp_at_' ) ), 2 )[0];
+        $tokens = get_option( self::TOKENS_OPTION, [] );
+        return self::connection_gate_open( (string) ( $tokens[ $id ]['client_id'] ?? '' ) );
+    }
+
     /* ── Tokens ────────────────────────────────────────────── */
 
     private static function revoke_token_record( string $access_id ): void {
@@ -971,7 +995,7 @@ class Cowboy_MCP_OAuth {
     /**
      * Issue an access+refresh token pair bound to a user, client, and audience.
      *
-     * @return array{access_token:string,refresh_token:string,expires_in:int,scope:?string}
+     * @return array{access_token:string,refresh_token:string,expires_in:int,scope:?string,cowboy_grant?:array}
      */
     /**
      * @param bool $rotated True when issued by redeeming a refresh token (the client was
@@ -982,7 +1006,12 @@ class Cowboy_MCP_OAuth {
         $now = time();
 
         $row   = get_option( self::CLIENTS_OPTION, [] )[ $client_id ] ?? [];
-        $scope = self::clamp_scope( $scope, is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) && ! empty( $row['manage_settings'] ) );
+        $hub   = is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row );
+        $scope = self::clamp_scope( $scope, $hub && ! empty( $row['manage_settings'] ) );
+        if ( $hub ) {
+            // A Hub connection's scope is its row's, whatever was asked for, and a clamp never adds a word.
+            $scope = empty( $row['manage_settings'] ) ? 'mcp' : 'mcp mcp:settings';
+        }
 
         $at_id     = self::random_id();
         $at_secret = self::random_secret();
@@ -1020,12 +1049,20 @@ class Cowboy_MCP_OAuth {
         ];
         update_option( self::REFRESH_OPTION, $refresh, false );
 
-        return [
+        $issued = [
             'access_token'  => 'cmcp_at_' . $at_id . '.' . $at_secret,
             'refresh_token' => 'cmcp_rt_' . $rt_id . '.' . $rt_secret,
             'expires_in'    => self::ACCESS_TTL,
             'scope'         => $scope,
         ];
+        if ( $hub ) {
+            $issued['cowboy_grant'] = [
+                'access_level'    => (string) ( $row['tool_scope']['mode'] ?? 'full' ),
+                'manage_settings' => ! empty( $row['manage_settings'] ),
+                'power_mode'      => Cowboy_MCP_Security::power_mode_enabled(),
+            ];
+        }
+        return $issued;
     }
 
     /**
@@ -1101,7 +1138,7 @@ class Cowboy_MCP_OAuth {
      * Exchange a refresh token for a new pair, rotating (single-use) the old one.
      * Reuse of an already-used refresh token revokes the whole connection.
      *
-     * @return array{access_token:string,refresh_token:string,expires_in:int,scope:?string}|WP_Error
+     * @return array{access_token:string,refresh_token:string,expires_in:int,scope:?string,cowboy_grant?:array}|WP_Error
      */
     public static function rotate_refresh_token( string $token, string $client_id ): array|WP_Error {
         if ( ! str_starts_with( $token, 'cmcp_rt_' ) ) {
@@ -1124,6 +1161,10 @@ class Cowboy_MCP_OAuth {
         }
         if ( $client_id !== '' && ! self::row_belongs_to( (string) $rec['client_id'], $client_id ) ) {
             return new WP_Error( 'invalid_grant', 'Client mismatch.' );
+        }
+        // Before anything that burns or revokes: a closed gate leaves the token exactly as it was.
+        if ( ! self::connection_gate_open( (string) $rec['client_id'] ) ) {
+            return new WP_Error( 'invalid_grant', 'This connection is not enabled.' );
         }
         if ( time() > (int) $rec['expires'] ) {
             unset( $refresh[ $id ] );
@@ -1253,6 +1294,43 @@ class Cowboy_MCP_OAuth {
             return (int) $t['last_used'];
         }
         return ( $t['rotated'] ?? true ) ? (int) ( $t['created'] ?? 0 ) : 0;
+    }
+
+    /**
+     * This Approve reached a token, so it is now the workspace's connection and every row
+     * approved before it goes. Never at Approve: an abandoned Approve must not cut off a
+     * working connection. A later Approve stays, so its code still works; row order is
+     * approval order. Hub only: other metadata-document apps share one id across users.
+     */
+    private static function mark_hub_exchange( string $row_key, string $cimd_url ): void {
+        $clients = get_option( self::CLIENTS_OPTION, [] );
+        $clients[ $row_key ]['exchanged'] = time();
+        update_option( self::CLIENTS_OPTION, $clients, false );
+        foreach ( $clients as $key => $row ) {
+            if ( (string) $key === $row_key ) {
+                break;
+            }
+            if ( is_array( $row ) && (string) ( $row['cimd_url'] ?? '' ) === $cimd_url ) {
+                self::revoke_connection( (string) $key );
+            }
+        }
+    }
+
+    /** The row key behind a stored access or refresh token, once its secret is proven. */
+    private static function row_for_token( string $token ): ?string {
+        if ( str_starts_with( $token, 'cmcp_at_' ) ) {
+            $store = get_option( self::TOKENS_OPTION, [] );
+        } elseif ( str_starts_with( $token, 'cmcp_rt_' ) ) {
+            $store = get_option( self::REFRESH_OPTION, [] );
+        } else {
+            return null;
+        }
+        $parts = explode( '.', substr( $token, strlen( 'cmcp_at_' ) ), 2 );
+        $rec   = $store[ $parts[0] ] ?? null;
+        if ( count( $parts ) !== 2 || ! is_array( $rec ) || ! hash_equals( (string) $rec['secret_hash'], hash( 'sha256', $parts[1] ) ) ) {
+            return null;
+        }
+        return (string) $rec['client_id'];
     }
 
     public static function revoke_connection( string $client_id ): bool {
@@ -1421,6 +1499,11 @@ class Cowboy_MCP_OAuth {
             'callback'            => [ __CLASS__, 'handle_token' ],
             'permission_callback' => '__return_true',
         ] );
+        register_rest_route( 'cowboy-mcp/v1', '/oauth/revoke', [
+            'methods'             => 'POST',
+            'callback'            => [ __CLASS__, 'handle_revoke' ],
+            'permission_callback' => '__return_true',
+        ] );
     }
 
     /* ── Dynamic Client Registration (RFC 7591) ────────────── */
@@ -1565,7 +1648,23 @@ class Cowboy_MCP_OAuth {
     /* ── Token endpoint ────────────────────────────────────── */
 
     public static function handle_token( WP_REST_Request $request ) {
-        if ( ! self::is_enabled() ) {
+        $client_id = sanitize_text_field( $request->get_param( 'client_id' ) );
+
+        // A Hub id answers only to the Hub's rules, so Browser sign-in has no effect on it either way.
+        if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
+            $limited = self::hub_rate_limited();
+            if ( null !== $limited ) {
+                return $limited;
+            }
+            if ( ! Cowboy_MCP_Hub::switch_on() || ! self::hub_row_exists( $client_id ) ) {
+                // The answer the Hub reads as a revoke, and the truth: there is no connection here.
+                return self::rest_error( 'invalid_client', 'Unknown client. Register again.', 401 );
+            }
+            if ( ! Cowboy_MCP_Hub::master_on() ) {
+                // A pause, not a revoke: the Hub keeps its tokens. Nothing is read, so no code or token is used up.
+                return self::rest_error( 'hub_paused', 'Cowboy MCP is turned off on this site for now.', 503 );
+            }
+        } elseif ( ! self::is_enabled() ) {
             return self::rest_error( 'oauth_disabled', 'OAuth connector is not enabled.', 404 );
         }
         $grant = sanitize_text_field( (string) $request->get_param( 'grant_type' ) );
@@ -1575,6 +1674,32 @@ class Cowboy_MCP_OAuth {
             'refresh_token'      => self::token_refresh( $request ),
             default              => self::rest_error( 'unsupported_grant_type', 'Unsupported grant_type.', 400 ),
         };
+    }
+
+    /** The Hub's per-IP budget, shared by the token and revoke routes. A 429 once it is spent. */
+    private static function hub_rate_limited(): ?WP_REST_Response {
+        $client_ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+        if ( $client_ip === '' || Cowboy_MCP_Auth::check_rate_limit( 'hub_' . md5( $client_ip ), self::HUB_RATE_LIMIT ) ) {
+            return null;
+        }
+        $resp = self::rest_error( 'too_many_requests', 'Too many requests. Try again in a minute.', 429 );
+        $resp->header( 'Retry-After', '60' );
+        return $resp;
+    }
+
+    /** One body for the exchange and the refresh. cowboy_grant comes from a Hub row only. */
+    private static function token_response( array $t ): WP_REST_Response {
+        $body = [
+            'access_token'  => $t['access_token'],
+            'token_type'    => 'Bearer',
+            'expires_in'    => $t['expires_in'],
+            'refresh_token' => $t['refresh_token'],
+            'scope'         => $t['scope'],
+        ];
+        if ( isset( $t['cowboy_grant'] ) ) {
+            $body['cowboy_grant'] = $t['cowboy_grant'];
+        }
+        return self::rest_json( $body );
     }
 
     private static function token_authorization_code( WP_REST_Request $request ) {
@@ -1616,14 +1741,11 @@ class Cowboy_MCP_OAuth {
             return self::rest_error( 'invalid_grant', 'This connection was revoked before the code was exchanged.', 400 );
         }
 
-        $t = self::issue_tokens( (int) $ctx['user_id'], $row_key, (string) $ctx['aud'], (string) $ctx['scope'] );
-        return self::rest_json( [
-            'access_token'  => $t['access_token'],
-            'token_type'    => 'Bearer',
-            'expires_in'    => $t['expires_in'],
-            'refresh_token' => $t['refresh_token'],
-            'scope'         => $t['scope'],
-        ] );
+        if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
+            self::mark_hub_exchange( $row_key, $client_id );
+        }
+
+        return self::token_response( self::issue_tokens( (int) $ctx['user_id'], $row_key, (string) $ctx['aud'], (string) $ctx['scope'] ) );
     }
 
     private static function token_refresh( WP_REST_Request $request ) {
@@ -1638,13 +1760,33 @@ class Cowboy_MCP_OAuth {
         if ( is_wp_error( $t ) ) {
             return self::rest_error( 'invalid_grant', $t->get_error_message(), 400 );
         }
-        return self::rest_json( [
-            'access_token'  => $t['access_token'],
-            'token_type'    => 'Bearer',
-            'expires_in'    => $t['expires_in'],
-            'refresh_token' => $t['refresh_token'],
-            'scope'         => $t['scope'],
-        ] );
+        return self::token_response( $t );
+    }
+
+    /* ── Token revocation (RFC 7009), Hub tokens only ──────── */
+
+    /**
+     * The token holder lets go of its own connection: the row and all its tokens, so a
+     * repeat consent cannot start from it. No switch gates this, a paused site included,
+     * since it only ever removes access. One refusal for every miss, so nothing can be
+     * probed through it. RFC 7009 would answer 200 to those; here they are refused.
+     */
+    public static function handle_revoke( WP_REST_Request $request ) {
+        $client_id = sanitize_text_field( $request->get_param( 'client_id' ) );
+        if ( ! Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
+            return self::rest_error( 'invalid_request', 'Not a Cowboy Hub token.', 400 );
+        }
+        $limited = self::hub_rate_limited();
+        if ( null !== $limited ) {
+            return $limited;
+        }
+        $row_key = self::row_for_token( sanitize_text_field( $request->get_param( 'token' ) ) );
+        $row     = get_option( self::CLIENTS_OPTION, [] )[ (string) $row_key ] ?? null;
+        if ( ! is_array( $row ) || ! Cowboy_MCP_Hub::is_hub_row( $row ) || $row['cimd_url'] !== $client_id ) {
+            return self::rest_error( 'invalid_request', 'Not a Cowboy Hub token.', 400 );
+        }
+        self::revoke_connection( (string) $row_key );
+        return self::rest_json( [ 'revoked' => true ] );
     }
 
     /* ── Authorize + consent ───────────────────────────────── */

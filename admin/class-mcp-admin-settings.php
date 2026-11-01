@@ -36,7 +36,7 @@ class Cowboy_MCP_Admin_Settings {
                 <h2><?php esc_html_e( 'Connections', 'cowboy-mcp' ); ?></h2>
                 <div class="cmcp-card">
                     <?php
-                    self::switch_row( 'cmcp-hub', 'cowboy_mcp_hub_connections', $on( 'hub_connections', true ), __( 'Cowboy Hub connections', 'cowboy-mcp' ), esc_html__( 'Lets Cowboy Hub connect to this site after you approve it. Turn this off to cut the Hub off.', 'cowboy-mcp' ) );
+                    self::switch_row( 'cmcp-hub', 'cowboy_mcp_hub_connections', $on( 'hub_connections', true ), __( 'Cowboy Hub connections', 'cowboy-mcp' ), esc_html__( 'Lets Cowboy Hub connect to this site after you approve it. Turning this off ends every Hub connection. They do not come back when you turn it on again.', 'cowboy-mcp' ) );
                     ?>
                     <input type="hidden" name="cowboy_mcp_hub_connections_shown" value="1">
                     <?php
