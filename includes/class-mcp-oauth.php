@@ -97,6 +97,8 @@ class Cowboy_MCP_OAuth {
     const SIGNED_PREFIX = 'cmcp_client_s1_';
     const SIGNED_MAX_ID = 255; // whole id; longer registrations keep the legacy random id
     const SIGNED_SIG_LEN = 16; // bytes of HMAC-SHA256 kept (128-bit tag)
+    /** Advertised only. A scope string grants nothing: mcp:settings comes from the consent tick alone. */
+    const SCOPES_SUPPORTED = [ 'mcp', 'mcp:settings' ];
 
     /** Populated by validate_access_token() so Cowboy_MCP_Auth can log the connection. */
     public static array $last_token_context = [];
@@ -420,9 +422,14 @@ class Cowboy_MCP_OAuth {
     /**
      * Whether a redirect_uri may receive an authorization code from this site.
      * Only ever loosened by the site's own administrator — never by a registrant.
+     * The Hub's callback passes only as a pair with a Hub $client_id, so registration,
+     * which passes a URI alone, cannot use it.
      */
-    public static function redirect_uri_allowed( string $uri ): bool {
+    public static function redirect_uri_allowed( string $uri, string $client_id = '' ): bool {
         if ( self::is_native_redirect_uri( $uri ) ) {
+            return true;
+        }
+        if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) && Cowboy_MCP_Hub::is_hub_redirect( $uri ) ) {
             return true;
         }
         $scheme = strtolower( (string) wp_parse_url( $uri, PHP_URL_SCHEME ) );
@@ -508,11 +515,15 @@ class Cowboy_MCP_OAuth {
      * Trust policy (draft §6.4, MCP "Trust Policies"): a metadata document is fetched only
      * from a vendor that publishes one (CIMD_DOCUMENT_HOSTS) or an administrator-added host,
      * or from any host when the administrator has turned the allowlist off. Never loopback.
+     * The Hub is not a host here: only its exact document address, passed as $client_id, gets through.
      */
-    public static function cimd_host_allowed( string $host ): bool {
+    public static function cimd_host_allowed( string $host, string $client_id = '' ): bool {
         $host = strtolower( trim( $host, '[]' ) );
         if ( $host === '' || in_array( $host, self::LOOPBACK_HOSTS, true ) ) {
             return false;
+        }
+        if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
+            return true;
         }
         if ( ! self::redirect_allowlist_enabled() ) {
             return true;
@@ -546,7 +557,7 @@ class Cowboy_MCP_OAuth {
             return new WP_Error( 'cimd_id', 'Not a client metadata URL.' );
         }
         $host = (string) wp_parse_url( $url, PHP_URL_HOST );
-        if ( ! self::cimd_host_allowed( $host ) ) {
+        if ( ! self::cimd_host_allowed( $host, $url ) ) {
             return new WP_Error( 'cimd_host', $host );
         }
         /**
@@ -1311,13 +1322,11 @@ class Cowboy_MCP_OAuth {
 
     /**
      * Serve the root-level OAuth paths that cannot live under /wp-json/:
-     * the two .well-known discovery docs and the interactive /authorize page.
-     * Matched against the raw request path so it is permalink-independent.
+     * the two .well-known discovery docs, the Hub's door and the interactive /authorize page.
+     * Matched against the raw request path so it is permalink-independent, which also keeps
+     * a subdirectory site out: its paths carry the prefix, so nothing here matches them.
      */
     public static function handle_root_requests(): void {
-        if ( ! self::is_enabled() ) {
-            return;
-        }
         $uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
         $path = wp_parse_url( $uri, PHP_URL_PATH );
         if ( ! is_string( $path ) || $path === '' ) {
@@ -1325,13 +1334,39 @@ class Cowboy_MCP_OAuth {
         }
         $path = untrailingslashit( $path );
 
+        // These two decide for themselves, so the Hub gets in while Browser sign-in is off.
+        if ( $path === '/cowboy-mcp-oauth/hub' ) {
+            self::render_hub_door();
+        } elseif ( $path === '/cowboy-mcp-oauth/authorize' ) {
+            self::handle_authorize();
+        }
+
+        // Unserved while Browser sign-in is off: another OAuth plugin may answer these.
+        if ( ! self::is_enabled() ) {
+            return;
+        }
         if ( $path === '/.well-known/oauth-protected-resource' ) {
             self::render_protected_resource_metadata();
         } elseif ( $path === '/.well-known/oauth-authorization-server' ) {
             self::render_as_metadata();
-        } elseif ( $path === '/cowboy-mcp-oauth/authorize' ) {
-            self::handle_authorize();
         }
+    }
+
+    /** Discovery for Cowboy Hub only. No version, and nothing here advertises sign-in to other apps. */
+    private static function render_hub_door(): void {
+        if ( ! Cowboy_MCP_Hub::hub_open() ) {
+            self::emit_json( [ 'error' => 'not_found' ], 404 );
+        }
+        $issuer = self::issuer();
+        self::emit_json( [
+            'issuer'                 => $issuer,
+            'resource'               => self::resource_url(),
+            'authorization_endpoint' => $issuer . '/cowboy-mcp-oauth/authorize',
+            'token_endpoint'         => rest_url( 'cowboy-mcp/v1/oauth/token' ),
+            'revocation_endpoint'    => rest_url( 'cowboy-mcp/v1/oauth/revoke' ),
+            'scopes_supported'       => self::SCOPES_SUPPORTED,
+            'cowboy_hub'             => true,
+        ] );
     }
 
     public static function render_protected_resource_metadata(): void {
@@ -1339,7 +1374,7 @@ class Cowboy_MCP_OAuth {
             'resource'                 => self::resource_url(),
             'authorization_servers'    => [ self::issuer() ],
             'bearer_methods_supported' => [ 'header' ],
-            'scopes_supported'         => [ 'mcp' ],
+            'scopes_supported'         => self::SCOPES_SUPPORTED,
             'resource_documentation'   => 'https://cowboymcp.com',
         ] );
     }
@@ -1355,7 +1390,7 @@ class Cowboy_MCP_OAuth {
             'grant_types_supported'                 => [ 'authorization_code', 'refresh_token' ],
             'code_challenge_methods_supported'      => [ 'S256' ],
             'token_endpoint_auth_methods_supported' => [ 'none' ],
-            'scopes_supported'                      => [ 'mcp' ],
+            'scopes_supported'                      => self::SCOPES_SUPPORTED,
             // Client ID Metadata Documents (MCP spec; replaces DCR for Claude Code, Codex, mcp-remote …).
             'client_id_metadata_document_supported' => true,
             // RFC 9207: `iss` is sent on every authorization response (clients that see this flag reject responses without it).
@@ -1603,10 +1638,6 @@ class Cowboy_MCP_OAuth {
     /* ── Authorize + consent ───────────────────────────────── */
 
     public static function handle_authorize(): void {
-        if ( ! self::is_enabled() ) {
-            self::authorize_fatal( __( 'The OAuth connector is not enabled on this site.', 'cowboy-mcp' ) );
-        }
-
         // The consent screen hands out administrator access on one click: never frameable.
         header( 'X-Frame-Options: DENY' );
         header( "Content-Security-Policy: frame-ancestors 'none'" );
@@ -1627,13 +1658,30 @@ class Cowboy_MCP_OAuth {
         $scope        = sanitize_text_field( wp_unslash( $src['scope'] ?? 'mcp' ) );
         $resource     = esc_url_raw( wp_unslash( $src['resource'] ?? self::resource_url() ), [ 'https', 'http' ] );
 
+        // The gate, on the same values everything below uses. A Hub id answers only to the
+        // Hub's rules, so Browser sign-in has no effect on them either way. Every other
+        // client needs Browser sign-in.
+        $hub     = Cowboy_MCP_Hub::is_hub_client( $client_id );
+        $allowed = $hub
+            ? Cowboy_MCP_Hub::hub_open() && Cowboy_MCP_Hub::is_hub_redirect( $redirect_uri )
+            : self::is_enabled();
+        if ( ! $allowed ) {
+            self::authorize_fatal( __( 'The OAuth connector is not enabled on this site.', 'cowboy-mcp' ) );
+        }
+        // The Hub cannot see a dropped resource at its callback, so the default above is not for it.
+        if ( $hub && '' === ( $src['resource'] ?? '' ) ) {
+            self::authorize_fatal( __( 'This connection request is for a different address than this site\'s MCP endpoint. Check the server URL in your AI app.', 'cowboy-mcp' ) );
+        }
+
         // Validate client + redirect_uri BEFORE trusting them for any redirect.
         // Verify only: this runs for unauthenticated visitors and must not write.
         $client   = self::resolve_client( $client_id );
         $adopting = false;
         // Client ID Metadata Document: the id is the https URL of a document the vendor
         // hosts. Its identity is fetched below, only once an administrator is logged in.
-        $cimd = ( null === $client || ! empty( $client['cimd'] ) ) && self::is_cimd_client_id( $client_id );
+        // A Hub id is always one: no stored row stands in for its document, and the
+        // rescue branch below is out of reach.
+        $cimd = $hub || ( ( null === $client || ! empty( $client['cimd'] ) ) && self::is_cimd_client_id( $client_id ) );
         if ( null === $client && ! $cimd ) {
             // Rescue: an id this site cannot verify (registered before 1.6.8, then lost to
             // a database overwrite). It may be adopted on an administrator's Approve,
@@ -1721,7 +1769,7 @@ class Cowboy_MCP_OAuth {
         // Checked here, not only at registration: a client registered before this list
         // existed (or before an administrator removed a host) must not be usable either.
         // Error page, never a redirect - the destination is the very thing in question.
-        if ( ! self::redirect_uri_allowed( $redirect_uri ) ) {
+        if ( ! self::redirect_uri_allowed( $redirect_uri, $client_id ) ) {
             self::authorize_fatal( sprintf(
                 /* translators: %s: host name the app asked to be sent back to */
                 __( 'This connection would send you to %s, which is not an allowed destination on this site. If you trust that app, an administrator can add its host under Settings > Cowboy MCP > Settings > Browser sign-in.', 'cowboy-mcp' ),

@@ -53,7 +53,15 @@ class Cowboy_MCP_Hub {
         return $now < self::HUB_TRUST_UNTIL;
     }
 
+    /**
+     * A site in a subdirectory shares its origin with its neighbours, and OAuth here works
+     * from the origin alone. Read raw: language plugins filter home_url() per request.
+     */
+    public static function at_domain_root(): bool {
+        return '' === untrailingslashit( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ) );
+    }
+
     public static function hub_open(): bool {
-        return self::connections_on() && self::trust_active();
+        return self::connections_on() && self::trust_active() && self::at_domain_root();
     }
 }
