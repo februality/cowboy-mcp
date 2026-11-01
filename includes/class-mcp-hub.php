@@ -29,10 +29,10 @@ class Cowboy_MCP_Hub {
         return isset( $row['cimd_url'] ) && is_string( $row['cimd_url'] ) && self::is_hub_client( $row['cimd_url'] );
     }
 
-    /** The master Enabled switch. */
+    /** The master Enabled switch, read the way the MCP gate reads it: absent or unreadable means off. */
     public static function master_on(): bool {
         $s = get_option( 'cowboy_mcp_settings', [] );
-        return ! is_array( $s ) || ! array_key_exists( 'enabled', $s ) || (bool) $s['enabled'];
+        return is_array( $s ) && ! empty( $s['enabled'] );
     }
 
     /** Master switch on and the Hub switch not turned off (absent means on). */
