@@ -145,15 +145,18 @@ return [
                 return new WP_Error( 'settings_refused', 'The change could not be written to the audit log, so nothing was changed.', [ 'code' => -32603 ] );
             }
 
-            $done     = true;
-            $settings = get_option( 'cowboy_mcp_settings', [] );
-            $settings = is_array( $settings ) ? $settings : [];
-            $writes   = array_diff_key( $changed, [ 'access_level' => true ] );
+            $done   = true;
+            $writes = array_diff_key( $changed, [ 'access_level' => true ] );
             if ( $writes ) {
+                // Only this call's keys, merged onto the row as it is now, not as this request found it.
+                $stored = Cowboy_MCP_OAuth::stored_option( 'cowboy_mcp_settings' );
+                $stored = is_array( $stored ) ? $stored : [];
+                $next   = $stored;
                 foreach ( $writes as $key => $change ) {
-                    $settings[ 'undo_journal' === $key ? 'undo_enabled' : $key ] = $change['to'];
+                    $next[ 'undo_journal' === $key ? 'undo_enabled' : $key ] = $change['to'];
                 }
-                $done = update_option( 'cowboy_mcp_settings', $settings );
+                // update_option() also answers false for an unchanged value, which is no failure.
+                $done = $next === $stored || update_option( 'cowboy_mcp_settings', $next );
                 Cowboy_MCP_Tools::reset_settings_cache();
             }
             // This connection's row only. Tokens stay; its next request reads the new level.
@@ -161,6 +164,9 @@ return [
                 $done = Cowboy_MCP_OAuth::update_connection_scope( (string) $context['client_id'], [ 'mode' => 'read_only' ] ) && $done;
             }
             Cowboy_MCP_Audit_Log::set_result( $log_id, $done ? 'success' : 'error' );
+            if ( ! $done ) {
+                return new WP_Error( 'settings_refused', 'The change could not be saved. Read the settings to see what applied.', [ 'code' => -32603 ] );
+            }
 
             return [ 'changed' => $changed, 'unchanged' => $plan['unchanged'], 'settings' => cowboy_mcp_guardrails() ];
         },

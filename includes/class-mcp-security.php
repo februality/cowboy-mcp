@@ -20,6 +20,12 @@ class Cowboy_MCP_Security {
         'upload_path', 'upload_url_path',
     ];
 
+    /** Cowboy's own settings and credential rows, which an option_name LIKE may not reach. */
+    private const GUARDED_OPTIONS = [
+        'cowboy_mcp_settings', 'cowboy_mcp_api_keys', 'cowboy_mcp_oauth_clients',
+        'cowboy_mcp_oauth_tokens', 'cowboy_mcp_oauth_refresh', 'cowboy_mcp_oauth_blocked',
+    ];
+
     /** Dangerous SQL operations, keyed by detection pattern. Applied to the wp_cli `db query`/`db search` escape hatch. */
     private const SQL_BLOCKED = [
         '/\bDROP\s+DATABASE\b/i'           => 'DROP DATABASE',
@@ -608,24 +614,93 @@ class Cowboy_MCP_Security {
     /**
      * Normalize SQL for detection only (never for execution): strip comments and
      * collapse whitespace so blocklist regexes can't be evaded with `DROP/**​/TABLE`.
+     *
+     * Reads quotes the way MySQL does: a `#` or `--` inside a string is text, and
+     * stripping it would hide the live SQL after it. `--` opens a comment only before
+     * whitespace or the end, so `5--1 WHERE …` stays in the scanned text. MySQL EXECUTES
+     * the body of a comment opened with `/*!`, `/*!NNNNN` or MariaDB's `/*M!`, so those
+     * bodies stay too: the version number is ignored on purpose, since we do not know
+     * the server version, and scanning a body the server might skip only over-blocks,
+     * which is the safe direction. An unclosed comment stays, for the same reason.
+     *
+     * Quotes follow the default sql_mode. Under NO_BACKSLASH_ESCAPES, `\'` closes a
+     * string here read as open: text is then scanned, not hidden, except after a `#`
+     * this reading puts outside a string.
      */
     public static function normalize_sql( string $sql ): string {
-        // MySQL EXECUTES the body of `/*! ... */` and version-gated `/*!NNNNN ... */`
-        // comments, so their contents must be unwrapped into the scanned text rather
-        // than stripped — deleting them would hide live SQL from the blocklist
-        // (`/*!50000 DROP */ TABLE t` reaches the server as `DROP TABLE t`). The
-        // version number is ignored on purpose: we do not know the server version, and
-        // scanning a body the server might skip only over-blocks, which is the safe
-        // direction. Must run BEFORE the plain-comment strip below, which would
-        // otherwise swallow these too.
-        $sql = preg_replace( '#/\*!\d*\s*(.*?)\*/#s', ' $1 ', $sql );
-        // Plain block comments /* ... */ are true comments — strip them.
-        $sql = preg_replace( '#/\*.*?\*/#s', ' ', (string) $sql );
-        // Line comments -- ... and # ... to end of line.
-        $sql = preg_replace( '/(--|#)[^\r\n]*/', ' ', (string) $sql );
+        $out  = '';
+        $len  = strlen( $sql );
+        $body = false;   // Inside an executed comment, whose `*/` is dropped.
+        for ( $i = 0; $i < $len; ) {
+            $c = $sql[ $i ];
+            if ( '\'' === $c || '"' === $c || '`' === $c ) {
+                $end  = self::sql_quote_end( $sql, $i );
+                $out .= substr( $sql, $i, $end - $i );
+                $i    = $end;
+            } elseif ( '#' === $c || ( '-' === $c && '--' === substr( $sql, $i, 2 ) && ( $i + 2 >= $len || ctype_space( $sql[ $i + 2 ] ) ) ) ) {
+                $i    = $i + strcspn( $sql, "\r\n", $i );
+                $out .= ' ';
+            } elseif ( preg_match( '#\G/\*M?!\d*#', $sql, $m, 0, $i ) ) {
+                $i   += strlen( $m[0] );
+                $out .= ' ';
+                $body = true;
+            } elseif ( $body && '*/' === substr( $sql, $i, 2 ) ) {
+                $i   += 2;
+                $out .= ' ';
+                $body = false;
+            } elseif ( '/*' === substr( $sql, $i, 2 ) && false !== strpos( $sql, '*/', $i + 2 ) ) {
+                $i    = strpos( $sql, '*/', $i + 2 ) + 2;
+                $out .= ' ';
+            } else {
+                $out .= $c;
+                ++$i;
+            }
+        }
         // Collapse whitespace.
-        $sql = preg_replace( '/\s+/', ' ', (string) $sql );
-        return trim( (string) $sql );
+        return trim( (string) preg_replace( '/\s+/', ' ', $out ) );
+    }
+
+    /** The offset just past the quoted run opening at $i, or the string's end if it never closes. A doubled quote reads as two runs. */
+    private static function sql_quote_end( string $sql, int $i ): int {
+        $quote = $sql[ $i ];
+        $len   = strlen( $sql );
+        for ( ++$i; $i < $len; $i++ ) {
+            if ( '\\' === $sql[ $i ] && '`' !== $quote ) {
+                ++$i;
+            } elseif ( $quote === $sql[ $i ] ) {
+                return $i + 1;
+            }
+        }
+        return $len;
+    }
+
+    /**
+     * A (normalized) statement with each string in the given quote characters replaced
+     * by '', and those strings' contents in order.
+     *
+     * @return array{0:string,1:string[]}
+     */
+    private static function sql_blank_strings( string $normalized, string $quotes ): array {
+        $out     = '';
+        $strings = [];
+        $len     = strlen( $normalized );
+        for ( $i = 0; $i < $len; ) {
+            $c = $normalized[ $i ];
+            if ( '\'' !== $c && '"' !== $c && '`' !== $c ) {
+                $out .= $c;
+                ++$i;
+                continue;
+            }
+            $end = self::sql_quote_end( $normalized, $i );
+            if ( str_contains( $quotes, $c ) ) {
+                $out      .= "''";
+                $strings[] = substr( $normalized, $i + 1, max( 0, $end - $i - 2 ) );
+            } else {
+                $out .= substr( $normalized, $i, $end - $i );
+            }
+            $i = $end;
+        }
+        return [ $out, $strings ];
     }
 
     /**
@@ -655,25 +730,60 @@ class Cowboy_MCP_Security {
     }
 
     /**
-     * Whether a (normalized) statement writes the options table without naming its option.
+     * Whether a (normalized) statement writes the options table without naming its rows.
      * sql_touches_secret() can only recognise a name written out, so a hex literal, an
-     * option_id or a built string would pass it. Outside reads, the options table takes one
-     * UPDATE or DELETE on that table alone, ending in WHERE option_name = 'plain_name'.
-     * PREPARE builds a statement no text check sees. Mentioning `options` in a write to
-     * another table also refuses, which is the safe direction.
+     * option_id or a built string would pass it. Outside reads and table maintenance, the
+     * options table takes one UPDATE or DELETE on that table alone, whose only WHERE is
+     * option_name = 'plain_name' or IN ('plain_name', ...), neither a hard-protected name,
+     * or on a DELETE, option_name LIKE a pattern that reaches none of GUARDED_OPTIONS.
+     *
+     * Strings don't count as code here, so `post_title='More options'` is no reason to
+     * refuse. Double quotes stay in the `options` test: under ANSI_QUOTES they name a table.
      */
     public static function sql_writes_unnamed_option( string $normalized ): bool {
         if ( self::sql_is_single_read( $normalized ) ) {
             return false;
         }
-        if ( preg_match( '/\bPREPARE\b.*\bFROM\b/i', $normalized ) ) {
+        [ $shape, $strings ] = self::sql_blank_strings( $normalized, "'\"" );
+        // PREPARE and EXECUTE IMMEDIATE build a statement no text check sees.
+        if ( preg_match( '/\bPREPARE\b.*\bFROM\b|\bEXECUTE\s+IMMEDIATE\b/i', $shape ) ) {
             return true;
         }
-        if ( ! preg_match( '/options\b/i', $normalized ) ) {
+        if ( ! preg_match( '/options\b/i', self::sql_blank_strings( $normalized, "'" )[0] )
+            || preg_match( '/^(OPTIMIZE|ANALYZE|CHECK)\s+TABLE\s+[\w`,.\s]+;?$/i', $shape ) ) {
             return false;
         }
-        return preg_match( '/\bSET\b.*\boption_name\b.*\bWHERE\b/i', $normalized )
-            || ! preg_match( '/^(UPDATE\s+`?\w*options`?\s+SET\s[^;]*|DELETE\s+FROM\s+`?\w*options`?\s+)WHERE\s+`?option_name`?\s*=\s*([\'"])[\w.\-]+\2\s*;?$/i', $normalized );
+        $where = '/^(?:UPDATE\s+`?\w*options`?\s+SET\s[^;]*|DELETE\s+FROM\s+`?\w*options`?\s+)\bWHERE\s+`?option_name`?\s*(?:=\s*(\'\')|IN\s*\(\s*(\'\'(?:\s*,\s*\'\')*)\s*\)|LIKE\s+(\'\'))\s*;?$/i';
+        if ( ! preg_match( $where, $shape, $m ) || 1 !== preg_match_all( '/\bWHERE\b/i', $shape )
+            || preg_match( '/\bSET\b.*\boption_name\b.*\bWHERE\b/i', $shape ) ) {
+            return true;
+        }
+        if ( isset( $m[3] ) ) {
+            return ! str_starts_with( strtoupper( $shape ), 'DELETE' ) || self::like_reaches_guarded_option( (string) end( $strings ) );
+        }
+        foreach ( array_slice( $strings, -substr_count( $m[1] . ( $m[2] ?? '' ), "''" ) ) as $name ) {
+            if ( ! preg_match( '/^[\w.\-]+$/D', $name ) || self::is_hard_protected_option( $name ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a LIKE pattern could match one of GUARDED_OPTIONS, or is more than plain characters and wildcards. */
+    private static function like_reaches_guarded_option( string $pattern ): bool {
+        if ( ! preg_match( '/^[\w.\-%\\\\]+$/D', $pattern ) ) {
+            return true;
+        }
+        $regex = '';
+        foreach ( preg_split( '/(\\\\.|%|_)/s', $pattern, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY ) ?: [] as $part ) {
+            $regex .= match ( true ) {
+                '%' === $part  => '.*',
+                '_' === $part  => '.',
+                '\\' === $part[0] && strlen( $part ) > 1 => preg_quote( substr( $part, 1 ), '/' ),
+                default        => preg_quote( $part, '/' ),
+            };
+        }
+        return [] !== preg_grep( '/^' . $regex . '$/i', self::GUARDED_OPTIONS );
     }
 
     /**
@@ -1366,9 +1476,11 @@ class Cowboy_MCP_Security {
             if ( self::sql_touches_secret( $sql ) ) {
                 return [ 'blocked' => true, 'code' => 'blocked', 'message' => 'Query references credential/secret data and is blocked.' ];
             }
-            // Same footing: Cowboy's own option rows stay out of reach under Power mode too.
+            // Not lifted by Power mode either: a write to the options table must name its
+            // rows, so the check above can read them. This judges one SQL text. Power mode
+            // keeps other routes to those rows, such as wp_write_file and search-replace.
             if ( ! $is_search && self::sql_writes_unnamed_option( $sql ) ) {
-                return [ 'blocked' => true, 'code' => 'blocked', 'message' => "A write to the options table must be one UPDATE or DELETE ending in WHERE option_name = 'name'. Use wp option for anything else." ];
+                return [ 'blocked' => true, 'code' => 'blocked', 'message' => "A write to the options table must be one UPDATE or DELETE whose only WHERE names its rows: option_name = 'name', IN ('name', ...) or, on a DELETE, LIKE 'pattern'. Use wp option for anything else." ];
             }
             // 4c. Option and user/network meta VALUES hold third-party secrets (API
             //     keys, SMTP passwords, licence keys, session tokens) that every other

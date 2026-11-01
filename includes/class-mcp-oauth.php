@@ -1374,10 +1374,11 @@ class Cowboy_MCP_OAuth {
      * $manage_settings changes the settings grant, and only on a Hub row.
      */
     public static function update_connection_scope( string $client_id, ?array $scope, ?bool $manage_settings = null ): bool {
-        $clients = get_option( self::CLIENTS_OPTION, [] );
-        if ( ! isset( $clients[ $client_id ] ) ) {
+        $clients = self::stored_option( self::CLIENTS_OPTION );
+        if ( ! is_array( $clients ) || ! isset( $clients[ $client_id ] ) ) {
             return false;
         }
+        $before = $clients;
         $sanitized = Cowboy_MCP_Auth::sanitize_scope( $scope );
         if ( null === $sanitized ) {
             unset( $clients[ $client_id ]['tool_scope'] );
@@ -1391,8 +1392,22 @@ class Cowboy_MCP_OAuth {
                 unset( $clients[ $client_id ]['manage_settings'] );
             }
         }
-        update_option( self::CLIENTS_OPTION, $clients, false );
-        return true;
+        // update_option() also answers false for an unchanged value, which is no failure.
+        return $clients === $before || update_option( self::CLIENTS_OPTION, $clients, false );
+    }
+
+    /**
+     * An option as stored now, for a read-modify-write: past this request's caches and any
+     * object cache, which update_option() then compares against too. Without this, a value
+     * read when the request began overwrites whatever an admin saved since.
+     */
+    public static function stored_option( string $name ) {
+        global $wpdb;
+        wp_cache_delete( $name, 'options' );
+        wp_cache_delete( 'alloptions', 'options' );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- must bypass the request's option cache
+        $raw = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+        return null === $raw ? false : maybe_unserialize( (string) $raw );
     }
 
     /* ── Response helpers ──────────────────────────────────── */
