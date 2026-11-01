@@ -1256,6 +1256,8 @@ class Cowboy_MCP_OAuth {
                 'tool_scope'  => ( isset( $clients[ $cid ]['tool_scope'] ) && is_array( $clients[ $cid ]['tool_scope'] ) ) ? $clients[ $cid ]['tool_scope'] : null,
                 'client_info' => Cowboy_MCP_Auth::client_info_for( 'oauth', (string) $cid ),
                 'slug'        => is_array( $clients[ $cid ] ) ? self::client_slug_for_row( $clients[ $cid ] ) : null,
+                'hub'         => is_array( $clients[ $cid ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $cid ] ),
+                'manage_settings' => is_array( $clients[ $cid ] ) && ! empty( $clients[ $cid ]['manage_settings'] ),
             ];
         }
         return $out;
@@ -1368,8 +1370,9 @@ class Cowboy_MCP_OAuth {
     /**
      * Update (or clear, with null) a connection's tool scope from wp-admin.
      * Takes effect on the connection's next request — tokens are untouched.
+     * $manage_settings changes the settings grant, and only on a Hub row.
      */
-    public static function update_connection_scope( string $client_id, ?array $scope ): bool {
+    public static function update_connection_scope( string $client_id, ?array $scope, ?bool $manage_settings = null ): bool {
         $clients = get_option( self::CLIENTS_OPTION, [] );
         if ( ! isset( $clients[ $client_id ] ) ) {
             return false;
@@ -1379,6 +1382,13 @@ class Cowboy_MCP_OAuth {
             unset( $clients[ $client_id ]['tool_scope'] );
         } else {
             $clients[ $client_id ]['tool_scope'] = $sanitized;
+        }
+        if ( null !== $manage_settings && is_array( $clients[ $client_id ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $client_id ] ) ) {
+            if ( $manage_settings ) {
+                $clients[ $client_id ]['manage_settings'] = true;
+            } else {
+                unset( $clients[ $client_id ]['manage_settings'] );
+            }
         }
         update_option( self::CLIENTS_OPTION, $clients, false );
         return true;

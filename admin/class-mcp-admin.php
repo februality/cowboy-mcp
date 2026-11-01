@@ -360,7 +360,7 @@ class Cowboy_MCP_Admin {
             $scope = self::scope_from_post();
             if ( false === $scope ) {
                 add_settings_error( 'cowboy_mcp', 'scope_invalid', __( 'Select an access level before saving.', 'cowboy-mcp' ), 'error' );
-            } elseif ( class_exists( 'Cowboy_MCP_OAuth' ) && $cid !== '' && Cowboy_MCP_OAuth::update_connection_scope( $cid, $scope ) ) {
+            } elseif ( class_exists( 'Cowboy_MCP_OAuth' ) && $cid !== '' && Cowboy_MCP_OAuth::update_connection_scope( $cid, $scope, '1' === sanitize_text_field( wp_unslash( $_POST['cowboy_mcp_oauth_manage_settings'] ?? '' ) ) ) ) {
                 add_settings_error( 'cowboy_mcp', 'oauth_scope_updated', __( 'Connection scope updated. It takes effect on the connection\'s next request.', 'cowboy-mcp' ), 'success' );
             } else {
                 add_settings_error( 'cowboy_mcp', 'oauth_scope_update_failed', __( 'Could not update connection scope.', 'cowboy-mcp' ), 'error' );

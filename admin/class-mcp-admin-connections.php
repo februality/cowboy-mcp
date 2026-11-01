@@ -1554,12 +1554,16 @@ class Cowboy_MCP_Admin_Connections {
         self::render_scope_checklist_template();
     }
 
-    /** OAuth connections are listed only while the connector is on (unchanged rule). */
+    /** OAuth connections are listed while the connector is on; Hub connections stay listed, and revocable, with Browser sign-in off. */
     private static function oauth_connections(): array {
         $s = get_option( 'cowboy_mcp_settings', [] );
-        return ( class_exists( 'Cowboy_MCP_OAuth' ) && ! empty( $s['enabled'] ) && ! empty( $s['oauth_enabled'] ) )
-            ? Cowboy_MCP_OAuth::list_connections()
-            : [];
+        if ( ! class_exists( 'Cowboy_MCP_OAuth' ) || empty( $s['enabled'] ) ) {
+            return [];
+        }
+        $all = Cowboy_MCP_OAuth::list_connections();
+        return ! empty( $s['oauth_enabled'] )
+            ? $all
+            : array_values( array_filter( $all, static fn( $c ) => ! empty( $c['hub'] ) ) );
     }
 
     private static function render_connect_flow( array $registry, string $active, bool $is_local, array $keys, string $endpoint, $new_key, bool $has_creds ): void {
@@ -1748,6 +1752,7 @@ class Cowboy_MCP_Admin_Connections {
                             'mono'      => false,
                             'type'      => __( 'OAuth', 'cowboy-mcp' ),
                             'scope'     => $c['tool_scope'] ?? null,
+                            'settings'  => ! empty( $c['hub'] ) ? ! empty( $c['manage_settings'] ) : null,
                             'created'   => (int) $c['created'],
                             'last_used' => (int) $c['last_used'],
                             'id_field'  => 'oauth_client_id',
@@ -1775,7 +1780,13 @@ class Cowboy_MCP_Admin_Connections {
                 <div class="cmcp-sub<?php echo $r['mono'] ? ' cmcp-mono' : ''; ?>"><?php echo esc_html( $r['sub'] ); ?></div>
             </td>
             <td><?php echo esc_html( $r['type'] ); ?></td>
-            <td><span class="cmcp-bdg<?php echo null === $scope ? '' : ' cmcp-bdg--outline'; ?>"><?php echo esc_html( self::scope_badge( $scope ) ); ?></span></td>
+            <td><span class="cmcp-bdg<?php echo null === $scope ? '' : ' cmcp-bdg--outline'; ?>"><?php
+                echo esc_html( self::scope_badge( $scope ) );
+                if ( ! empty( $r['settings'] ) ) {
+                    /* translators: shown after the access level when a Hub connection may also manage Cowboy MCP settings */
+                    echo esc_html( _x( ' + settings', 'access badge suffix', 'cowboy-mcp' ) );
+                }
+            ?></span></td>
             <td><?php echo esc_html( $r['created'] ? wp_date( 'M j, Y', $r['created'] ) : '—' ); ?></td>
             <td><span class="cmcp-seen"><span class="cmcp-dot<?php echo $recent ? '' : ' cmcp-dot--off'; ?>" aria-hidden="true"></span><?php
                 if ( $r['last_used'] ) {
@@ -1812,6 +1823,9 @@ class Cowboy_MCP_Admin_Connections {
                         echo wp_kses( sprintf( __( 'Access for <strong>%s</strong>', 'cowboy-mcp' ), esc_html( $r['name'] ) ), [ 'strong' => [] ] );
                     ?></p>
                     <?php self::render_scope_radios( $scope['mode'] ?? 'full', (string) wp_json_encode( $scope['allowed_tools'] ?? [] ) ); ?>
+                    <?php if ( null !== ( $r['settings'] ?? null ) ) : ?>
+                        <p><label><input type="checkbox" name="cowboy_mcp_oauth_manage_settings" value="1" <?php checked( $r['settings'] ); ?>> <?php esc_html_e( 'Can manage Cowboy MCP settings', 'cowboy-mcp' ); ?></label></p>
+                    <?php endif; ?>
                     <div class="cmcp-formrow">
                         <button type="button" class="cmcp-btn cmcp-btn--sm" data-cmcp-scope-cancel><?php esc_html_e( 'Cancel', 'cowboy-mcp' ); ?></button>
                         <button type="submit" name="<?php echo esc_attr( $r['update'] ); ?>" value="1" class="cmcp-btn cmcp-btn--sm cmcp-btn--primary"><?php esc_html_e( 'Save access', 'cowboy-mcp' ); ?></button>
