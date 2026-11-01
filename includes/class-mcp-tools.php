@@ -418,7 +418,8 @@ class Cowboy_MCP_Tools {
         }
 
         // The site's dry-run default: only an explicit false runs a change. A batch goes on to
-        // its steps, and each step meets this same check with its own arguments.
+        // its steps, and each step meets this same check, carrying the batch's explicit false
+        // unless it names its own dry_run.
         if ( ! empty( $settings['dry_run_default'] ) && false !== ( $args['dry_run'] ?? null ) && 'wp_batch_execute' !== $name
             && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
             return self::generate_dry_run_preview( $name, $args, true );

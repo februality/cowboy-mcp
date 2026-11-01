@@ -897,8 +897,8 @@ class Cowboy_MCP_OAuth {
 
     /** Whether this Hub workspace has a connection row here. */
     private static function hub_row_exists( string $client_id ): bool {
-        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $row ) {
-            if ( is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) && $row['cimd_url'] === $client_id ) {
+        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $key => $row ) {
+            if ( is_array( $row ) && Cowboy_MCP_Hub::row_url( $row, (string) $key ) === $client_id ) {
                 return true;
             }
         }
@@ -908,7 +908,7 @@ class Cowboy_MCP_OAuth {
     /** The gate a connection answers to: a Hub row to the Hub's switches, any other row to Browser sign-in. */
     private static function connection_gate_open( string $row_key ): bool {
         $row = get_option( self::CLIENTS_OPTION, [] )[ $row_key ] ?? null;
-        return is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) ? Cowboy_MCP_Hub::connections_on() : self::is_enabled();
+        return is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row, $row_key ) ? Cowboy_MCP_Hub::connections_on() : self::is_enabled();
     }
 
     /** Whether an access token's own connection may authenticate at all. The token itself is checked by validate_access_token(). */
@@ -1006,7 +1006,7 @@ class Cowboy_MCP_OAuth {
         $now = time();
 
         $row   = get_option( self::CLIENTS_OPTION, [] )[ $client_id ] ?? [];
-        $hub   = is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row );
+        $hub   = is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row, $client_id );
         $scope = self::clamp_scope( $scope, $hub && ! empty( $row['manage_settings'] ) );
         if ( $hub ) {
             // A Hub connection's scope is its row's, whatever was asked for, and a clamp never adds a word.
@@ -1059,7 +1059,8 @@ class Cowboy_MCP_OAuth {
             $issued['cowboy_grant'] = [
                 'access_level'    => (string) ( $row['tool_scope']['mode'] ?? 'full' ),
                 'manage_settings' => ! empty( $row['manage_settings'] ),
-                'power_mode'      => ! empty( $row['power_mode_approved'] ),
+                // What this Approve approved, so a refresh, which is no Approve, never says yes.
+                'power_mode'      => ! $rotated && ! empty( $row['power_mode_approved'] ),
             ];
         }
         return $issued;
@@ -1257,7 +1258,7 @@ class Cowboy_MCP_OAuth {
                 'tool_scope'  => ( isset( $clients[ $cid ]['tool_scope'] ) && is_array( $clients[ $cid ]['tool_scope'] ) ) ? $clients[ $cid ]['tool_scope'] : null,
                 'client_info' => Cowboy_MCP_Auth::client_info_for( 'oauth', (string) $cid ),
                 'slug'        => is_array( $clients[ $cid ] ) ? self::client_slug_for_row( $clients[ $cid ] ) : null,
-                'hub'         => is_array( $clients[ $cid ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $cid ] ),
+                'hub'         => is_array( $clients[ $cid ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $cid ], (string) $cid ),
                 'manage_settings' => is_array( $clients[ $cid ] ) && ! empty( $clients[ $cid ]['manage_settings'] ),
             ];
         }
@@ -1313,7 +1314,7 @@ class Cowboy_MCP_OAuth {
             if ( (string) $key === $row_key ) {
                 break;
             }
-            if ( is_array( $row ) && (string) ( $row['cimd_url'] ?? '' ) === $cimd_url ) {
+            if ( is_array( $row ) && Cowboy_MCP_Hub::row_url( $row, (string) $key ) === $cimd_url ) {
                 self::revoke_connection( (string) $key );
             }
         }
@@ -1385,7 +1386,7 @@ class Cowboy_MCP_OAuth {
         } else {
             $clients[ $client_id ]['tool_scope'] = $sanitized;
         }
-        if ( null !== $manage_settings && is_array( $clients[ $client_id ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $client_id ] ) ) {
+        if ( null !== $manage_settings && is_array( $clients[ $client_id ] ) && Cowboy_MCP_Hub::is_hub_row( $clients[ $client_id ], $client_id ) ) {
             if ( $manage_settings ) {
                 $clients[ $client_id ]['manage_settings'] = true;
             } else {
@@ -1586,7 +1587,7 @@ class Cowboy_MCP_OAuth {
                 return self::rest_error(
                     'invalid_redirect_uri',
                     sprintf(
-                        '%s is not an allowed redirect host on this site. Known AI apps (%s) and localhost are accepted over https, plus Cursor\'s own callback; an administrator can add other hosts under Settings > Cowboy MCP > Settings > Browser sign-in.',
+                        '%s is not an allowed redirect host on this site. Known AI apps (%s) and localhost are accepted over https, plus Cursor\'s own callback; an administrator can add other hosts under Settings > Cowboy MCP > Settings > Connections.',
                         implode( ', ', array_unique( $dropped ) ),
                         implode( ', ', self::DEFAULT_REDIRECT_HOSTS )
                     ),
@@ -1807,12 +1808,12 @@ class Cowboy_MCP_OAuth {
         if ( null !== $limited ) {
             return $limited;
         }
-        $row_key = self::row_for_token( sanitize_text_field( $request->get_param( 'token' ) ) );
-        $row     = get_option( self::CLIENTS_OPTION, [] )[ (string) $row_key ] ?? null;
-        if ( ! is_array( $row ) || ! Cowboy_MCP_Hub::is_hub_row( $row ) || $row['cimd_url'] !== $client_id ) {
+        $row_key = (string) self::row_for_token( sanitize_text_field( $request->get_param( 'token' ) ) );
+        $row     = get_option( self::CLIENTS_OPTION, [] )[ $row_key ] ?? null;
+        if ( ! is_array( $row ) || Cowboy_MCP_Hub::row_url( $row, $row_key ) !== $client_id ) {
             return self::rest_error( 'invalid_request', 'Not a Cowboy Hub token.', 400 );
         }
-        self::revoke_connection( (string) $row_key );
+        self::revoke_connection( $row_key );
         return self::rest_json( [ 'revoked' => true ] );
     }
 
@@ -1934,7 +1935,7 @@ class Cowboy_MCP_OAuth {
             // offered or carried over. The Hub is the exception: see $live below.
             $client = $doc;
             if ( $hub ) {
-                $client['client_name'] = Cowboy_MCP_Hub::workspace_name( (string) $client['client_name'] );
+                $client['client_name'] = Cowboy_MCP_Hub::row_name( (string) $client['client_name'] );
             }
         }
 
@@ -1956,7 +1957,7 @@ class Cowboy_MCP_OAuth {
         if ( ! self::redirect_uri_allowed( $redirect_uri, $client_id ) ) {
             self::authorize_fatal( sprintf(
                 /* translators: %s: host name the app asked to be sent back to */
-                __( 'This connection would send you to %s, which is not an allowed destination on this site. If you trust that app, an administrator can add its host under Settings > Cowboy MCP > Settings > Browser sign-in.', 'cowboy-mcp' ),
+                __( 'This connection would send you to %s, which is not an allowed destination on this site. If you trust that app, an administrator can add its host under Settings > Cowboy MCP > Settings > Connections.', 'cowboy-mcp' ),
                 (string) wp_parse_url( $redirect_uri, PHP_URL_HOST )
             ) );
         }
@@ -2073,12 +2074,16 @@ class Cowboy_MCP_OAuth {
         self::render_consent_screen( $client, $redirect_uri, $state, $challenge, $challenge_m, $scope, $resource, $hub_request, $live );
     }
 
-    /** The newest Hub connection for this workspace that reached a token. An abandoned Approve is no starting point. */
+    /**
+     * The newest Hub connection for this workspace that reached a token. An abandoned Approve
+     * is no starting point. A row keyed by the URL predates `exchanged`, so it is live as the oldest.
+     */
     private static function live_hub_row( string $cimd_url ): ?array {
         $live = null;
-        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $row ) {
-            if ( is_array( $row ) && ! empty( $row['exchanged'] ) && (string) ( $row['cimd_url'] ?? '' ) === $cimd_url
-                && ( null === $live || (int) $row['exchanged'] >= (int) $live['exchanged'] ) ) {
+        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $key => $row ) {
+            if ( is_array( $row ) && ( ! empty( $row['exchanged'] ) || (string) $key === $cimd_url )
+                && Cowboy_MCP_Hub::row_url( $row, (string) $key ) === $cimd_url
+                && ( null === $live || (int) ( $row['exchanged'] ?? 0 ) >= (int) ( $live['exchanged'] ?? 0 ) ) ) {
                 $live = $row;
             }
         }
@@ -2112,7 +2117,7 @@ class Cowboy_MCP_OAuth {
         switch ( $e->get_error_code() ) {
             case 'cimd_host':
                 /* translators: %s: host name */
-                return sprintf( __( 'This app identifies itself with a document hosted on %s, which is not a known AI-app host on this site. If you trust that app, an administrator can add its host under Settings > Cowboy MCP > Settings > Browser sign-in.', 'cowboy-mcp' ), $host );
+                return sprintf( __( 'This app identifies itself with a document hosted on %s, which is not a known AI-app host on this site. If you trust that app, an administrator can add its host under Settings > Cowboy MCP > Settings > Connections.', 'cowboy-mcp' ), $host );
             case 'cimd_ssrf':
                 /* translators: %s: host name */
                 return sprintf( __( 'This app\'s identity document on %s points to a private or unreachable address, so it was not fetched.', 'cowboy-mcp' ), $host );
@@ -2188,7 +2193,7 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
  <h1><?php
     if ( $hub ) {
         /* translators: %s: workspace name, chosen by the workspace */
-        printf( esc_html__( 'Connect to the Cowboy Hub workspace %s', 'cowboy-mcp' ), '<strong>' . esc_html( $client_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        printf( esc_html__( 'Connect to the Cowboy Hub workspace %s', 'cowboy-mcp' ), '<strong>' . esc_html( Cowboy_MCP_Hub::workspace_name( (string) $client_name ) ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     } else {
         /* translators: %s: application/client name */
         printf( esc_html__( '%s wants to connect', 'cowboy-mcp' ), '<strong>' . esc_html( $client_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -2275,7 +2280,7 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
             <input type="checkbox" name="cowboy_mcp_oauth_manage_settings" value="1" <?php checked( $settings_tick ); ?>>
             <?php esc_html_e( 'Manage this site\'s Cowboy MCP settings', 'cowboy-mcp' ); ?>
         </label>
-        <p class="hint"><?php esc_html_e( 'It may switch Safe mode, undo and the dry-run default, and lower its own access. It cannot raise its access or turn on Power mode.', 'cowboy-mcp' ); ?></p>
+        <p class="hint"><?php esc_html_e( 'It may switch Safe mode, undo and the dry-run default, and lower its own access. This option cannot raise access or turn on Power mode. Read-only and custom connections can only tighten these settings.', 'cowboy-mcp' ); ?></p>
         <?php if ( $power_box ) : ?>
         <label>
             <input type="checkbox" name="cowboy_mcp_oauth_power_mode" value="1">

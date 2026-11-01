@@ -14,6 +14,7 @@ class Cowboy_MCP_Hub {
     private const REDIRECT_URI   = 'https://hub.cowboymcp.com/connect/callback';
     private const REQUEST_WORDS  = [ 'full', 'power_mode', 'manage_settings' ];
     private const NAME_MAX       = 60;
+    private const NAME_PREFIX    = 'Cowboy Hub: ';
 
     /** Refusals of the settings tools. Plain English, not translated: the Hub reads them, as MCP clients do. */
     const SETTINGS_REFUSED = 'This connection may not manage Cowboy MCP settings. An administrator can allow it on the consent screen or under Connected apps › Edit access.';
@@ -51,9 +52,22 @@ class Cowboy_MCP_Hub {
         return self::REDIRECT_URI === $uri;
     }
 
+    /**
+     * A stored row's CIMD address. Rows written before 1.7.6 have no `cimd_url`: they sit under
+     * the URL itself, so one counts only with the `cimd` mark, its client_id as its key, and
+     * that id exactly the Hub's.
+     */
+    public static function row_url( array $row, string $row_key ): ?string {
+        if ( array_key_exists( 'cimd_url', $row ) ) {
+            return is_string( $row['cimd_url'] ) ? $row['cimd_url'] : null;
+        }
+        return ! empty( $row['cimd'] ) && ( $row['client_id'] ?? null ) === $row_key && self::is_hub_client( $row_key ) ? $row_key : null;
+    }
+
     /** A stored OAuth client row is the Hub's only by its CIMD address, never by its name. */
-    public static function is_hub_row( array $row ): bool {
-        return isset( $row['cimd_url'] ) && is_string( $row['cimd_url'] ) && self::is_hub_client( $row['cimd_url'] );
+    public static function is_hub_row( array $row, string $row_key ): bool {
+        $url = self::row_url( $row, $row_key );
+        return null !== $url && self::is_hub_client( $url );
     }
 
     /** The master Enabled switch, read the way the MCP gate reads it: absent or unreadable means off. */
@@ -101,7 +115,7 @@ class Cowboy_MCP_Hub {
     public static function revoke_all(): int {
         $revoked = 0;
         foreach ( get_option( Cowboy_MCP_OAuth::CLIENTS_OPTION, [] ) as $row_key => $row ) {
-            if ( is_array( $row ) && self::is_hub_row( $row ) && Cowboy_MCP_OAuth::revoke_connection( (string) $row_key ) ) {
+            if ( is_array( $row ) && self::is_hub_row( $row, (string) $row_key ) && Cowboy_MCP_OAuth::revoke_connection( (string) $row_key ) ) {
                 $revoked++;
             }
         }
@@ -126,13 +140,24 @@ class Cowboy_MCP_Hub {
     /**
      * A workspace name is hostile text from a document its workspace controls. Reduced to one
      * short plain line: no tags, no entities or invisible characters for a browser to bring
-     * back, nothing that can pass for a line of the site's own text.
+     * back, nothing that can pass for a line of the site's own text. The prefix the Hub's
+     * document adds is not part of the name, so it is neither shown nor counted.
      */
     public static function workspace_name( string $name ): string {
-        $name = sanitize_text_field( html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-        $name = (string) preg_replace( '/(?:&#?\w+;|[\p{C}\p{Zl}\p{Zp}\s])+/u', ' ', $name );
+        $name = self::plain_name( $name );
+        $name = str_starts_with( $name, self::NAME_PREFIX ) ? substr( $name, strlen( self::NAME_PREFIX ) ) : $name;
         $name = trim( mb_substr( $name, 0, self::NAME_MAX ) );
         return '' === $name ? __( '(no name)', 'cowboy-mcp' ) : $name;
+    }
+
+    /** The name a connection row keeps: the capped workspace name, under the prefix if the document sent one. */
+    public static function row_name( string $name ): string {
+        return ( str_starts_with( self::plain_name( $name ), self::NAME_PREFIX ) ? self::NAME_PREFIX : '' ) . self::workspace_name( $name );
+    }
+
+    private static function plain_name( string $name ): string {
+        $name = sanitize_text_field( html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+        return trim( (string) preg_replace( '/(?:&#?\w+;|[\p{C}\p{Zl}\p{Zp}\s])+/u', ' ', $name ) );
     }
 
     /**

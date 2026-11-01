@@ -6,6 +6,7 @@ release; older entries are kept here.
 = Unreleased =
 * New: Cowboy Hub can connect to your site after an administrator approves it on the approval screen. Hub connections are on by default. To turn them off, clear Cowboy Hub connections under Settings > Cowboy MCP > Settings; turning them off ends every Hub connection.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
+* Changed: with Power mode on, `wp_cli db query` can change your site's options table only with one UPDATE or DELETE that names its rows, such as `WHERE option_name = 'name'`. Anything else on that table is refused, so use `wp option` instead. Other tables are not affected.
 
 = 1.7.6 =
 * Changed: Editors count as a privileged role on single sites, like Administrators. Creating or promoting an Editor, or changing an Editor's email, needs Power mode.

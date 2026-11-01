@@ -307,7 +307,8 @@ class Cowboy_MCP_Security {
     /** The grant lives on a Hub connection's row. A scope string is never consulted. */
     public static function may_manage_settings(): bool {
         $row = self::connection_row();
-        return null !== $row && Cowboy_MCP_Hub::is_hub_row( $row ) && ! empty( $row['manage_settings'] );
+        return null !== $row && ! empty( $row['manage_settings'] )
+            && Cowboy_MCP_Hub::is_hub_row( $row, (string) Cowboy_MCP_Auth::$current_key_context['client_id'] );
     }
 
     /** The calling connection's own level: full, read_only or custom. Null when it has no row, or a row no one can read. */
@@ -738,7 +739,7 @@ class Cowboy_MCP_Security {
      * or on a DELETE, option_name LIKE a pattern that reaches none of GUARDED_OPTIONS.
      *
      * Strings don't count as code here, so `post_title='More options'` is no reason to
-     * refuse. Double quotes stay in the `options` test: under ANSI_QUOTES they name a table.
+     * refuse. Double quotes stay in the table test: under ANSI_QUOTES they name a table.
      */
     public static function sql_writes_unnamed_option( string $normalized ): bool {
         if ( self::sql_is_single_read( $normalized ) ) {
@@ -749,7 +750,7 @@ class Cowboy_MCP_Security {
         if ( preg_match( '/\bPREPARE\b.*\bFROM\b|\bEXECUTE\s+IMMEDIATE\b/i', $shape ) ) {
             return true;
         }
-        if ( ! preg_match( '/options\b/i', self::sql_blank_strings( $normalized, "'" )[0] )
+        if ( ! self::sql_names_options_table( self::sql_blank_strings( $normalized, "'" )[0] )
             || preg_match( '/^(OPTIMIZE|ANALYZE|CHECK)\s+TABLE\s+[\w`,.\s]+;?$/i', $shape ) ) {
             return false;
         }
@@ -767,6 +768,20 @@ class Cowboy_MCP_Security {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether SQL names a real options table of this site or its network, however it is
+     * quoted, qualified or cased: a plugin's `wp_gf_addon_options` or a column called
+     * `options` is not one. Whole names only, so anything around them is no way past.
+     */
+    private static function sql_names_options_table( string $sql ): bool {
+        global $wpdb;
+        $names = preg_quote( $wpdb->options, '/' );
+        if ( is_multisite() ) {
+            $names .= '|' . preg_quote( $wpdb->base_prefix, '/' ) . '(?:\d+_)?options';
+        }
+        return 1 === preg_match( '/(?<![\w$])(?:' . $names . ')(?![\w$])/i', $sql );
     }
 
     /** Whether a LIKE pattern could match one of GUARDED_OPTIONS, or is more than plain characters and wildcards. */
