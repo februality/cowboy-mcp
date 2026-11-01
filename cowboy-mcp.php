@@ -86,6 +86,7 @@ add_action( 'plugins_loaded', function () {
     Cowboy_MCP_Hub_Promo::init();
     Cowboy_MCP_Repair_Notice::init();
     Cowboy_MCP_OAuth::init();
+    Cowboy_MCP_Hub::init();
     Cowboy_MCP_Abilities::init();
 
     // Activation hooks don't re-run on plugin updates: create any missing

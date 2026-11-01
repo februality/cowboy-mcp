@@ -18,6 +18,26 @@ class Cowboy_MCP_Hub {
     /** Unix time the Hub door closes: 2028-10-31 00:00:00 UTC. Reset at each release. */
     const HUB_TRUST_UNTIL = 1856563200;
 
+    public static function init(): void {
+        add_action( 'update_option_cowboy_mcp_settings', static function ( $old, $value ) {
+            self::settings_written( $old, $value );
+        }, 10, 2 );
+        // update_option() lands here when the settings row is missing.
+        add_action( 'add_option_cowboy_mcp_settings', static function ( $option, $value ) {
+            self::settings_written( null, $value );
+        }, 10, 2 );
+    }
+
+    /**
+     * Off is a kill, unlike the master switch's pause, however the setting got written.
+     * Only a change from on to off counts; with no previous value there is no change.
+     */
+    private static function settings_written( $old, $new ): void {
+        if ( null !== $old && self::switch_reads_on( $old ) && ! self::switch_reads_on( $new ) ) {
+            self::revoke_all();
+        }
+    }
+
     public static function is_hub_client( string $client_id ): bool {
         return 1 === preg_match( self::CLIENT_PATTERN, $client_id );
     }
@@ -39,8 +59,11 @@ class Cowboy_MCP_Hub {
 
     /** The Hub switch alone, whatever the master switch says: absent means on. */
     public static function switch_on(): bool {
-        $s = get_option( 'cowboy_mcp_settings', [] );
-        return ! is_array( $s ) || ! array_key_exists( 'hub_connections', $s ) || (bool) $s['hub_connections'];
+        return self::switch_reads_on( get_option( 'cowboy_mcp_settings', [] ) );
+    }
+
+    private static function switch_reads_on( $settings ): bool {
+        return ! is_array( $settings ) || ! array_key_exists( 'hub_connections', $settings ) || (bool) $settings['hub_connections'];
     }
 
     /** Master switch on and the Hub switch not turned off. */
@@ -98,10 +121,33 @@ class Cowboy_MCP_Hub {
     }
 
     /**
-     * An admin's tick on the consent screen. Site-wide, so it goes in the audit log with who
-     * approved it, and the row goes in first: a change that cannot be logged is not made.
+     * An admin's tick on the consent screen, so true means an admin approved Power mode here.
+     * Already on, nothing changes and no row claims it did, but the approval is still logged:
+     * this is how Review on site settles a failed revert. An approval that cannot be logged
+     * does not count.
      */
-    public static function turn_on_power_mode( array $row ): bool {
+    public static function approve_power_mode( array $row ): bool {
+        $settings = get_option( 'cowboy_mcp_settings', [] );
+        if ( ! is_array( $settings ) ) {
+            return false;
+        }
+        if ( empty( $settings['power_mode'] ) ) {
+            return self::turn_on_power_mode( $row );
+        }
+        return null !== Cowboy_MCP_Auth::log( 'hub_power_approved', [
+            'key_id'        => 'admin',
+            'key_label'     => (string) ( $row['client_name'] ?? '' ),
+            'tool'          => 'hub_consent',
+            'args'          => [
+                'hub_approval' => [ 'approved_by' => wp_get_current_user()->user_login, 'approved_at' => gmdate( 'c' ) ],
+                'cimd_url'     => (string) ( $row['cimd_url'] ?? '' ),
+            ],
+            'result_status' => 'success',
+        ] );
+    }
+
+    /** Site-wide, so it goes in the audit log, and the row goes in first: a change that cannot be logged is not made. */
+    private static function turn_on_power_mode( array $row ): bool {
         $settings = get_option( 'cowboy_mcp_settings', [] );
         if ( ! is_array( $settings ) || ! empty( $settings['power_mode'] ) ) {
             return false;

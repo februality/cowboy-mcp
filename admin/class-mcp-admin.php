@@ -454,10 +454,6 @@ class Cowboy_MCP_Admin {
                 'abilities_consume'       => function_exists( 'wp_register_ability' ) ? ! empty( $_POST['cowboy_mcp_abilities_consume'] ) : ( $existing['abilities_consume'] ?? true ),
             ];
             update_option( 'cowboy_mcp_settings', $settings );
-            // Off is a kill, unlike the master switch's pause: the switch's help text says so.
-            if ( ( $existing['hub_connections'] ?? true ) && empty( $settings['hub_connections'] ) ) {
-                Cowboy_MCP_Hub::revoke_all();
-            }
             if ( class_exists( 'Cowboy_MCP_Abilities' ) && function_exists( 'wp_register_ability' ) ) {
                 Cowboy_MCP_Abilities::rebuild_index();   // escape hatch: a settings save always refreshes the ability index
             }

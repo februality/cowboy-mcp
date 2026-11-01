@@ -1059,7 +1059,7 @@ class Cowboy_MCP_OAuth {
             $issued['cowboy_grant'] = [
                 'access_level'    => (string) ( $row['tool_scope']['mode'] ?? 'full' ),
                 'manage_settings' => ! empty( $row['manage_settings'] ),
-                'power_mode'      => Cowboy_MCP_Security::power_mode_enabled(),
+                'power_mode'      => ! empty( $row['power_mode_approved'] ),
             ];
         }
         return $issued;
@@ -1741,11 +1741,12 @@ class Cowboy_MCP_OAuth {
             return self::rest_error( 'invalid_grant', 'This connection was revoked before the code was exchanged.', 400 );
         }
 
+        $t = self::issue_tokens( (int) $ctx['user_id'], $row_key, (string) $ctx['aud'], (string) $ctx['scope'] );
+        // After the tokens exist: a failed issue must not cost the working connection too.
         if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
             self::mark_hub_exchange( $row_key, $client_id );
         }
-
-        return self::token_response( self::issue_tokens( (int) $ctx['user_id'], $row_key, (string) $ctx['aud'], (string) $ctx['scope'] ) );
+        return self::token_response( $t );
     }
 
     private static function token_refresh( WP_REST_Request $request ) {
@@ -2026,8 +2027,10 @@ class Cowboy_MCP_OAuth {
             update_option( self::CLIENTS_OPTION, $clients, false );
 
             if ( $hub ) {
-                if ( $power_mode ) {
-                    Cowboy_MCP_Hub::turn_on_power_mode( $clients[ $row_key ] );
+                // This Approve's own tick, on this row alone: the next Approve starts without it.
+                if ( $power_mode && Cowboy_MCP_Hub::approve_power_mode( $clients[ $row_key ] ) ) {
+                    $clients[ $row_key ]['power_mode_approved'] = true;
+                    update_option( self::CLIENTS_OPTION, $clients, false );
                 }
                 Cowboy_MCP_Hub::notify_admin( $clients[ $row_key ], (string) ( $clients[ $row_key ]['tool_scope']['mode'] ?? 'full' ) );
             }
@@ -2124,7 +2127,8 @@ class Cowboy_MCP_OAuth {
         // What the Hub asks for is added on top. Power mode is only ever offered, never preticked.
         $selected       = in_array( 'full', $hub_request, true ) ? 'full' : ( $is_custom ? 'keep_custom' : $stored_mode );
         $settings_tick  = ! empty( $live['manage_settings'] ) || in_array( 'manage_settings', $hub_request, true );
-        $power_box      = in_array( 'power_mode', $hub_request, true ) && ! Cowboy_MCP_Security::power_mode_enabled();
+        $power_box      = in_array( 'power_mode', $hub_request, true );
+        $power_live     = Cowboy_MCP_Security::power_mode_enabled();
 
         // This is a standalone document rendered outside the normal wp-admin/theme
         // page lifecycle (no wp_head()/wp_footer() runs here), so the enqueued style
@@ -2249,9 +2253,9 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
         <?php if ( $power_box ) : ?>
         <label>
             <input type="checkbox" name="cowboy_mcp_oauth_power_mode" value="1">
-            <?php esc_html_e( 'Turn on Power mode', 'cowboy-mcp' ); ?>
+            <?php echo esc_html( $power_live ? __( 'Approve Power mode, which is already on', 'cowboy-mcp' ) : __( 'Turn on Power mode', 'cowboy-mcp' ) ); ?>
         </label>
-        <p class="hint warn"><?php esc_html_e( 'This lifts safety limits for every connection on this site.', 'cowboy-mcp' ); ?></p>
+        <p class="hint warn"><?php echo esc_html( $power_live ? __( 'Safety limits are already lifted for every connection on this site. This records your OK and changes nothing else.', 'cowboy-mcp' ) : __( 'This lifts safety limits for every connection on this site.', 'cowboy-mcp' ) ); ?></p>
         <?php endif; ?>
     </fieldset>
     <?php endif; ?>
