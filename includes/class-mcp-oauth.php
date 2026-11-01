@@ -1129,6 +1129,7 @@ class Cowboy_MCP_OAuth {
             'key_label'  => $clients[ $rec['client_id'] ]['client_name'] ?? ( 'OAuth: ' . $rec['client_id'] ),
             'key_prefix' => 'cmcp_at',
             'scope'      => is_array( $tool_scope ) ? $tool_scope : null,
+            'client_id'  => (string) $rec['client_id'],
         ];
 
         return (int) $rec['user_id'];

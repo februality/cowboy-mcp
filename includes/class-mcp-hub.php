@@ -15,6 +15,11 @@ class Cowboy_MCP_Hub {
     private const REQUEST_WORDS  = [ 'full', 'power_mode', 'manage_settings' ];
     private const NAME_MAX       = 60;
 
+    /** Refusals of the settings tools. Plain English, not translated: the Hub reads them, as MCP clients do. */
+    const SETTINGS_REFUSED = 'This connection may not manage Cowboy MCP settings. An administrator can allow it on the consent screen or under Connected apps › Edit access.';
+    const RAISE_REFUSED    = "Raising access or turning on Power mode needs an administrator's approval on the site.";
+    const TIGHTEN_ONLY     = 'A read-only or custom connection may only tighten these settings.';
+
     /** Unix time the Hub door closes: 2028-10-31 00:00:00 UTC. Reset at each release. */
     const HUB_TRUST_UNTIL = 1856563200;
 
@@ -101,6 +106,16 @@ class Cowboy_MCP_Hub {
             }
         }
         return $revoked;
+    }
+
+    /** Whether setting a settings tool key to this value tightens the site. Anything unknown or of the wrong type does not. */
+    public static function is_tightening( string $key, $to ): bool {
+        return match ( $key ) {
+            'safe_mode', 'undo_journal', 'dry_run_default' => true === $to,
+            'power_mode'   => false === $to,
+            'access_level' => 'read_only' === $to,
+            default        => false,
+        };
     }
 
     /** The authorize parameter hub_request: the words this build knows, deduped, in a fixed order. */

@@ -30,8 +30,8 @@ class Cowboy_MCP_Abilities {
     /** Tools exposed only while Power mode is on (escalation-equivalent). */
     private const POWER_MODE_ONLY = [ 'wp_cli', 'wp_write_file' ];
 
-    /** Never exposed: consumers have their own discovery, and cowboy_run would be a second dispatch path. */
-    private const NEVER = [ 'cowboy_run', 'cowboy_discover' ];
+    /** Never exposed: consumers have their own discovery, cowboy_run would be a second dispatch path, and the settings tools are top-level only. */
+    private const NEVER = [ 'cowboy_run', 'cowboy_discover', 'wp_get_mcp_settings', 'wp_update_mcp_settings' ];
 
     /** @var array<string, array>|null ability name => index row, for this request. */
     private static ?array $index = null;

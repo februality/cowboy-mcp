@@ -189,6 +189,7 @@ class Cowboy_MCP_Rollback {
 		'wp_wordfence_unblock_ip'         => 'Re-creating a removed block is not journaled in v1; re-block explicitly if needed.',
 		'wp_wordfence_resolve_scan_issue' => 'Scan issue state is managed by Wordfence and not journaled.',
 		'wp_wordfence_delete_scan_issues' => 'Scan issue state is managed by Wordfence and not journaled.',
+		'wp_update_mcp_settings'          => 'A settings change is recorded in the audit log; an undo could raise a limit.',
 	];
 
 	/**

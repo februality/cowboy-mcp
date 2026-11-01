@@ -236,6 +236,9 @@ class Cowboy_MCP_Security {
 
     /* ── Per-credential tool scoping ───────────────────────── */
 
+    /** Open to a Hub connection with the settings grant, and only to one, whatever its tool_scope says. */
+    private const SETTINGS_TOOLS = [ 'wp_get_mcp_settings', 'wp_update_mcp_settings' ];
+
     /**
      * The active credential's scope, or null when unscoped (full access).
      *
@@ -263,6 +266,9 @@ class Cowboy_MCP_Security {
      * that annotation is a security boundary, not advisory metadata.
      */
     public static function tool_in_scope( string $name, array $annotations = [] ): bool {
+        if ( self::is_settings_tool( $name ) ) {
+            return self::may_manage_settings();
+        }
         $scope = self::current_scope();
         if ( null === $scope ) {
             return true;
@@ -274,14 +280,42 @@ class Cowboy_MCP_Security {
         };
     }
 
+    /** Whether a tool is one of the two the settings grant opens. */
+    public static function is_settings_tool( string $name ): bool {
+        return in_array( $name, self::SETTINGS_TOOLS, true );
+    }
+
     /**
-     * Filter tool definition arrays down to the active credential's scope.
-     * Unscoped contexts get the input back untouched (no array copying).
+     * The calling connection's stored row, or null: a personal key, wp-admin and WP-CLI
+     * have none. Read on every call, so an edit applies to the next request.
      */
-    public static function filter_tools_to_scope( array $tools ): array {
-        if ( null === self::current_scope() ) {
-            return $tools;
+    private static function connection_row(): ?array {
+        $client_id = class_exists( 'Cowboy_MCP_Auth' ) ? ( Cowboy_MCP_Auth::$current_key_context['client_id'] ?? '' ) : '';
+        if ( ! is_string( $client_id ) || '' === $client_id || ! class_exists( 'Cowboy_MCP_OAuth' ) ) {
+            return null;
         }
+        $row = get_option( Cowboy_MCP_OAuth::CLIENTS_OPTION, [] )[ $client_id ] ?? null;
+        return is_array( $row ) ? $row : null;
+    }
+
+    /** The grant lives on a Hub connection's row. A scope string is never consulted. */
+    public static function may_manage_settings(): bool {
+        $row = self::connection_row();
+        return null !== $row && Cowboy_MCP_Hub::is_hub_row( $row ) && ! empty( $row['manage_settings'] );
+    }
+
+    /** The calling connection's own level: full, read_only or custom. Null when it has no row, or a row no one can read. */
+    public static function access_level(): ?string {
+        $row = self::connection_row();
+        if ( null === $row ) {
+            return null;
+        }
+        $mode = $row['tool_scope']['mode'] ?? 'full';
+        return in_array( $mode, [ 'full', 'read_only', 'custom' ], true ) ? $mode : null;
+    }
+
+    /** Filter tool definition arrays down to the active credential's scope. */
+    public static function filter_tools_to_scope( array $tools ): array {
         return array_values( array_filter(
             $tools,
             fn( $t ) => self::tool_in_scope( $t['name'] ?? '', $t['annotations'] ?? [] )
@@ -618,6 +652,28 @@ class Cowboy_MCP_Security {
             || stripos( $normalized, 'cowboy_mcp_oauth_clients' ) !== false
             || stripos( $normalized, 'cowboy_mcp_oauth_tokens' ) !== false
             || stripos( $normalized, 'cowboy_mcp_oauth_refresh' ) !== false;
+    }
+
+    /**
+     * Whether a (normalized) statement writes the options table without naming its option.
+     * sql_touches_secret() can only recognise a name written out, so a hex literal, an
+     * option_id or a built string would pass it. Outside reads, the options table takes one
+     * UPDATE or DELETE on that table alone, ending in WHERE option_name = 'plain_name'.
+     * PREPARE builds a statement no text check sees. Mentioning `options` in a write to
+     * another table also refuses, which is the safe direction.
+     */
+    public static function sql_writes_unnamed_option( string $normalized ): bool {
+        if ( self::sql_is_single_read( $normalized ) ) {
+            return false;
+        }
+        if ( preg_match( '/\bPREPARE\b.*\bFROM\b/i', $normalized ) ) {
+            return true;
+        }
+        if ( ! preg_match( '/options\b/i', $normalized ) ) {
+            return false;
+        }
+        return preg_match( '/\bSET\b.*\boption_name\b.*\bWHERE\b/i', $normalized )
+            || ! preg_match( '/^(UPDATE\s+`?\w*options`?\s+SET\s[^;]*|DELETE\s+FROM\s+`?\w*options`?\s+)WHERE\s+`?option_name`?\s*=\s*([\'"])[\w.\-]+\2\s*;?$/i', $normalized );
     }
 
     /**
@@ -1309,6 +1365,10 @@ class Cowboy_MCP_Security {
             // Credential/secret access is never lifted, even in Power mode.
             if ( self::sql_touches_secret( $sql ) ) {
                 return [ 'blocked' => true, 'code' => 'blocked', 'message' => 'Query references credential/secret data and is blocked.' ];
+            }
+            // Same footing: Cowboy's own option rows stay out of reach under Power mode too.
+            if ( ! $is_search && self::sql_writes_unnamed_option( $sql ) ) {
+                return [ 'blocked' => true, 'code' => 'blocked', 'message' => "A write to the options table must be one UPDATE or DELETE ending in WHERE option_name = 'name'. Use wp option for anything else." ];
             }
             // 4c. Option and user/network meta VALUES hold third-party secrets (API
             //     keys, SMTP passwords, licence keys, session tokens) that every other
