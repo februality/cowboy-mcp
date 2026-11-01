@@ -1,6 +1,7 @@
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f0f1;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
 .cowboy-mcp-oauth-card{background:#fff;max-width:420px;width:90%;padding:32px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.13)}
 .cowboy-mcp-oauth-card h1{font-size:20px;margin:0 0 8px}
+.cowboy-mcp-oauth-card h1 strong{overflow-wrap:anywhere}
 .cowboy-mcp-oauth-card p{color:#3c434a;line-height:1.5}
 .cowboy-mcp-oauth-card .who{background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px;padding:12px 14px;margin:16px 0;font-size:14px}
 .cowboy-mcp-oauth-card .who strong{display:inline-block}
@@ -29,4 +30,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 	margin: 6px 0;
 	font-size: 14px;
 	cursor: pointer;
+}
+.cowboy-mcp-oauth-card fieldset.scope .hint {
+	margin: 0 0 8px 22px;
+	font-size: 12px;
+	line-height: 1.4;
+}
+.cowboy-mcp-oauth-card fieldset.scope .hint.warn {
+	color: #b32d2e;
 }

@@ -953,6 +953,15 @@ class Cowboy_MCP_OAuth {
         }
     }
 
+    /** A scope string grants nothing, so it may claim nothing: mcp:settings needs the row's consent tick. */
+    private static function clamp_scope( ?string $scope, bool $manage_settings ): ?string {
+        $words = preg_split( '/\s+/', (string) $scope, -1, PREG_SPLIT_NO_EMPTY ) ?: [];
+        if ( $manage_settings || ! in_array( 'mcp:settings', $words, true ) ) {
+            return $scope;
+        }
+        return implode( ' ', array_diff( $words, [ 'mcp:settings' ] ) ) ?: 'mcp';
+    }
+
     public static function issue_authorization_code( array $ctx ): string {
         $code = bin2hex( random_bytes( 32 ) );
         set_transient( self::CODE_PREFIX . $code, $ctx, self::CODE_TTL );
@@ -971,6 +980,9 @@ class Cowboy_MCP_OAuth {
     public static function issue_tokens( int $user_id, string $client_id, string $aud, ?string $scope = 'mcp', bool $rotated = false ): array {
         self::prune_expired();
         $now = time();
+
+        $row   = get_option( self::CLIENTS_OPTION, [] )[ $client_id ] ?? [];
+        $scope = self::clamp_scope( $scope, is_array( $row ) && Cowboy_MCP_Hub::is_hub_row( $row ) && ! empty( $row['manage_settings'] ) );
 
         $at_id     = self::random_id();
         $at_secret = self::random_secret();
@@ -1323,8 +1335,8 @@ class Cowboy_MCP_OAuth {
     /**
      * Serve the root-level OAuth paths that cannot live under /wp-json/:
      * the two .well-known discovery docs, the Hub's door and the interactive /authorize page.
-     * Matched against the raw request path so it is permalink-independent, which also keeps
-     * a subdirectory site out: its paths carry the prefix, so nothing here matches them.
+     * Matched against the raw request path so it is permalink-independent. Whether a
+     * subfolder install or a subsite may answer is hub_open()'s call, not this match's.
      */
     public static function handle_root_requests(): void {
         $uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
@@ -1672,6 +1684,7 @@ class Cowboy_MCP_OAuth {
         if ( $hub && '' === ( $src['resource'] ?? '' ) ) {
             self::authorize_fatal( __( 'This connection request is for a different address than this site\'s MCP endpoint. Check the server URL in your AI app.', 'cowboy-mcp' ) );
         }
+        $hub_request = $hub ? Cowboy_MCP_Hub::parse_request( sanitize_text_field( wp_unslash( $src['hub_request'] ?? '' ) ) ) : [];
 
         // Validate client + redirect_uri BEFORE trusting them for any redirect.
         // Verify only: this runs for unauthenticated visitors and must not write.
@@ -1750,8 +1763,11 @@ class Cowboy_MCP_OAuth {
             }
             // Name and redirect_uris always come from the document. Every Approve starts a
             // new connection (see CIMD_GRANT_PREFIX), so no earlier connection's scope is
-            // offered or carried over.
+            // offered or carried over. The Hub is the exception: see $live below.
             $client = $doc;
+            if ( $hub ) {
+                $client['client_name'] = Cowboy_MCP_Hub::workspace_name( (string) $client['client_name'] );
+            }
         }
 
         // Malformed requests get an error page, never a redirect: anyone can register a
@@ -1781,10 +1797,12 @@ class Cowboy_MCP_OAuth {
         // (this also clears any token that outlived its row — see resolve_client()).
         $client  = $cimd ? $client : ( self::resolve_client( $client_id, true ) ?? $client );
         $clients = get_option( self::CLIENTS_OPTION, [] );
+        // A repeat Hub consent starts from the connection it would replace.
+        $live = $hub ? self::live_hub_row( $client_id ) : null;
 
         if ( $is_post ) {
             if ( ! isset( $_POST['_wpnonce'] )
-                || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'cowboy_mcp_oauth_consent' ) ) {
+                || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), self::consent_nonce_action( $hub_request ) ) ) {
                 self::authorize_fatal( __( 'Security check failed. Please try again.', 'cowboy-mcp' ) );
             }
             if ( empty( $_POST['cowboy_mcp_oauth_approve'] ) ) {
@@ -1804,7 +1822,11 @@ class Cowboy_MCP_OAuth {
                 self::clear_blocked_attempts(); // the "<App> tried to connect" notice is answered, same as after a registration
                 Cowboy_MCP_Auth::log( 'oauth_client_adopted', [ 'redirect_host' => (string) wp_parse_url( $redirect_uri, PHP_URL_HOST ) ] );
             }
-            $row_key = $client_id;
+            // $src, so an array is no tick. Only a Hub form shows these boxes, and the Power
+            // mode box only on the request its nonce was signed for.
+            $manage_settings = $hub && '1' === ( $src['cowboy_mcp_oauth_manage_settings'] ?? '' );
+            $power_mode      = in_array( 'power_mode', $hub_request, true ) && '1' === ( $src['cowboy_mcp_oauth_power_mode'] ?? '' );
+            $row_key         = $client_id;
             if ( $cimd ) {
                 // A metadata-document client gets a connection row of its own on every
                 // Approve: the client_id is shared by every user of that app.
@@ -1814,6 +1836,9 @@ class Cowboy_MCP_OAuth {
                 }
                 $row_key             = self::CIMD_GRANT_PREFIX . self::random_id();
                 $clients[ $row_key ] = array_merge( $client, [ 'client_id' => $row_key, 'cimd_url' => $client_id, 'created' => time() ] );
+                if ( $manage_settings ) {
+                    $clients[ $row_key ]['manage_settings'] = true;
+                }
                 update_option( self::CLIENTS_OPTION, $clients, false );
                 Cowboy_MCP_Auth::log( 'oauth_client_cimd', [ 'args' => [ 'client_name' => $client['client_name'], 'host' => (string) wp_parse_url( $client_id, PHP_URL_HOST ) ] ] );
             }
@@ -1824,17 +1849,24 @@ class Cowboy_MCP_OAuth {
                 'code_challenge'        => $challenge,
                 'code_challenge_method' => 'S256',
                 'user_id'               => get_current_user_id(),
-                'scope'                 => $scope,
+                'scope'                 => self::clamp_scope( $scope, $manage_settings ),
                 'aud'                   => self::resource_url(),
             ];
             if ( $cimd ) {
                 $code_ctx['grant_id'] = $row_key;
             }
-            $code = self::issue_authorization_code( $code_ctx );
 
-            $scope_mode   = sanitize_text_field( wp_unslash( $_POST['cowboy_mcp_oauth_scope_mode'] ?? 'full' ) );
+            $scope_mode   = sanitize_text_field( wp_unslash( $_POST['cowboy_mcp_oauth_scope_mode'] ?? ( $hub ? 'read_only' : 'full' ) ) );
             $current_mode = $clients[ $row_key ]['tool_scope']['mode'] ?? 'full';
-            if ( 'read_only' === $scope_mode ) {
+            if ( $hub ) {
+                // Anything but a plain Full or a real custom scope to keep is Read only: on the
+                // only human check before a Hub connection, a stale or missing choice is not a yes.
+                if ( 'keep_custom' === $scope_mode && 'custom' === ( $live['tool_scope']['mode'] ?? '' ) ) {
+                    $clients[ $row_key ]['tool_scope'] = Cowboy_MCP_Auth::sanitize_scope( $live['tool_scope'] );
+                } elseif ( 'full' !== $scope_mode ) {
+                    $clients[ $row_key ]['tool_scope'] = [ 'mode' => 'read_only', 'allowed_tools' => [] ];
+                }
+            } elseif ( 'read_only' === $scope_mode ) {
                 $clients[ $row_key ]['tool_scope'] = [ 'mode' => 'read_only', 'allowed_tools' => [] ];
             } elseif ( 'keep_custom' === $scope_mode && 'custom' === $current_mode ) {
                 // Re-consent without touching the existing custom scope.
@@ -1849,13 +1881,40 @@ class Cowboy_MCP_OAuth {
             $clients[ $row_key ]['last_used'] = time();
             update_option( self::CLIENTS_OPTION, $clients, false );
 
+            if ( $hub ) {
+                if ( $power_mode ) {
+                    Cowboy_MCP_Hub::turn_on_power_mode( $clients[ $row_key ] );
+                }
+                Cowboy_MCP_Hub::notify_admin( $clients[ $row_key ], (string) ( $clients[ $row_key ]['tool_scope']['mode'] ?? 'full' ) );
+            }
+
+            // Last, so a slow mail server cannot use up the code's short life.
+            $code = self::issue_authorization_code( $code_ctx );
+
             $sep = ( strpos( $redirect_uri, '?' ) === false ) ? '?' : '&';
             $loc = $redirect_uri . $sep . http_build_query( [ 'code' => $code, 'state' => $state, 'iss' => self::issuer() ] );
             wp_redirect( $loc ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- redirect_uri validated against the registered client
             exit;
         }
 
-        self::render_consent_screen( $client, $redirect_uri, $state, $challenge, $challenge_m, $scope, $resource );
+        self::render_consent_screen( $client, $redirect_uri, $state, $challenge, $challenge_m, $scope, $resource, $hub_request, $live );
+    }
+
+    /** The newest Hub connection for this workspace that reached a token. An abandoned Approve is no starting point. */
+    private static function live_hub_row( string $cimd_url ): ?array {
+        $live = null;
+        foreach ( get_option( self::CLIENTS_OPTION, [] ) as $row ) {
+            if ( is_array( $row ) && ! empty( $row['exchanged'] ) && (string) ( $row['cimd_url'] ?? '' ) === $cimd_url
+                && ( null === $live || (int) $row['exchanged'] >= (int) $live['exchanged'] ) ) {
+                $live = $row;
+            }
+        }
+        return $live;
+    }
+
+    /** Signs what the Hub asked for along with the form: the Power mode box counts only if that form showed it. */
+    private static function consent_nonce_action( array $hub_request ): string {
+        return 'cowboy_mcp_oauth_consent' . ( $hub_request ? '|' . implode( ' ', $hub_request ) : '' );
     }
 
     private static function current_authorize_url(): string {
@@ -1903,7 +1962,7 @@ class Cowboy_MCP_OAuth {
         wp_die( wp_kses_post( $body ), esc_html( $heading ), [ 'response' => 400 ] );
     }
 
-    private static function render_consent_screen( array $client, string $redirect_uri, string $state, string $challenge, string $challenge_m, string $scope, string $resource ): void {
+    private static function render_consent_screen( array $client, string $redirect_uri, string $state, string $challenge, string $challenge_m, string $scope, string $resource, array $hub_request = [], ?array $live = null ): void {
         $site_name   = get_bloginfo( 'name' );
         $client_name = $client['client_name'] ?? __( 'An application', 'cowboy-mcp' );
         $user        = wp_get_current_user();
@@ -1912,10 +1971,16 @@ class Cowboy_MCP_OAuth {
 
         // Preselect the radio matching the client's currently stored scope so
         // re-consent doesn't silently overwrite a custom grant (see handle_authorize()).
-        $tool_scope     = $client['tool_scope'] ?? null;
-        $stored_mode    = $tool_scope['mode'] ?? 'full';
+        // The Hub starts from its live row and, on a first connection, from Read only.
+        $hub            = Cowboy_MCP_Hub::is_hub_client( (string) $client['client_id'] );
+        $tool_scope     = $hub ? ( $live['tool_scope'] ?? null ) : ( $client['tool_scope'] ?? null );
+        $stored_mode    = $tool_scope['mode'] ?? ( $hub && null === $live ? 'read_only' : 'full' );
         $is_custom      = ( 'custom' === $stored_mode );
         $custom_count   = $is_custom ? count( $tool_scope['allowed_tools'] ?? [] ) : 0;
+        // What the Hub asks for is added on top. Power mode is only ever offered, never preticked.
+        $selected       = in_array( 'full', $hub_request, true ) ? 'full' : ( $is_custom ? 'keep_custom' : $stored_mode );
+        $settings_tick  = ! empty( $live['manage_settings'] ) || in_array( 'manage_settings', $hub_request, true );
+        $power_box      = in_array( 'power_mode', $hub_request, true ) && ! Cowboy_MCP_Security::power_mode_enabled();
 
         // This is a standalone document rendered outside the normal wp-admin/theme
         // page lifecycle (no wp_head()/wp_footer() runs here), so the enqueued style
@@ -1947,12 +2012,22 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
 <body>
 <div class="cowboy-mcp-oauth-card">
  <h1><?php
-    /* translators: %s: application/client name */
-    printf( esc_html__( '%s wants to connect', 'cowboy-mcp' ), '<strong>' . esc_html( $client_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    if ( $hub ) {
+        /* translators: %s: workspace name, chosen by the workspace */
+        printf( esc_html__( 'Connect to the Cowboy Hub workspace %s', 'cowboy-mcp' ), '<strong>' . esc_html( $client_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    } else {
+        /* translators: %s: application/client name */
+        printf( esc_html__( '%s wants to connect', 'cowboy-mcp' ), '<strong>' . esc_html( $client_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    }
  ?></h1>
  <p><?php
-    /* translators: %s: site name */
-    printf( esc_html__( 'It will be able to read and manage %s through the MCP server, acting with your administrator permissions.', 'cowboy-mcp' ), '<strong>' . esc_html( $site_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    if ( $hub ) {
+        /* translators: %s: site name */
+        printf( esc_html__( 'It will act on %s as you, within the access you choose below.', 'cowboy-mcp' ), '<strong>' . esc_html( $site_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    } else {
+        /* translators: %s: site name */
+        printf( esc_html__( 'It will be able to read and manage %s through the MCP server, acting with your administrator permissions.', 'cowboy-mcp' ), '<strong>' . esc_html( $site_name ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    }
  ?></p>
  <div class="who">
     <?php
@@ -1964,7 +2039,9 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
     /* translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com */
     printf( esc_html__( 'After you approve, you will be sent to %s', 'cowboy-mcp' ), '<strong>' . esc_html( $dest_host ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
  ?></div>
- <?php if ( ! empty( $client['cimd'] ) ) : ?>
+ <?php if ( $hub ) : ?>
+ <p class="muted note"><?php esc_html_e( 'This workspace chose its own name. Cowboy Hub has not checked it. Approve only if you started this from your own Hub account.', 'cowboy-mcp' ); ?></p>
+ <?php elseif ( ! empty( $client['cimd'] ) ) : ?>
  <p class="muted note"><?php
     /* translators: %s: host name the identity document was fetched from, e.g. claude.ai */
     printf( esc_html__( 'Identity published by %s. Approve only if you just started this connection yourself.', 'cowboy-mcp' ), '<strong>' . esc_html( (string) wp_parse_url( (string) $client['client_id'], PHP_URL_HOST ) ) . '</strong>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -1983,7 +2060,7 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
  <p class="muted note"><?php esc_html_e( 'This site has no record of this app. Approving registers it here and sends you to the address above. That is expected after you revoked the app on this site, or after a database restore or staging sync. If you did not just start this from your AI app, choose Deny.', 'cowboy-mcp' ); ?></p>
  <?php endif; ?>
  <form method="post" action="<?php echo $action; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url above ?>">
-    <?php wp_nonce_field( 'cowboy_mcp_oauth_consent' ); ?>
+    <?php wp_nonce_field( self::consent_nonce_action( $hub_request ) ); ?>
     <input type="hidden" name="client_id" value="<?php echo esc_attr( $client['client_id'] ); ?>">
     <input type="hidden" name="redirect_uri" value="<?php echo esc_attr( $redirect_uri ); ?>">
     <input type="hidden" name="state" value="<?php echo esc_attr( $state ); ?>">
@@ -1991,11 +2068,14 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
     <input type="hidden" name="code_challenge_method" value="<?php echo esc_attr( $challenge_m ); ?>">
     <input type="hidden" name="scope" value="<?php echo esc_attr( $scope ); ?>">
     <input type="hidden" name="resource" value="<?php echo esc_attr( $resource ); ?>">
+    <?php if ( $hub_request ) : ?>
+    <input type="hidden" name="hub_request" value="<?php echo esc_attr( implode( ' ', $hub_request ) ); ?>">
+    <?php endif; ?>
     <fieldset class="scope">
         <legend><?php esc_html_e( 'Access level', 'cowboy-mcp' ); ?></legend>
         <?php if ( $is_custom ) : ?>
         <label>
-            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="keep_custom" checked>
+            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="keep_custom" <?php checked( 'keep_custom' === $selected ); ?>>
             <?php
             /* translators: %d: number of tools allowed in the connection's current custom scope */
             printf( esc_html__( 'Keep current custom scope (%d tools)', 'cowboy-mcp' ), (int) $custom_count );
@@ -2003,14 +2083,34 @@ wp_print_styles( 'cowboy-mcp-oauth-consent' );
         </label>
         <?php endif; ?>
         <label>
-            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="full" <?php checked( ! $is_custom && 'full' === $stored_mode ); ?>>
+            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="full" <?php checked( 'full' === $selected ); ?>>
             <?php esc_html_e( 'Full access — read and manage the site', 'cowboy-mcp' ); ?>
         </label>
+        <?php if ( $hub ) : ?>
+        <p class="hint warn"><?php esc_html_e( 'Full access works like an admin login. It can install and run code.', 'cowboy-mcp' ); ?></p>
+        <?php endif; ?>
         <label>
-            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="read_only" <?php checked( ! $is_custom && 'read_only' === $stored_mode ); ?>>
+            <input type="radio" name="cowboy_mcp_oauth_scope_mode" value="read_only" <?php checked( 'read_only' === $selected ); ?>>
             <?php esc_html_e( 'Read-only — inspect the site, make no changes', 'cowboy-mcp' ); ?>
         </label>
     </fieldset>
+    <?php if ( $hub ) : ?>
+    <fieldset class="scope">
+        <legend><?php esc_html_e( 'Also allow', 'cowboy-mcp' ); ?></legend>
+        <label>
+            <input type="checkbox" name="cowboy_mcp_oauth_manage_settings" value="1" <?php checked( $settings_tick ); ?>>
+            <?php esc_html_e( 'Manage this site\'s Cowboy MCP settings', 'cowboy-mcp' ); ?>
+        </label>
+        <p class="hint"><?php esc_html_e( 'It may switch Safe mode, undo and the dry-run default, and lower its own access. It cannot raise its access or turn on Power mode.', 'cowboy-mcp' ); ?></p>
+        <?php if ( $power_box ) : ?>
+        <label>
+            <input type="checkbox" name="cowboy_mcp_oauth_power_mode" value="1">
+            <?php esc_html_e( 'Turn on Power mode', 'cowboy-mcp' ); ?>
+        </label>
+        <p class="hint warn"><?php esc_html_e( 'This lifts safety limits for every connection on this site.', 'cowboy-mcp' ); ?></p>
+        <?php endif; ?>
+    </fieldset>
+    <?php endif; ?>
     <div class="actions">
         <button class="deny" type="submit" name="cowboy_mcp_oauth_deny" value="1"><?php esc_html_e( 'Deny', 'cowboy-mcp' ); ?></button>
         <button class="approve" type="submit" name="cowboy_mcp_oauth_approve" value="1"><?php esc_html_e( 'Approve', 'cowboy-mcp' ); ?></button>
