@@ -435,6 +435,10 @@ class Cowboy_MCP_Admin {
                 'log_requests'  => ! empty( $_POST['cowboy_mcp_log_requests'] ),
                 'rate_limit'    => max( 10, (int) sanitize_text_field( wp_unslash( $_POST['cowboy_mcp_rate_limit'] ?? '' ) ) ),
                 'oauth_enabled' => ! empty( $_POST['cowboy_mcp_oauth_enabled'] ),
+                // The Hub switch carries a marker field; without it the row was not rendered, so keep the stored value.
+                'hub_connections' => isset( $_POST['cowboy_mcp_hub_connections_shown'] ) ? ! empty( $_POST['cowboy_mcp_hub_connections'] ) : ( $existing['hub_connections'] ?? true ),
+                // No field for this yet: carry it forward.
+                'dry_run_default' => $existing['dry_run_default'] ?? false,
                 'oauth_redirect_allowlist'   => ! empty( $_POST['cowboy_mcp_oauth_redirect_allowlist'] ),
                 'oauth_extra_redirect_hosts' => Cowboy_MCP_OAuth::sanitize_host_list( preg_split( '/[\s,]+/', sanitize_textarea_field( wp_unslash( $_POST['cowboy_mcp_oauth_extra_redirect_hosts'] ?? '' ) ) ) ?: [] ),
 

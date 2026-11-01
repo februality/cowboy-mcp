@@ -33,10 +33,14 @@ class Cowboy_MCP_Admin_Settings {
             </section>
 
             <section class="cmcp-sect">
-                <h2><?php esc_html_e( 'Browser sign-in', 'cowboy-mcp' ); ?></h2>
+                <h2><?php esc_html_e( 'Connections', 'cowboy-mcp' ); ?></h2>
                 <div class="cmcp-card">
                     <?php
-                    self::switch_row( 'cmcp-oauth', 'cowboy_mcp_oauth_enabled', $on( 'oauth_enabled', false ), __( 'Let apps sign in through the browser (OAuth)', 'cowboy-mcp' ), __( 'Used by every app that connects without an API key: Claude Code, Codex, Cursor, VS Code, claude.ai, ChatGPT and more. Exposes public OAuth discovery, registration and token endpoints; nothing is granted until an administrator approves in the browser. The Connections tab turns this on when you connect an app.', 'cowboy-mcp' ) );
+                    self::switch_row( 'cmcp-hub', 'cowboy_mcp_hub_connections', $on( 'hub_connections', true ), __( 'Cowboy Hub connections', 'cowboy-mcp' ), esc_html__( 'Lets Cowboy Hub connect to this site after you approve it. Turn this off to cut the Hub off.', 'cowboy-mcp' ) );
+                    ?>
+                    <input type="hidden" name="cowboy_mcp_hub_connections_shown" value="1">
+                    <?php
+                    self::switch_row( 'cmcp-oauth', 'cowboy_mcp_oauth_enabled', $on( 'oauth_enabled', false ), __( 'Browser sign-in for other AI apps (OAuth)', 'cowboy-mcp' ), __( 'Used by apps that connect without an API key: Claude Code, Codex, Cursor, VS Code, claude.ai, ChatGPT and more. Cowboy Hub does not need this. Exposes public OAuth discovery, registration and token endpoints; nothing is granted until an administrator approves in the browser. The Connections tab turns this on when you connect an app.', 'cowboy-mcp' ) );
                     $hosts_desc = sprintf(
                         /* translators: %s: comma-separated list of host names */
                         esc_html__( 'Anyone can start a connection request, so the site only sends approval back to %s, and to localhost for command-line tools. Turning this off accepts any https address.', 'cowboy-mcp' ),

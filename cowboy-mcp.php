@@ -61,6 +61,7 @@ require_once COWBOY_MCP_PATH . 'includes/class-mcp-abilities.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-resources.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-prompts.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-completion.php';
+require_once COWBOY_MCP_PATH . 'includes/class-mcp-hub.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-oauth.php';
 require_once COWBOY_MCP_PATH . 'admin/class-mcp-admin.php';
 require_once COWBOY_MCP_PATH . 'admin/class-mcp-admin-connections.php';
@@ -143,6 +144,8 @@ register_activation_hook( __FILE__, function () {
             'log_requests'     => false,
             'rate_limit'       => 120,      // requests per minute
             'oauth_enabled'    => false,    // OAuth desktop connector OFF by default
+            'hub_connections'  => true,     // Cowboy Hub connections ON by default
+            'dry_run_default'  => false,
             'undo_enabled'           => true,
             'undo_retention_days'    => 7,
             'checkpoint_max'         => 5,
