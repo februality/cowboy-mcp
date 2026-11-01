@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry and makes no calls home. The only outbound connections are to WordPress.org, when your agent installs or updates plugins or themes, and any HTTP requests you explicitly ask your agent to make with the HTTP-request tool.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org, when your agent installs or updates plugins or themes, to any address you ask your agent to request with the HTTP-request tool, and for the sign-in fetches listed under External services at the end of this file.
 
 = Support and reviews =
 
@@ -301,7 +301,9 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 
 == External services ==
 
-**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. Nothing about your site is sent beyond the request itself. The Hub is a service of cowboymcp.com: [Terms of service](https://cowboymcp.com/terms) and [Privacy policy](https://cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
+**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
+
+**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com and nousresearch.github.io, plus any host an administrator has added.
 
 == Changelog ==
 
