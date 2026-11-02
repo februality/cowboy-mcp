@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org, when your agent installs or updates plugins or themes, to any address you ask your agent to request with the HTTP-request tool, and for the sign-in fetches listed under External services at the end of this file.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file. The FAQ lists them.
 
 = Support and reviews =
 
@@ -269,7 +269,11 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 = Does it send my data anywhere? =
 
-No telemetry and no phone-home - your data stays on your server. The only outbound connections are to WordPress.org, when your agent installs or updates plugins and themes, plus any HTTP requests you explicitly ask your agent to make. There is no hosted relay and no account with us; your AI client connects to your site directly.
+No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, and to any address you ask your agent to reach. There is no hosted relay and no account with us; your AI client connects to your site directly.
+
+**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com and nousresearch.github.io, plus any host an administrator has added.
+
+**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
 
 = Does it work with the WordPress Abilities API? =
 
@@ -298,12 +302,6 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 4. Logs tab - a structured, filterable audit log of every MCP tool call, error, and auth event, auto-pruned after 30 days.
 5. About tab - what Cowboy MCP does, with links to the project site and source.
 6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full or read-only access; no access is granted until you approve it as an administrator.
-
-== External services ==
-
-**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
-
-**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com and nousresearch.github.io, plus any host an administrator has added.
 
 == Changelog ==
 
