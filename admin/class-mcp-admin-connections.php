@@ -279,6 +279,13 @@ class Cowboy_MCP_Admin_Connections {
             // without a prompt), `mcode mcp login <name>` signs in. It refuses to open a sign-in page that is not https, localhost
             // included ('http_signin' => 'never'). Not yet run live.
             'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'never', 'retry_step' => $cli_step( 'mcode mcp login ' . $name ) ],
+            // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
+            // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
+            // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
+            // stays in $DSH_HOME/.env and the header references it as ${credential:REF} with expandTemplates (dsh-mcp-client
+            // src/templates.ts, dsh-credentials-local README). Protocol checked on wp-env with SDK 2.2.0, 2026-11-19; the chat
+            // turn itself is not yet observed live.
+            'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
             // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
             'openclaw'       => [ 'label' => 'OpenClaw',       'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'openclaw',    'local' => 'works' ],
@@ -1419,6 +1426,7 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'     => esc_html__( 'Run this in your terminal:', 'cowboy-mcp' ),
             'codex'      => wp_kses( __( 'Run these in your terminal. Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'cursor'     => wp_kses( __( 'Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not exist), then restart Cursor:', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            'deepseek-harness' => esc_html__( 'Save the key where DeepSeek Harness reads it. Run this in your terminal:', 'cowboy-mcp' ),
             'minimax-code' => wp_kses( __( 'Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), or enter the same URL and header under <strong>Plugins → MCP Servers → Add server</strong> in the desktop app:', 'cowboy-mcp' ), [ 'code' => [], 'strong' => [] ] ),
             default      => '',
         };
@@ -1426,6 +1434,18 @@ class Cowboy_MCP_Admin_Connections {
         <?php self::step_open( '2', __( 'Add the server to your tool', 'cowboy-mcp' ), '' ); ?>
                 <p><?php echo $intro; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped per-branch in the match above. ?></p>
                 <?php self::render_code( $code_id, self::install_snippet( $slug, $domain, $endpoint, $key_display ), self::snippet_title( $slug ), __( 'Copy setup command', 'cowboy-mcp' ), $copy_attrs ); ?>
+                <?php if ( 'deepseek-harness' === $slug ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Then restart DeepSeek Harness so it reads the key. On Windows the file is <code>%USERPROFILE%\.dsh\.env</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <p><?php esc_html_e( 'Then paste this into DeepSeek Harness (Standard or Creator mode) and approve the install when it asks:', 'cowboy-mcp' ); ?></p>
+                    <?php
+                    $msg_title = sprintf(
+                        /* translators: %s: AI app name */
+                        __( 'Message for %s', 'cowboy-mcp' ),
+                        'DeepSeek Harness'
+                    );
+                    self::render_paste_field( 'mcp-key-msg-' . $slug, self::dsh_chat_message( $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'key' ] );
+                    ?>
+                <?php endif; ?>
                 <?php
                 if ( $offer_http_variant ) {
                     self::render_cert_error_details( $slug, self::install_snippet( $slug, $domain, set_url_scheme( $endpoint, 'http' ), $key_display ), self::snippet_title( $slug ) );
@@ -1497,6 +1517,9 @@ class Cowboy_MCP_Admin_Connections {
             // A key never goes into the chat message (it would reach the model); the key path edits the file instead.
             'muse-code'      => self::muse_settings_json( $domain, $endpoint, $key_display ),
             'kimi-code'      => self::kimi_mcp_json( $domain, $endpoint, $key_display ),
+            // The key goes into $DSH_HOME/.env (lowest credential layer, read at launch); the chat message only references it.
+            // Leading newline: the file may not end with one.
+            'deepseek-harness' => 'mkdir -p "${DSH_HOME:-$HOME/.dsh}" && printf \'\\n%s\\n\' \'' . self::dsh_credential_ref() . '=' . $key_display . '\' >> "${DSH_HOME:-$HOME/.dsh}/.env" && chmod 600 "${DSH_HOME:-$HOME/.dsh}/.env"',
             'minimax-code'   => self::minimax_mcp_json( $domain, $endpoint, $key_display ),
             // `--header <key=value>`, repeatable (openclaw mcp add --help, 2026.10.4); `add` probes the server before saving.
             'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --header "' . $hname . '=' . $hvalue . '"',
@@ -1568,6 +1591,34 @@ class Cowboy_MCP_Admin_Connections {
             $entry['headers']   = [ $hname => $hvalue ];
         }
         return (string) wp_json_encode( [ 'mcpServers' => [ $domain => $entry ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+    }
+
+    /**
+     * DeepSeek Harness serverName: `[A-Za-z0-9_-]{1,32}` (dsh-mcp-client README). server_name() with anything else replaced
+     * by "-"; longer names keep their first 23 characters plus "-" and 8 hex of an md5, so they stay stable and distinct.
+     * $base overrides server_name() (tests).
+     */
+    private static function dsh_server_name( ?string $base = null ): string {
+        $name = trim( (string) preg_replace( '/[^A-Za-z0-9_-]+/', '-', $base ?? self::server_name() ), '-' );
+        if ( '' === $name ) {
+            $name = 'wordpress';
+        }
+        return strlen( $name ) > 32 ? substr( $name, 0, 23 ) . '-' . substr( md5( $name ), 0, 8 ) : $name;
+    }
+
+    /** The credential name the DeepSeek header references: `[A-Za-z_][A-Za-z0-9_]*` (dsh-mcp-client src/templates.ts). */
+    private static function dsh_credential_ref(): string {
+        return 'COWBOY_' . strtoupper( str_replace( '-', '_', self::dsh_server_name() ) );
+    }
+
+    /**
+     * The message pasted into DeepSeek Harness (its documented "configure the MCP server at <url>" chat path). The key never
+     * appears: the header names ${credential:REF}, resolved at runtime only with expandTemplates. English on purpose.
+     */
+    private static function dsh_chat_message( string $endpoint ): string {
+        [ $hname ] = self::key_header( '' );
+        $value     = 'Authorization' === $hname ? 'Bearer ${credential:' . self::dsh_credential_ref() . '}' : '${credential:' . self::dsh_credential_ref() . '}';
+        return 'Configure the MCP server at ' . $endpoint . ' in this profile as ' . self::dsh_server_name() . '. Use @deepseek-ai/dsh-mcp-client with transport streamable-http, the header "' . $hname . ': ' . $value . '" and expandTemplates: true, so the key is read from my credentials and never written into the config. Make its tools available now.';
     }
 
     /** The Muse Code settings file with this server (config-file fallback; with a key for the API-key path). */
@@ -1707,6 +1758,8 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'      => sprintf( __( 'Run <code>Chat: Open Customizations</code> from the Command Palette and open <code>Tools</code> — <code>%s</code> should be listed. Errors show under <code>MCP: List Servers → Show Output</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'muse-code'   => sprintf( __( 'Start <code>muse</code> and run <code>/mcp</code> — <code>%s</code> should be listed with its tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            /* translators: %s: the MCP server name shown in the client. */
+            'deepseek-harness' => sprintf( __( 'Ask DeepSeek Harness to list its tools — <code>%s</code> should be there.', 'cowboy-mcp' ), esc_html( 'mcp__' . self::dsh_server_name() . '__cowboy_run' ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'minimax-code' => sprintf( __( 'Run <code>mcode mcp list --human</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
