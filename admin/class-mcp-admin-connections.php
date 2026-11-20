@@ -1096,7 +1096,12 @@ class Cowboy_MCP_Admin_Connections {
                     };
                     ?></p>
                     <?php
-                    // Kimi's lines are typed into Kimi Code itself; the Copy re-opens the "New connections" window, which every Kimi login needs.
+                    // Kimi's lines are typed into Kimi Code's chat input, which would send a pasted two-line block as one
+                    // message - so each gets its own block. The login Copy re-opens the "New connections" window, which every
+                    // Kimi login needs (it registers again each time).
+                    if ( 'kimi-code' === $slug ) {
+                        self::render_code( 'mcp-oauth-cmd-new-' . $slug, '/new', $label, __( 'Copy setup command', 'cowboy-mcp' ) );
+                    }
                     self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), 'kimi-code' === $slug ? $label : __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
                     ?>
                 <?php elseif ( in_array( $slug, [ 'openclaw', 'hermes' ], true ) ) : ?>
@@ -1453,7 +1458,10 @@ class Cowboy_MCP_Admin_Connections {
                 <?php endif; ?>
                 <?php
                 if ( $offer_http_variant ) {
-                    self::render_cert_error_details( $slug, self::install_snippet( $slug, $domain, set_url_scheme( $endpoint, 'http' ), $key_display ), self::snippet_title( $slug ) );
+                    // DeepSeek's command only stores the key; the address lives in its chat message, so that is what the box swaps.
+                    'deepseek-harness' === $slug
+                        ? self::render_cert_error_details( $slug, self::dsh_chat_message( set_url_scheme( $endpoint, 'http' ) ), sprintf( /* translators: %s: AI app name */ __( 'Message for %s', 'cowboy-mcp' ), 'DeepSeek Harness' ) )
+                        : self::render_cert_error_details( $slug, self::install_snippet( $slug, $domain, set_url_scheme( $endpoint, 'http' ), $key_display ), self::snippet_title( $slug ) );
                 }
                 ?>
         <?php self::step_close(); ?>
@@ -1523,8 +1531,9 @@ class Cowboy_MCP_Admin_Connections {
             'muse-code'      => self::muse_settings_json( $domain, $endpoint, $key_display ),
             'kimi-code'      => self::kimi_mcp_json( $domain, $endpoint, $key_display ),
             // The key goes into $DSH_HOME/.env (lowest credential layer, read at launch); the chat message only references it.
-            // Leading newline: the file may not end with one.
-            'deepseek-harness' => 'mkdir -p "${DSH_HOME:-$HOME/.dsh}" && printf \'\\n%s\\n\' \'' . self::dsh_credential_ref() . '=' . $key_display . '\' >> "${DSH_HOME:-$HOME/.dsh}/.env" && chmod 600 "${DSH_HOME:-$HOME/.dsh}/.env"',
+            // Rewrites the file without any earlier line for this site (a re-run with a new key, or a copied placeholder, must not
+            // shadow the key), under umask 077 so it is owner-only from the start; grep also ends an unterminated last line.
+            'deepseek-harness' => '( umask 077; f="${DSH_HOME:-$HOME/.dsh}/.env"; mkdir -p "${f%/*}" && touch "$f" && { grep -v \'^' . self::dsh_credential_ref() . '=\' "$f"; printf \'%s\\n\' \'' . self::dsh_credential_ref() . '=' . $key_display . '\'; } > "$f.tmp" && mv "$f.tmp" "$f" )',
             'minimax-code'   => self::minimax_mcp_json( $domain, $endpoint, $key_display ),
             // `--header <key=value>`, repeatable (openclaw mcp add --help, 2026.10.4); `add` probes the server before saving.
             'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --header "' . $hname . '=' . $hvalue . '"',
@@ -1677,8 +1686,8 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'         => "code --add-mcp '" . wp_json_encode( [ 'name' => $domain, 'type' => 'http', 'url' => $endpoint ], JSON_UNESCAPED_SLASHES ) . "'",
             'claude-desktop' => self::bridge_command_snippet( $domain, $endpoint, '' ),
             'muse-code'      => 'muse mcp login ' . $domain,
-            // Typed into Kimi Code: servers load at session start, then the built-in skill's login runs OAuth (2.7.0 source).
-            'kimi-code'      => "/new\n/mcp-config login " . $domain,
+            // Typed into Kimi Code after `/new` (servers load at session start); the built-in skill's login runs OAuth (2.7.0 source).
+            'kimi-code'      => '/mcp-config login ' . $domain,
             // No `mcode mcp add` (0.7.8): the pasted message or the file adds the server, then `login` runs OAuth.
             'minimax-code'   => 'mcode mcp login ' . $domain,
             // Saves without probing when auth is oauth, then `login` prints the sign-in link (verified live, openclaw 2026.10.4, 2026-10-16).
@@ -1778,7 +1787,7 @@ class Cowboy_MCP_Admin_Connections {
         ?>
         <?php self::step_open( '3', __( 'Check it worked', 'cowboy-mcp' ), '' ); ?>
                 <p><?php echo wp_kses( $text, [ 'code' => [] ] ); ?> <?php esc_html_e( 'Then try:', 'cowboy-mcp' ); ?></p>
-                <?php self::render_example_prompt( $slug, $domain ); ?>
+                <?php self::render_example_prompt( $slug, 'deepseek-harness' === $slug ? self::dsh_server_name() : $domain ); ?>
         <?php self::step_close(); ?>
         <?php
     }
