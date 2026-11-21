@@ -286,7 +286,8 @@ class Cowboy_MCP_Admin_Connections {
             // src/templates.ts, dsh-credentials-local README). Verified live 2026-11-20 on 0.2.2-rc.5 (`dsh web`, Standard mode,
             // DeepSeek-V4.1-Flash, wp-env): panel command → .env read at boot; the pasted message loads the dsh-doc skill, probes
             // the endpoint, writes the bundle (no key in it) and asks once: "Allow this operation with danger-full-access
-            // permissions: plugin_manager {"action":"install_bundle",…}" [Reject / Allow once]; ~4 min, mostly bundle artwork.
+            // permissions: plugin_manager {"action":"install_bundle",…}" [Reject / Allow once]. Approval came at ~3m45s while the
+            // agent drew its own icon; with the message's keep-the-template-artwork sentence, ~2m25s (turn done in 3m05s).
             // Tools appear as mcp__<name>__cowboy_run/_discover + 3 resource tools, persist across sessions; clientInfo
             // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless.
             'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
@@ -1632,11 +1633,13 @@ class Cowboy_MCP_Admin_Connections {
     /**
      * The message pasted into DeepSeek Harness (its documented "configure the MCP server at <url>" chat path). The key never
      * appears: the header names ${credential:REF}, resolved at runtime only with expandTemplates. English on purpose.
+     * The artwork sentence: DSH's dsh-doc skill (references/artwork.md) otherwise has the agent draw an original Plugins-panel
+     * icon and feature image and render-check them, ~2 of the ~4 minutes seen live on 0.2.2-rc.5; templates/mcp ships both.
      */
     private static function dsh_chat_message( string $endpoint ): string {
         [ $hname ] = self::key_header( '' );
         $value     = 'Authorization' === $hname ? 'Bearer ${credential:' . self::dsh_credential_ref() . '}' : '${credential:' . self::dsh_credential_ref() . '}';
-        return 'Configure the MCP server at ' . $endpoint . ' in this profile as ' . self::dsh_server_name() . '. Use @deepseek-ai/dsh-mcp-client with transport streamable-http, the header "' . $hname . ': ' . $value . '" and expandTemplates: true, so the key is read from my credentials and never written into the config. Make its tools available now.';
+        return 'Configure the MCP server at ' . $endpoint . ' in this profile as ' . self::dsh_server_name() . '. Use @deepseek-ai/dsh-mcp-client with transport streamable-http, the header "' . $hname . ': ' . $value . '" and expandTemplates: true, so the key is read from my credentials and never written into the config. Keep the template\'s icon and detail image as they are; don\'t draw or render new artwork. Make its tools available now.';
     }
 
     /** The Muse Code settings file with this server (config-file fallback; with a key for the API-key path). */
