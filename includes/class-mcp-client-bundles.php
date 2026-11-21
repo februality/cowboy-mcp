@@ -19,6 +19,9 @@ class Cowboy_MCP_Client_Bundles {
     /** The public download route (no .zip suffix: many nginx configs serve *.zip statically and never reach PHP). */
     const ROUTE = '/clients/kimi-code-plugin';
 
+    /** The zip bytes of this request, kept off the REST response data (core filters such as _fields expect an array). */
+    private static ?string $pending_zip = null;
+
     public static function init(): void {
         add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
         add_filter( 'rest_pre_serve_request', [ __CLASS__, 'maybe_serve_binary' ], 10, 4 );
@@ -43,7 +46,8 @@ class Cowboy_MCP_Client_Bundles {
         if ( empty( $settings['enabled'] ) ) {
             return new WP_Error( 'mcp_disabled', 'MCP server is disabled.', [ 'status' => 503 ] );
         }
-        $response = new WP_REST_Response( self::kimi_zip(), 200 );
+        self::$pending_zip = self::kimi_zip();
+        $response          = new WP_REST_Response( [], 200 );
         $response->header( 'Content-Type', 'application/zip' );
         $response->header( 'Content-Disposition', 'attachment; filename="' . self::kimi_plugin_name() . '.zip"' );
         return $response;
@@ -54,21 +58,27 @@ class Cowboy_MCP_Client_Bundles {
      * plugins already printed is discarded first, so the download stays a valid zip.
      */
     public static function maybe_serve_binary( $served, $result, $request, $server ): bool {
-        if ( $served || ! $request instanceof WP_REST_Request || '/' . Cowboy_MCP_Transport::NS . self::ROUTE !== $request->get_route()
-            || ! $result instanceof WP_HTTP_Response || $result->is_error() || ! is_string( $result->get_data() ) ) {
+        if ( $served || null === self::$pending_zip || ! $result instanceof WP_REST_Response || $result->is_error()
+            || [ __CLASS__, 'serve_kimi_zip' ] !== ( $result->get_matched_handler()['callback'] ?? null ) ) {
             return (bool) $served;
         }
-        while ( ob_get_level() > 0 ) {
-            ob_end_clean();
+        $bytes             = self::$pending_zip;
+        self::$pending_zip = null;
+        // Bounded like core's wp_ob_end_flush_all(): a buffer opened without the removable flag would never close.
+        for ( $level = ob_get_level(); $level > 0; $level-- ) {
+            $status = ob_get_status();
+            if ( empty( $status ) || ! ( (int) ( $status['flags'] ?? 0 ) & PHP_OUTPUT_HANDLER_REMOVABLE ) || ! ob_end_clean() ) {
+                break;
+            }
         }
         if ( ! headers_sent() ) {
             status_header( $result->get_status() );
             foreach ( $result->get_headers() as $name => $value ) {
                 header( $name . ': ' . $value );
             }
-            header( 'Content-Length: ' . strlen( $result->get_data() ) );
+            header( 'Content-Length: ' . strlen( $bytes ) );
         }
-        echo $result->get_data(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary zip body, not HTML.
+        echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary zip body, not HTML.
         return true;
     }
 
@@ -165,7 +175,10 @@ class Cowboy_MCP_Client_Bundles {
 
     /** Site-provided text for the manifest: no tags, no control characters, trimmed, at most 80 characters. */
     private static function clean_text( string $text ): string {
-        $text = (string) preg_replace( '/\p{Cc}+/u', '', wp_strip_all_tags( $text ) );
+        // blogname is stored escaped (sanitize_option() → esc_html(), wp_encode_emoji()): strip tags first, then decode, so
+        // "Joe&#039;s" reads "Joe's" and a literal "&lt;3" stays "<3" instead of being stripped.
+        $text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        $text = (string) preg_replace( '/\p{Cc}+/u', '', $text );
         return trim( mb_substr( trim( $text ), 0, 80 ) );
     }
 }
