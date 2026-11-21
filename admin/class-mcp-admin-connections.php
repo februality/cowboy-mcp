@@ -283,8 +283,12 @@ class Cowboy_MCP_Admin_Connections {
             // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
             // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
             // stays in $DSH_HOME/.env and the header references it as ${credential:REF} with expandTemplates (dsh-mcp-client
-            // src/templates.ts, dsh-credentials-local README). Protocol checked on wp-env with SDK 2.2.0, 2026-11-19; the chat
-            // turn itself is not yet observed live.
+            // src/templates.ts, dsh-credentials-local README). Verified live 2026-11-20 on 0.2.2-rc.5 (`dsh web`, Standard mode,
+            // DeepSeek-V4.1-Flash, wp-env): panel command → .env read at boot; the pasted message loads the dsh-doc skill, probes
+            // the endpoint, writes the bundle (no key in it) and asks once: "Allow this operation with danger-full-access
+            // permissions: plugin_manager {"action":"install_bundle",…}" [Reject / Allow once]; ~4 min, mostly bundle artwork.
+            // Tools appear as mcp__<name>__cowboy_run/_discover + 3 resource tools, persist across sessions; clientInfo
+            // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless.
             'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
             // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
