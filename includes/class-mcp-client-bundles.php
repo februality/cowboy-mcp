@@ -16,7 +16,60 @@ class Cowboy_MCP_Client_Bundles {
     /** Kimi's plugin-name rule (agent core 2.7.2 manifest parser). */
     const KIMI_NAME_PATTERN = '/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:@[A-Za-z0-9_-]+)?$/';
 
+    /** The public download route (no .zip suffix: many nginx configs serve *.zip statically and never reach PHP). */
+    const ROUTE = '/clients/kimi-code-plugin';
+
     public static function init(): void {
+        add_action( 'rest_api_init', [ __CLASS__, 'register_routes' ] );
+        add_filter( 'rest_pre_serve_request', [ __CLASS__, 'maybe_serve_binary' ], 10, 4 );
+    }
+
+    public static function register_routes(): void {
+        // Public on purpose: the zip holds only what /.well-known/oauth-protected-resource already publishes.
+        register_rest_route( Cowboy_MCP_Transport::NS, self::ROUTE, [
+            'methods'             => 'GET',
+            'callback'            => [ __CLASS__, 'serve_kimi_zip' ],
+            'permission_callback' => '__return_true',
+        ] );
+    }
+
+    /** The link the panels show (rest_url() also covers plain-permalink sites: ?rest_route=). */
+    public static function kimi_plugin_url(): string {
+        return rest_url( Cowboy_MCP_Transport::NS . self::ROUTE );
+    }
+
+    public static function serve_kimi_zip( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+        $settings = Cowboy_MCP_Tools::get_settings();
+        if ( empty( $settings['enabled'] ) ) {
+            return new WP_Error( 'mcp_disabled', 'MCP server is disabled.', [ 'status' => 503 ] );
+        }
+        $response = new WP_REST_Response( self::kimi_zip(), 200 );
+        $response->header( 'Content-Type', 'application/zip' );
+        $response->header( 'Content-Disposition', 'attachment; filename="' . self::kimi_plugin_name() . '.zip"' );
+        return $response;
+    }
+
+    /**
+     * Send the zip bytes as they are: WordPress would JSON-encode the response body. Anything other
+     * plugins already printed is discarded first, so the download stays a valid zip.
+     */
+    public static function maybe_serve_binary( $served, $result, $request, $server ): bool {
+        if ( $served || ! $request instanceof WP_REST_Request || '/' . Cowboy_MCP_Transport::NS . self::ROUTE !== $request->get_route()
+            || ! $result instanceof WP_HTTP_Response || $result->is_error() || ! is_string( $result->get_data() ) ) {
+            return (bool) $served;
+        }
+        while ( ob_get_level() > 0 ) {
+            ob_end_clean();
+        }
+        if ( ! headers_sent() ) {
+            status_header( $result->get_status() );
+            foreach ( $result->get_headers() as $name => $value ) {
+                header( $name . ': ' . $value );
+            }
+            header( 'Content-Length: ' . strlen( $result->get_data() ) );
+        }
+        echo $result->get_data(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary zip body, not HTML.
+        return true;
     }
 
     /**
