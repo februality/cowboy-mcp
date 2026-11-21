@@ -57,6 +57,7 @@ require_once COWBOY_MCP_PATH . 'includes/class-mcp-installer.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-doctor.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-auth.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-transport.php';
+require_once COWBOY_MCP_PATH . 'includes/class-mcp-client-bundles.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-tools.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-abilities.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-resources.php';
@@ -85,6 +86,7 @@ add_action( 'plugins_loaded', function () {
     Cowboy_MCP_Doctor::init();
     Cowboy_MCP_Auth::init();
     Cowboy_MCP_Transport::init();
+    Cowboy_MCP_Client_Bundles::init();
     Cowboy_MCP_Admin::init();
     Cowboy_MCP_Admin_Drafts::init();
     Cowboy_MCP_Feedback::init();
