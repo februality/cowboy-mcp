@@ -289,7 +289,8 @@ class Cowboy_MCP_Admin_Connections {
             // permissions: plugin_manager {"action":"install_bundle",…}" [Reject / Allow once]. Approval came at ~3m45s while the
             // agent drew its own icon; with the message's keep-the-template-artwork sentence, ~2m25s (turn done in 3m05s).
             // Tools appear as mcp__<name>__cowboy_run/_discover + 3 resource tools, persist across sessions; clientInfo
-            // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless.
+            // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless. Desktop app
+            // verified the same day by the owner against a live https site (1.7.8): restart after the .env write, paste, Allow once.
             'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
             // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
