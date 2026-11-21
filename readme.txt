@@ -239,11 +239,11 @@ No. Publishing content and running your store work through plain conversation. T
 
 = Which AI agents and assistants work with it? =
 
-Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, Opencode, n8n, OpenClaw, Hermes Agent, Kimi Code, MiniMax Code and DeepSeek Harness.
+Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, Opencode, n8n, OpenClaw, Hermes Agent, Kimi Code (desktop app and CLI), MiniMax Code and DeepSeek Harness.
 
 = Does it work with DeepSeek, Kimi or MiniMax? =
 
-Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code and MiniMax Code sign in through your browser (MiniMax Code only on https sites), and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
+Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code signs in through your browser (only on https sites), and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
 
 = Does it work with WooCommerce? =
 
