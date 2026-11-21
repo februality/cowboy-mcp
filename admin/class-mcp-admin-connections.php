@@ -239,8 +239,8 @@ class Cowboy_MCP_Admin_Connections {
         $cli_step    = static fn( string $command ): string => sprintf( __( 'run “%s” in your terminal', 'cowboy-mcp' ), $command );
         /* translators: Cursor's own menu names (Customize, MCPs, Reload, Authenticate), as Cursor shows them in your language. Verified with Cursor 3.24 on 2026-11-07. */
         $cursor_step = __( 'in Cursor, open Customize → MCPs, click your site, choose Reload, then click Authenticate', 'cowboy-mcp' );
-        /* translators: 1: Kimi plugin name, e.g. cowboy-example-com, 2: MCP server name, e.g. example-com. "Settings", "Plugins" and "Connect" are Kimi Code's own labels (its UI is English/Chinese only); keep them in English. */
-        $kimi_step   = sprintf( __( 'in Kimi Code, open Settings → Plugins → %1$s and click Connect (in the terminal: /new, then /mcp-config login plugin-%1$s:%2$s)', 'cowboy-mcp' ), Cowboy_MCP_Client_Bundles::kimi_plugin_name(), Cowboy_MCP_Client_Bundles::kimi_server_name() );
+        /* translators: 1: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)", 2: Kimi plugin id, e.g. cowboy-example-com, 3: MCP server name, e.g. example-com. "Settings", "Plugins" and "Connect" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置, 插件, 授权), so keep English except in zh_CN. */
+        $kimi_step   = sprintf( __( 'in Kimi Code, open Settings → Plugins → %1$s and click Connect (in the terminal: /new, then /mcp-config login plugin-%2$s:%3$s)', 'cowboy-mcp' ), Cowboy_MCP_Client_Bundles::kimi_display_name(), Cowboy_MCP_Client_Bundles::kimi_plugin_name(), Cowboy_MCP_Client_Bundles::kimi_server_name() );
         $registry    = [
             'claude-ai'      => [ 'label' => 'claude.ai',      'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'tunnel', 'retry_step' => $claude_step ],
             'claude-desktop' => [ 'label' => 'Claude Desktop', 'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'bridge', 'retry_step' => $claude_step, 'http_signin' => false ],
@@ -255,8 +255,11 @@ class Cowboy_MCP_Admin_Connections {
             // a server added to ~/.kimi-code/mcp.json never shows its sign-in URL there. So the panel hands over this site's plugin
             // link (Cowboy_MCP_Client_Bundles) for Settings → Plugins → Install custom plugin (any http(s) zip URL is accepted,
             // plain http included despite the dialog's "https" hint). DCR on every Connect, so the Copy opens the window. Shares
-            // ~/.kimi-code with the CLI (one sign-in serves both; same watch slug). Verified live 2026-11-20, Kimi Code Desktop
-            // 1.4.2 / agent core 2.7.2 against wp-env: Install → Connect → consent → "Connected" → tool calls succeed.
+            // ~/.kimi-code with the CLI (one sign-in serves both; same watch slug). Real route verified live 2026-11-20, Kimi Code
+            // Desktop 1.4.2 / agent core 2.7.2 against wp-env: panel Copy → Install custom plugin (listed as interface.displayName,
+            // mcpOverrides icon + name render) → Connect → consent → "Connected" → test prompt runs cowboy_discover/cowboy_run.
+            // Same-name reinstall updates in place and keeps the sign-in. The desktop caches its plugin list until restarted.
+            // Key fallback (env var + reopen; the app imports the login-shell env at startup) NOT verified live.
             'kimi-code'      => [ 'label' => 'Kimi Code',      'group' => 'no-terminal', 'type' => 'oauth-plugin', 'watch' => 'kimi-code',  'local' => 'works', 'retry_step' => $kimi_step ],
             // 'cimd': the client identifies itself with a Client ID Metadata Document, so it never
             // registers and the "New connections" window is irrelevant to it (verified 2026-10-09).
@@ -279,8 +282,9 @@ class Cowboy_MCP_Admin_Connections {
             // third-party plugin …?" → Trust and install), then `/new` and `/mcp-config login plugin-<plugin>:<server>`: the model calls
             // the server's authenticate tool (one approval) and the TUI opens the browser itself. DCR on every login (new random
             // 127.0.0.1 port), so the "New connections" window is needed each time (no 'cimd' flag). The desktop app shares
-            // ~/.kimi-code (plugins + tokens): one sign-in serves both, hence the shared watch slug. Verified live 2026-11-20 with
-            // 2.7.2 against wp-env (without `/new` first the model once claimed no authenticate tool existed).
+            // ~/.kimi-code (plugins + tokens): one sign-in serves both, hence the shared watch slug. Real route verified live
+            // 2026-11-20 with 2.7.2 against wp-env. Two 2.7.2 quirks the panel covers: the first session after the install can lack
+            // the authenticate tool (a second /new fixes it), and the session that ran the login cannot call the new tools (/new).
             'kimi-code-cli'  => [ 'label' => 'Kimi Code CLI',  'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'kimi-code',   'local' => 'works' ],
             // MiniMax Code (desktop + `mcode`; @minimax-ai/code 0.7.8 package source, 2026-11-19 - the public GitHub repo stops at
             // 0.7.2): native MCP OAuth since 0.7.6, CIMD first (agent.minimax.io document, see Cowboy_MCP_OAuth::CIMD_DOCUMENT_HOSTS),
@@ -1110,6 +1114,10 @@ class Cowboy_MCP_Admin_Connections {
                         /* translators: "Approve once" is Kimi Code's own menu choice (Kimi's UI is English/Chinese only); keep it in English. */
                         echo wp_kses( __( 'Choose <strong>Approve once</strong>: your browser opens to sign in.', 'cowboy-mcp' ), [ 'strong' => [] ] );
                     ?></p>
+                    <p class="description"><?php
+                        // 2.7.2: a session started right after the install can miss the plugin server's sign-in tool (live, 2026-11-20).
+                        echo wp_kses( __( 'If Kimi answers that there is nothing to log in to, run <code>/new</code> once more and repeat this line.', 'cowboy-mcp' ), [ 'code' => [] ] );
+                    ?></p>
                 <?php elseif ( in_array( $slug, [ 'muse-code', 'minimax-code' ], true ) ) : ?>
                     <?php
                     $msg_title = sprintf(
@@ -1201,21 +1209,21 @@ class Cowboy_MCP_Admin_Connections {
     private static function render_kimi_desktop_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $plugin = Cowboy_MCP_Client_Bundles::kimi_plugin_name();
         ?>
-        <p class="description"><?php esc_html_e( "Already connected in the Kimi Code terminal app? You're done: both apps share the same connection.", 'cowboy-mcp' ); ?></p>
+        <p class="description"><?php esc_html_e( "Already connected in the Kimi Code terminal app? You're done: both apps share the same connection (restart Kimi Code if the plugin is not listed yet).", 'cowboy-mcp' ); ?></p>
         <?php self::step_open( '1', __( 'Copy the plugin link', 'cowboy-mcp' ), '' ); ?>
                 <p><?php esc_html_e( "This link downloads a small Kimi plugin made for this site. It contains only this site's address.", 'cowboy-mcp' ); ?></p>
                 <?php self::render_paste_field( 'mcp-plugin-link-' . $slug, Cowboy_MCP_Client_Bundles::kimi_plugin_url(), '', __( 'Copy link', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
         <?php self::step_close(); ?>
         <?php self::step_open( '2', __( 'Install it in Kimi Code', 'cowboy-mcp' ), '' ); ?>
                 <p><?php
-                    /* translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels (its UI is English/Chinese only); keep them in English. */
+                    /* translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置 → 插件 → 安装自定义插件, 安装), so keep English except in zh_CN. */
                     echo wp_kses( __( 'In Kimi Code, open <strong>Settings → Plugins → Install custom plugin</strong> (Settings is the gear next to your name), paste the link and click <strong>Install</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] );
                 ?></p>
         <?php self::step_close(); ?>
         <?php self::step_open( '3', __( 'Connect and approve', 'cowboy-mcp' ), '' ); ?>
                 <p><?php
-                    /* translators: %s: the Kimi plugin name, e.g. cowboy-example-com. "Connect" is Kimi Code's own button label; keep it in English. */
-                    echo wp_kses( sprintf( __( 'Open the new plugin (%s) and click <strong>Connect</strong> next to your site. Your browser opens this site\'s sign-in page: pick the access level and click <strong>Approve</strong>.', 'cowboy-mcp' ), esc_html( $plugin ) ), [ 'strong' => [] ] );
+                    /* translators: %s: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)". "Connect" is Kimi Code's own button label: Kimi shows it in English or Simplified Chinese (授权), so keep English except in zh_CN. */
+                    echo wp_kses( sprintf( __( 'Open the new plugin (%s) and click <strong>Connect</strong> next to your site. Your browser opens this site\'s sign-in page: pick the access level and click <strong>Approve</strong>.', 'cowboy-mcp' ), esc_html( Cowboy_MCP_Client_Bundles::kimi_display_name() ) ), [ 'strong' => [] ] );
                 ?></p>
                 <?php if ( $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) ) : ?>
                     <p class="description"><?php esc_html_e( 'Local https sites usually use a self-signed certificate that these tools reject: trust it in your tool.', 'cowboy-mcp' ); ?></p>
@@ -1223,7 +1231,7 @@ class Cowboy_MCP_Admin_Connections {
         <?php self::step_close(); ?>
         <?php self::step_open( '4', __( 'Check it worked', 'cowboy-mcp' ), '' ); ?>
                 <p><?php
-                    /* translators: "Connected" is Kimi Code's own status label; keep it in English. */
+                    /* translators: "Connected" is Kimi Code's own status label: Kimi shows it in English or Simplified Chinese (已授权), so keep English except in zh_CN. */
                     echo wp_kses( __( 'The plugin shows <strong>Connected</strong>. Then try:', 'cowboy-mcp' ), [ 'strong' => [] ] );
                 ?></p>
                 <?php self::render_example_prompt( $slug, $plugin ); ?>
@@ -1839,8 +1847,9 @@ class Cowboy_MCP_Admin_Connections {
             'deepseek-harness' => sprintf( __( 'Ask DeepSeek Harness to list its tools — <code>%s</code> should be there.', 'cowboy-mcp' ), esc_html( 'mcp__' . self::dsh_server_name() . '__cowboy_run' ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'minimax-code' => sprintf( __( 'Run <code>mcode mcp list --human</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            // 2.7.2: the session that ran the login cannot call the new tools (live, 2026-11-20), hence /new first.
             /* translators: %s: the MCP server name shown in the client. */
-            'kimi-code-cli' => sprintf( __( 'In Kimi Code, run <code>/mcp</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( 'plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name() ) ),
+            'kimi-code-cli' => sprintf( __( 'In Kimi Code, run <code>/new</code>, then <code>/mcp</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( 'plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name() ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'openclaw'    => sprintf( __( 'Ask OpenClaw what the server can do, or run <code>openclaw mcp probe %s</code> — it should report 2 tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */

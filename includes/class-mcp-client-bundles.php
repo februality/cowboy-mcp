@@ -109,6 +109,12 @@ class Cowboy_MCP_Client_Bundles {
         return class_exists( 'Cowboy_MCP_OAuth' ) ? Cowboy_MCP_OAuth::resource_url() : rest_url( 'cowboy-mcp/v1/endpoint' );
     }
 
+    /** The name Kimi lists the plugin under (Settings → Plugins, `/plugins install` output): interface.displayName. */
+    public static function kimi_display_name(): string {
+        $blog = self::clean_text( (string) get_bloginfo( 'name' ) );
+        return ( '' !== $blog ? $blog : Cowboy_MCP_Admin_Connections::site_label() ) . ' (Cowboy MCP)';
+    }
+
     /** kimi.plugin.json. English on purpose (app-facing, like tool descriptions). Key order is part of the contract. */
     public static function kimi_manifest(): array {
         $label  = Cowboy_MCP_Admin_Connections::site_label();
@@ -128,7 +134,7 @@ class Cowboy_MCP_Client_Bundles {
                 ],
             ],
             'interface'   => [
-                'displayName'   => ( '' !== $blog ? $blog : $label ) . ' (Cowboy MCP)',
+                'displayName'   => self::kimi_display_name(),
                 'developerName' => 'Cowboy MCP',
                 'websiteURL'    => home_url(),
                 'mcpOverrides'  => [
