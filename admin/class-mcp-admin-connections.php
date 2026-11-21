@@ -290,8 +290,9 @@ class Cowboy_MCP_Admin_Connections {
             // 0.7.2): native MCP OAuth since 0.7.6, CIMD first (agent.minimax.io document, see Cowboy_MCP_OAuth::CIMD_DOCUMENT_HOSTS),
             // DCR "MiniMax Code" otherwise; no `mcode mcp add`, servers live in ~/.minimax/mcp.json (user servers are trusted
             // without a prompt), `mcode mcp login <name>` signs in. It refuses to open a sign-in page that is not https, localhost
-            // included ('http_signin' => 'never'). Not yet run live.
-            'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'never', 'retry_step' => $cli_step( 'mcode mcp login ' . $name ) ],
+            // included ('http_signin' => 'never'). Server name = site_label() (example.com), not server_name(): see server_name_for().
+            // Desktop 3.1.16 live run (2026-11-21, wp-env): message + OAuth via Manage → MCP → ⋯ → Test connection, tools OK.
+            'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'never', 'retry_step' => $cli_step( 'mcode mcp login ' . self::server_name_for( 'minimax-code' ) ) ],
             // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
             // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
             // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
@@ -334,6 +335,15 @@ class Cowboy_MCP_Admin_Connections {
     /** The MCP server name in commands and config files: site_label() with dots and slashes as dashes (example-com-blog). */
     public static function server_name(): string {
         return trim( str_replace( [ '.', '/' ], '-', self::site_label() ), '-' );
+    }
+
+    /**
+     * The server name $slug's panel uses. MiniMax Code keeps the address as people read it (example.com, example.com/blog):
+     * it shows the mcp.json key as-is and turns anything outside [A-Za-z0-9_] into "_" only when it builds tool names
+     * (desktop 3.1.16 runtime, checked 2026-11-21), so people can ask for "example.com" by name. Everyone else gets server_name().
+     */
+    private static function server_name_for( string $slug ): string {
+        return 'minimax-code' === $slug ? self::site_label() : self::server_name();
     }
 
     /**
@@ -1048,7 +1058,7 @@ class Cowboy_MCP_Admin_Connections {
 
     private static function render_api_client_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local = false, array $copy_attrs = [] ): void {
         $host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-        $domain      = self::server_name();
+        $domain      = self::server_name_for( $slug );
         $key_display = $new_key ?: 'YOUR_API_KEY';
         $has_keys    = ! empty( $keys );
         // Plain-http fallback only for loopback-shaped hosts (never bare private
@@ -1070,7 +1080,7 @@ class Cowboy_MCP_Admin_Connections {
             self::render_api_client_panel( $slug, $label, $keys, $endpoint, $new_key, $is_local, [ 'start' => $slug, 'mode' => 'key' ] );
             return;
         }
-        $domain   = self::server_name();
+        $domain   = self::server_name_for( $slug );
         $settings = get_option( 'cowboy_mcp_settings', [] );
         $oauth_on = class_exists( 'Cowboy_MCP_OAuth' ) && ! empty( $settings['enabled'] ) && ! empty( $settings['oauth_enabled'] );
         $intro    = match ( $slug ) {
@@ -1444,7 +1454,7 @@ class Cowboy_MCP_Admin_Connections {
     /** API-key fallback for OAuth-first clients: the key step + header snippet, collapsed. */
     private static function render_key_fallback( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-        $domain      = self::server_name();
+        $domain      = self::server_name_for( $slug );
         $key_display = $new_key ?: 'YOUR_API_KEY';
         $offer_http  = $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && Cowboy_MCP_Security::host_is_loopback_shaped( $host );
         ?>
