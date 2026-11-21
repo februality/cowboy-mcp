@@ -239,6 +239,8 @@ class Cowboy_MCP_Admin_Connections {
         $cli_step    = static fn( string $command ): string => sprintf( __( 'run “%s” in your terminal', 'cowboy-mcp' ), $command );
         /* translators: Cursor's own menu names (Customize, MCPs, Reload, Authenticate), as Cursor shows them in your language. Verified with Cursor 3.24 on 2026-11-07. */
         $cursor_step = __( 'in Cursor, open Customize → MCPs, click your site, choose Reload, then click Authenticate', 'cowboy-mcp' );
+        /* translators: 1: Kimi plugin name, e.g. cowboy-example-com, 2: MCP server name, e.g. example-com. "Settings", "Plugins" and "Connect" are Kimi Code's own labels (its UI is English/Chinese only); keep them in English. */
+        $kimi_step   = sprintf( __( 'in Kimi Code, open Settings → Plugins → %1$s and click Connect (in the terminal: /new, then /mcp-config login plugin-%1$s:%2$s)', 'cowboy-mcp' ), Cowboy_MCP_Client_Bundles::kimi_plugin_name(), Cowboy_MCP_Client_Bundles::kimi_server_name() );
         $registry    = [
             'claude-ai'      => [ 'label' => 'claude.ai',      'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'tunnel', 'retry_step' => $claude_step ],
             'claude-desktop' => [ 'label' => 'Claude Desktop', 'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'bridge', 'retry_step' => $claude_step, 'http_signin' => false ],
@@ -249,6 +251,13 @@ class Cowboy_MCP_Admin_Connections {
             'perplexity'     => [ 'label' => 'Perplexity',     'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'perplexity',  'local' => 'tunnel', 'open_url' => 'https://www.perplexity.ai/computer/connectors', 'open_host' => 'www.perplexity.ai' ],
             // Meta Muse (US). Verified live 2026-10-14: no Settings entry for custom connectors — Muse creates one when asked in chat; DCR name "Muse", callback agent.meta.ai/api/hatch/oauth/callback.
             'muse'           => [ 'label' => 'Muse',           'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'muse',        'local' => 'tunnel', 'open_url' => 'https://muse.ai/',                             'open_host' => 'muse.ai' ],
+            // Kimi Code desktop app: its only working OAuth path is a plugin's Connect button (renderer → kimiDesktop.openExternal);
+            // a server added to ~/.kimi-code/mcp.json never shows its sign-in URL there. So the panel hands over this site's plugin
+            // link (Cowboy_MCP_Client_Bundles) for Settings → Plugins → Install custom plugin (any http(s) zip URL is accepted,
+            // plain http included despite the dialog's "https" hint). DCR on every Connect, so the Copy opens the window. Shares
+            // ~/.kimi-code with the CLI (one sign-in serves both; same watch slug). Verified live 2026-11-20, Kimi Code Desktop
+            // 1.4.2 / agent core 2.7.2 against wp-env: Install → Connect → consent → "Connected" → tool calls succeed.
+            'kimi-code'      => [ 'label' => 'Kimi Code',      'group' => 'no-terminal', 'type' => 'oauth-plugin', 'watch' => 'kimi-code',  'local' => 'works', 'retry_step' => $kimi_step ],
             // 'cimd': the client identifies itself with a Client ID Metadata Document, so it never
             // registers and the "New connections" window is irrelevant to it (verified 2026-10-09).
             // 'http_signin': the app refuses to finish browser sign-in over plain http unless the host is a loopback name,
@@ -1186,6 +1195,47 @@ class Cowboy_MCP_Admin_Connections {
     }
 
     /**
+     * Kimi Code desktop: copy this site's plugin link, install it under Settings → Plugins → Install custom plugin, then the
+     * plugin page's Connect opens the browser sign-in (the desktop's only working OAuth path; live-verified 2026-11-20).
+     */
+    private static function render_kimi_desktop_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
+        $plugin = Cowboy_MCP_Client_Bundles::kimi_plugin_name();
+        ?>
+        <p class="description"><?php esc_html_e( "Already connected in the Kimi Code terminal app? You're done: both apps share the same connection.", 'cowboy-mcp' ); ?></p>
+        <?php self::step_open( '1', __( 'Copy the plugin link', 'cowboy-mcp' ), '' ); ?>
+                <p><?php esc_html_e( "This link downloads a small Kimi plugin made for this site. It contains only this site's address.", 'cowboy-mcp' ); ?></p>
+                <?php self::render_paste_field( 'mcp-plugin-link-' . $slug, Cowboy_MCP_Client_Bundles::kimi_plugin_url(), '', __( 'Copy link', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '2', __( 'Install it in Kimi Code', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels (its UI is English/Chinese only); keep them in English. */
+                    echo wp_kses( __( 'In Kimi Code, open <strong>Settings → Plugins → Install custom plugin</strong> (Settings is the gear next to your name), paste the link and click <strong>Install</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                ?></p>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '3', __( 'Connect and approve', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: %s: the Kimi plugin name, e.g. cowboy-example-com. "Connect" is Kimi Code's own button label; keep it in English. */
+                    echo wp_kses( sprintf( __( 'Open the new plugin (%s) and click <strong>Connect</strong> next to your site. Your browser opens this site\'s sign-in page: pick the access level and click <strong>Approve</strong>.', 'cowboy-mcp' ), esc_html( $plugin ) ), [ 'strong' => [] ] );
+                ?></p>
+                <?php if ( $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) ) : ?>
+                    <p class="description"><?php esc_html_e( 'Local https sites usually use a self-signed certificate that these tools reject: trust it in your tool.', 'cowboy-mcp' ); ?></p>
+                <?php endif; ?>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '4', __( 'Check it worked', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: "Connected" is Kimi Code's own status label; keep it in English. */
+                    echo wp_kses( __( 'The plugin shows <strong>Connected</strong>. Then try:', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                ?></p>
+                <?php self::render_example_prompt( $slug, $plugin ); ?>
+                <p class="description"><?php esc_html_e( 'Using the tools needs a Kimi Code membership or another model provider set up in Kimi; connecting works on any plan.', 'cowboy-mcp' ); ?></p>
+        <?php self::step_close(); ?>
+        <div class="cmcp-inline-sum">
+            <?php self::render_key_fallback( $slug, $label, $keys, $endpoint, $new_key, $is_local ); ?>
+        </div>
+        <?php
+    }
+
+    /**
      * The collapsed terminal path for the chat-first clients (OpenClaw, Hermes): the same verified commands that led the
      * panel before 2026-10-17, now the alternative. Copying still starts a watched connection.
      */
@@ -1391,7 +1441,7 @@ class Cowboy_MCP_Admin_Connections {
         $offer_http  = $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && Cowboy_MCP_Security::host_is_loopback_shaped( $host );
         ?>
         <details class="mcp-local-details cmcp-key-fallback" <?php echo $new_key ? 'open' : ''; ?>>
-            <summary><?php esc_html_e( 'Use an API key instead', 'cowboy-mcp' ); ?></summary>
+            <summary><?php 'kimi-code' === $slug ? esc_html_e( 'Use an API key instead of the plugin', 'cowboy-mcp' ) : esc_html_e( 'Use an API key instead', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body cmcp-key-fallback-body">
                 <p class="description"><?php esc_html_e( 'For headless setups, CI, or a tool that cannot open a browser.', 'cowboy-mcp' ); ?></p>
                 <?php self::render_key_step( $slug, $label, $new_key, ! empty( $keys ), 'a' ); ?>
@@ -1401,6 +1451,9 @@ class Cowboy_MCP_Admin_Connections {
                     <p class="description"><?php echo wp_kses( __( 'Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>).', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'opencode' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Opencode 1.x: leave out <code>--global</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                <?php elseif ( 'kimi-code' === $slug && ! self::header_stripped() ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts: put this line in your shell profile (e.g. <code>~/.zshrc</code>), then quit and reopen Kimi Code.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php self::render_code( 'mcp-cmd-env-' . $slug, 'export COWBOY_MCP_API_KEY="' . $key_display . '"', __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
                 <?php elseif ( 'kimi-code-cli' === $slug && ! self::header_stripped() ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts, so run this before starting <code>kimi</code> and also add it to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                     <?php self::render_code( 'mcp-cmd-env-' . $slug, 'export COWBOY_MCP_API_KEY="' . $key_display . '"', __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
@@ -2163,6 +2216,7 @@ class Cowboy_MCP_Admin_Connections {
                                 'n8n'        => self::render_n8n_panel( $slug, $client, $keys, $endpoint, $new_key, $is_local ),
                                 'oauth-cli'  => self::render_oauth_cli_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                                 'oauth-link' => self::render_oauth_link_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
+                                'oauth-plugin' => self::render_kimi_desktop_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                                 default      => self::render_api_client_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                             };
                             ?>
