@@ -293,16 +293,19 @@ class Cowboy_MCP_Admin_Connections {
             // no `mcp add` command, servers live in ~/.minimax/mcp.json (user servers are trusted without a prompt). Server name =
             // site_label() (example.com), not server_name(): see server_name_for(). Both keep config and tokens in ~/.minimax
             // (mcp.json + mcp-oauth/; mcode's default data dir is the same folder, MINIMAX_DATA_DIR overrides it), so one sign-in
-            // serves both, hence the shared watch slug - code-read from @minimax-ai/code 0.7.8, not run live with mcode.
-            // Desktop: verified live 2026-11-21 with 3.1.16 against wp-env: the pasted message writes mcp.json (one read-only
-            // approval); sign-in is Plugins · Skills → Manage → MCP → ⋯ → Test connection, which opens the system browser; the row
+            // serves both, hence the shared watch slug. Live 2026-11-21: a token from `mcode mcp login` served the desktop app's
+            // tools, and mcode's /mcp listed the desktop's sign-ins as Authorized.
+            // Desktop: verified live 2026-11-21 with 3.1.16 against wp-env and peacefulcatmethod.com (https, dotted server key; tool
+            // names become mcp__peacefulcatmethod_com__*): the pasted message writes mcp.json (no approval, or one read-only); sign-in is Plugins · Skills → Manage → MCP → ⋯ → Test connection, which opens the system browser; the row
             // then reads "Authorized" and new chats get the tools. Its runtime (@mavis/agent-core 0.2.1, assertEndpointAllowed) needs
             // https except on loopback hosts (localhost, *.localhost, 127.x, ::1), so 'http_signin' => false.
             'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'no-terminal', 'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => false, 'retry_step' => $minimax_step ],
             // CLI (@minimax-ai/code 0.7.8 package source, 2026-11-19 - the public GitHub repo stops at 0.7.2; OAuth since 0.7.6):
             // `mcode mcp login <name>` (or /mcp → Enter in the TUI). It opens a sign-in page only over https or plain http on exactly
             // localhost, 127.0.0.1, [::1] (chunk-XTBZ7I7Q.js z(); "...is not an HTTPS address, so it was not opened"), so
-            // 'http_signin' => 'exact'. No retry_step: retry_step() finds the desktop entry's, which names both ways in.
+            // 'http_signin' => 'exact'. No retry_step: retry_step() finds the desktop entry's, which names both ways in. Verified live
+            // 2026-11-21 (0.7.8) on a scratch site at http://127.0.0.1:8891: message (one edit approval) → `mcode mcp login 127.0.0.1
+            // --no-browser` → consent → "127.0.0.1 authorized." → /mcp "✓ Authorized" → a fresh session ran the test prompt.
             'minimax-code-cli' => [ 'label' => 'MiniMax Code CLI', 'group' => 'terminal', 'type' => 'oauth-cli', 'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'exact' ],
             // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
             // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
@@ -1101,7 +1104,8 @@ class Cowboy_MCP_Admin_Connections {
             'opencode'    => esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
             'muse-code'   => wp_kses( __( 'Start <code>muse</code> and paste this message. Muse adds the server to its settings; approve the change when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'minimax-code' => esc_html__( 'Paste this into a MiniMax Code chat. It adds the server to its MCP config.', 'cowboy-mcp' ),
-            'minimax-code-cli' => wp_kses( __( 'Start <code>mcode</code> and paste this message. It adds the server to its MCP config.', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            // mcode 0.7.8 asks before editing ~/.minimax/mcp.json ("Approval required · Apply these edits?"; live 2026-11-21); the desktop app did not.
+            'minimax-code-cli' => wp_kses( __( 'Start <code>mcode</code> and paste this message. It adds the server to its MCP config; approve the edit when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'kimi-code-cli' => wp_kses( __( 'Run these in Kimi Code (type <code>kimi</code> to start it). Each line is its own message.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             // OpenClaw and Hermes are driven from chat apps, so the pasted message is the default (owner, 2026-10-17); the
             // terminal commands sit in the collapsed "Use the terminal instead" row (render_terminal_details()).
