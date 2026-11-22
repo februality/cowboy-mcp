@@ -1326,13 +1326,15 @@ class Cowboy_MCP_Security {
         $noun = isset( $positionals[0] ) ? strtolower( $positionals[0] ) : '';
         if ( 'option' === $noun || 'transient' === $noun ) {
             $verb           = isset( $positionals[1] ) ? strtolower( $positionals[1] ) : '';
-            $name           = isset( $positionals[2] ) ? strtolower( $positionals[2] ) : '';
+            // Trimmed the way core trims it: update_option(), add_option() and delete_option() all
+            // trim() the name, so ' cowboy_mcp_settings' (leading space) writes the real row.
+            $name           = isset( $positionals[2] ) ? strtolower( trim( $positionals[2] ) ) : '';
             // A non-ASCII name can collate onto one of ours (see is_plain_name()).
             $own            = str_starts_with( $name, 'cowboy_mcp_' ) || (bool) preg_match( '/^(_site)?_transient_(timeout_)?cowboy_mcp_/', $name )
                 || ( '' !== $name && ! self::is_plain_name( $name ) );
             $is_write_verb  = in_array( $verb, [ 'update', 'delete', 'add', 'set' ], true ) && $own;
             // `option patch <action> <name> …` carries the name one slot later.
-            $patch_name     = isset( $positionals[3] ) ? (string) $positionals[3] : '';
+            $patch_name     = isset( $positionals[3] ) ? strtolower( trim( (string) $positionals[3] ) ) : '';
             $is_patch_touch = 'option' === $noun && $verb === 'patch'
                 && ( self::cli_tokens_contain( $t['tokens'], 'cowboy_mcp_' ) || ( '' !== $patch_name && ! self::is_plain_name( $patch_name ) ) );
             if ( $is_write_verb || $is_patch_touch ) {

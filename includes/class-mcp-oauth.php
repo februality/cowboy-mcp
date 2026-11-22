@@ -57,11 +57,14 @@ class Cowboy_MCP_OAuth {
      * anyone, so without this an attacker registers "ChatGPT" with their own
      * redirect_uri and phishes an administrator's Approve click into admin tokens.
      * Subdomains match; loopback hosts may use plain http (CLI clients).
+     * No multi-tenant host belongs here: a subdomain match on one (n8n cloud's
+     * <tenant>.app.n8n.cloud) lets anyone who rents a tenant receive the code.
+     * n8n cloud users add their own tenant host under Additional allowed hosts.
      * Administrators extend the list in Settings (oauth_extra_redirect_hosts) or
      * via the cowboy_mcp_oauth_redirect_hosts filter; oauth_redirect_allowlist=false
      * restores the old any-host behaviour.
      */
-    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'n8n.cloud', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
+    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
     const LOOPBACK_HOSTS         = [ 'localhost', '127.0.0.1', '::1' ];
     /**
      * Private-use redirect URIs accepted verbatim (RFC 8252 §7.1), mapped to the client slug.
@@ -530,6 +533,9 @@ class Cowboy_MCP_OAuth {
      * Trust policy (draft §6.4, MCP "Trust Policies"): a metadata document is fetched only
      * from a vendor that publishes one (CIMD_DOCUMENT_HOSTS) or an administrator-added host,
      * or from any host when the administrator has turned the allowlist off. Never loopback.
+     * The host must be an entry or `www.` + an entry, never another subdomain: vendor domains
+     * carry user content on subdomains (community.openai.com serves raw post text), and a
+     * JSON document there could name itself "ChatGPT".
      */
     public static function cimd_host_allowed( string $host ): bool {
         $host = strtolower( trim( $host, '[]' ) );
@@ -540,14 +546,15 @@ class Cowboy_MCP_OAuth {
             return true;
         }
         /**
-         * Filters the hosts whose Client ID Metadata Documents are trusted (subdomains match).
+         * Filters the hosts whose Client ID Metadata Documents are trusted. Each entry matches
+         * that exact host and its `www.` form only, not other subdomains.
          *
          * @param string[] $hosts Vendor document hosts plus administrator-added hosts.
          */
         $allowed = apply_filters( 'cowboy_mcp_oauth_cimd_hosts', array_merge( self::CIMD_DOCUMENT_HOSTS, self::extra_redirect_hosts() ) );
         foreach ( (array) $allowed as $a ) {
             $a = strtolower( trim( (string) $a ) );
-            if ( $a !== '' && ( $host === $a || str_ends_with( $host, '.' . $a ) ) ) {
+            if ( $a !== '' && ( $host === $a || $host === 'www.' . $a ) ) {
                 return true;
             }
         }
@@ -605,6 +612,12 @@ class Cowboy_MCP_OAuth {
             $code = (int) wp_remote_retrieve_response_code( $res );
             if ( 200 !== $code ) {
                 return new WP_Error( 'cimd_status', (string) $code );
+            }
+            // A document must be served as JSON (application/json or a +json type). A raw-text
+            // view of user content (text/plain, text/html) is never an app's identity.
+            $type = strtolower( trim( explode( ';', (string) wp_remote_retrieve_header( $res, 'content-type' ) )[0] ) );
+            if ( 'application/json' !== $type && ! str_ends_with( $type, '+json' ) ) {
+                return new WP_Error( 'cimd_type', '' !== $type ? substr( $type, 0, 100 ) : 'missing' );
             }
             $body = (string) wp_remote_retrieve_body( $res );
             if ( strlen( $body ) >= self::CIMD_MAX_DOC_BYTES ) {
@@ -2300,8 +2313,11 @@ class Cowboy_MCP_OAuth {
 
         // Preselect the radio matching the client's currently stored scope so
         // re-consent doesn't silently overwrite a custom grant (see handle_authorize()).
+        // Full access is stored as no tool_scope, so a client approved before (last_used is
+        // set at every Approve) keeps Full access preselected; a first-time client gets
+        // Read-only, so one hurried Approve on a lookalike app never hands out write access.
         $tool_scope     = $client['tool_scope'] ?? null;
-        $stored_mode    = $tool_scope['mode'] ?? 'full';
+        $stored_mode    = $tool_scope['mode'] ?? ( empty( $client['last_used'] ) ? 'read_only' : 'full' );
         $is_custom      = ( 'custom' === $stored_mode );
         $custom_count   = $is_custom ? count( $tool_scope['allowed_tools'] ?? [] ) : 0;
 

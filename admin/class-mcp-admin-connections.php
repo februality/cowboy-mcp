@@ -1236,8 +1236,9 @@ class Cowboy_MCP_Admin_Connections {
     /**
      * n8n: MCP Client Tool node. OAuth2 first (owner, 2026-10-17: fewer steps and no key to copy — n8n registers itself
      * with this site and opens the sign-in; verified live with n8n 2.42.6), the API key as the collapsed row like
-     * every other panel. Self-hosted n8n on another host needs its host under Settings → Additional allowed hosts;
-     * n8n cloud (n8n.cloud) and an n8n on this machine (loopback) are allowed already.
+     * every other panel. n8n cloud and self-hosted n8n on another host both need their host under Settings → Additional
+     * allowed hosts (n8n cloud is multi-tenant, so n8n.cloud is not allowed by default: any tenant could receive the
+     * sign-in code); an n8n on this machine (loopback) is allowed already.
      */
     private static function render_n8n_panel( string $slug, array $def, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $settings = get_option( 'cowboy_mcp_settings', [] );
@@ -1254,7 +1255,7 @@ class Cowboy_MCP_Admin_Connections {
             </dl>
             <p class="description"><?php
                 /* translators: %s: URL of the Settings tab */
-                echo wp_kses( sprintf( __( 'Self-hosted n8n: add your n8n host under <a href="%s">Settings → Additional allowed hosts</a> first. n8n cloud is already allowed.', 'cowboy-mcp' ), esc_url( Cowboy_MCP_Admin::url( [ 'tab' => 'settings' ] ) . '#cowboy_mcp_oauth_extra_redirect_hosts' ) ), [ 'a' => [ 'href' => [] ] ] );
+                echo wp_kses( sprintf( __( 'First add your n8n host under <a href="%s">Settings → Additional allowed hosts</a>: on n8n cloud that is your own address, such as yourname.app.n8n.cloud.', 'cowboy-mcp' ), esc_url( Cowboy_MCP_Admin::url( [ 'tab' => 'settings' ] ) . '#cowboy_mcp_oauth_extra_redirect_hosts' ) ), [ 'a' => [ 'href' => [] ] ] );
             ?></p>
             <div class="cmcp-inline-sum">
                 <details class="mcp-local-details cmcp-key-fallback" <?php echo $new_key ? 'open' : ''; ?>>

@@ -108,7 +108,7 @@ Muse and Muse Code set up from a pasted message: click **Copy message** on the M
 
 = Connect n8n =
 
-Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; self-hosted n8n adds its host under Browser sign-in → Additional allowed hosts) or **Bearer Auth** with an API key. Execute the node once to see cowboy_discover and cowboy_run.
+Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; first add your n8n host, such as yourname.app.n8n.cloud, under Browser sign-in → Additional allowed hosts) or **Bearer Auth** with an API key. Execute the node once to see cowboy_discover and cowboy_run.
 
 = Connect OpenClaw and Hermes Agent =
 
