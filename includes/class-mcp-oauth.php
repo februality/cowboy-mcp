@@ -2313,11 +2313,8 @@ class Cowboy_MCP_OAuth {
 
         // Preselect the radio matching the client's currently stored scope so
         // re-consent doesn't silently overwrite a custom grant (see handle_authorize()).
-        // Full access is stored as no tool_scope, so a client approved before (last_used is
-        // set at every Approve) keeps Full access preselected; a first-time client gets
-        // Read-only, so one hurried Approve on a lookalike app never hands out write access.
         $tool_scope     = $client['tool_scope'] ?? null;
-        $stored_mode    = $tool_scope['mode'] ?? ( empty( $client['last_used'] ) ? 'read_only' : 'full' );
+        $stored_mode    = $tool_scope['mode'] ?? 'full';
         $is_custom      = ( 'custom' === $stored_mode );
         $custom_count   = $is_custom ? count( $tool_scope['allowed_tools'] ?? [] ) : 0;
 
