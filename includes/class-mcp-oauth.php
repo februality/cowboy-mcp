@@ -614,17 +614,22 @@ class Cowboy_MCP_OAuth {
                 return new WP_Error( 'cimd_status', (string) $code );
             }
             // A document must be served as JSON (application/json or a +json type). A raw-text
-            // view of user content (text/plain, text/html) is never an app's identity.
-            $type = strtolower( trim( explode( ';', (string) wp_remote_retrieve_header( $res, 'content-type' ) )[0] ) );
-            if ( 'application/json' !== $type && ! str_ends_with( $type, '+json' ) ) {
-                return new WP_Error( 'cimd_type', '' !== $type ? substr( $type, 0, 100 ) : 'missing' );
+            // view of user content (text/plain, text/html) is never an app's identity. A header sent
+            // twice arrives as an array: every copy must be JSON.
+            $types = self::response_header_values( $res, 'content-type' );
+            foreach ( $types ?: [ '' ] as $type ) {
+                $type = strtolower( trim( explode( ';', $type )[0] ) );
+                if ( 'application/json' !== $type && ! str_ends_with( $type, '+json' ) ) {
+                    return new WP_Error( 'cimd_type', '' !== $type ? substr( $type, 0, 100 ) : 'missing' );
+                }
             }
             $body = (string) wp_remote_retrieve_body( $res );
             if ( strlen( $body ) >= self::CIMD_MAX_DOC_BYTES ) {
                 return new WP_Error( 'cimd_too_large', (string) strlen( $body ) );
             }
             $doc = json_decode( $body, true );
-            $ttl = self::cimd_cache_ttl( (string) wp_remote_retrieve_header( $res, 'cache-control' ) );
+            // A repeated list header means the same as one header with the values comma-joined (RFC 9110 §5.3).
+            $ttl = self::cimd_cache_ttl( implode( ', ', self::response_header_values( $res, 'cache-control' ) ) );
         } else {
             if ( is_wp_error( $pre ) ) {
                 return $pre;
@@ -640,6 +645,19 @@ class Cowboy_MCP_OAuth {
             set_transient( $key, self::cimd_sign_row( $row ), $ttl );
         }
         return $row;
+    }
+
+    /**
+     * Every value of a response header as strings. wp_remote_retrieve_header() returns an
+     * array when the header was sent more than once; [] when it is absent.
+     *
+     * @param array|WP_Error $res
+     * @return string[]
+     */
+    private static function response_header_values( $res, string $name ): array {
+        $value = wp_remote_retrieve_header( $res, $name );
+        $list  = is_array( $value ) ? $value : ( '' === $value ? [] : [ $value ] );
+        return array_values( array_map( 'strval', array_filter( $list, 'is_scalar' ) ) );
     }
 
     /** HMAC (site salt + issuer, see client_signing_key()) over the cached row's identity fields. */
