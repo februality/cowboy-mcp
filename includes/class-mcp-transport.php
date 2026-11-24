@@ -57,6 +57,7 @@ class Cowboy_MCP_Transport {
         if ( $response instanceof WP_HTTP_Response && $request instanceof WP_REST_Request
             && str_starts_with( (string) $request->get_route(), '/' . self::NS . '/' ) ) {
             $response->header( 'Cache-Control', 'no-store, private' );
+            Cowboy_MCP_Compat::no_page_cache(); // Batcache ignores the header above
         }
         return $response;
     }
