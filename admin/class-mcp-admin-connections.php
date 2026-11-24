@@ -1919,6 +1919,7 @@ class Cowboy_MCP_Admin_Connections {
         ?></p>
         <?php
         if ( $flow_open ) {
+            self::render_other_signin_server();
             self::render_connect_flow( $registry, $active, $is_local, $keys, $endpoint, $new_key, $has_creds );
         }
         if ( $has_creds ) {
@@ -1926,6 +1927,36 @@ class Cowboy_MCP_Admin_Connections {
         }
         self::render_doctor();
         self::render_scope_checklist_template();
+    }
+
+    /**
+     * Another plugin's sign-in server on this site's root sign-in addresses, while browser sign-in
+     * is off here: an app that opens a sign-in page reaches that plugin and is refused (WP Rocket:
+     * "Unknown OAuth client.", support case 2026-11-24). Shown only with the connect flow open, so
+     * a key-only site is not nagged; mcp-admin.js hides it once a Copy click turns sign-in on.
+     */
+    private static function render_other_signin_server(): void {
+        $s = get_option( 'cowboy_mcp_settings', [] );
+        if ( ! class_exists( 'Cowboy_MCP_OAuth_Address' ) || empty( $s['enabled'] ) || ! empty( $s['oauth_enabled'] ) ) {
+            return;
+        }
+        $other = Cowboy_MCP_OAuth_Address::other_signin_server();
+        if ( null === $other ) {
+            return;
+        }
+        $text = '' !== $other['name']
+            /* translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name */
+            ? sprintf( __( '%1$s also answers AI-app sign-in on this site. While browser sign-in is off here, an app that opens a sign-in page reaches %2$s instead and fails. Turn on browser sign-in before you connect an app.', 'cowboy-mcp' ), '<strong>' . esc_html( $other['name'] ) . '</strong>', esc_html( $other['name'] ) )
+            : esc_html__( 'Another plugin also answers AI-app sign-in on this site. While browser sign-in is off here, an app that opens a sign-in page reaches that plugin instead and fails. Turn on browser sign-in before you connect an app.', 'cowboy-mcp' );
+        ?>
+        <div class="cmcp-callout cmcp-callout--warn cmcp-other-signin" role="status" data-cmcp-other-signin>
+            <form method="post" class="mcp-inline-form">
+                <?php wp_nonce_field( 'cowboy_mcp_enable_oauth' ); ?>
+                <p><?php echo wp_kses( $text, [ 'strong' => [] ] ); ?>
+                <button type="submit" name="cowboy_mcp_enable_oauth" class="cmcp-btn cmcp-btn--sm"><?php esc_html_e( 'Turn on browser sign-in', 'cowboy-mcp' ); ?></button></p>
+            </form>
+        </div>
+        <?php
     }
 
     /** OAuth connections are listed only while the connector is on (unchanged rule). */

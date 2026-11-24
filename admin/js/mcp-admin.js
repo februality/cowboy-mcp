@@ -1008,6 +1008,8 @@ document.addEventListener( 'click', function( e ) {
 	// (sign-in may have been turned on by that click, so its data can come with the answer).
 	document.addEventListener( 'cmcp:connect-started', function( e ) {
 		signinBrowserCheck( l10n.signinCheck || ( e.detail && e.detail.signin ) );
+		// That click turned browser sign-in on, so the "another plugin answers sign-in" warning no longer applies.
+		document.querySelectorAll( '[data-cmcp-other-signin]' ).forEach( function( n ) { n.hidden = true; } );
 	} );
 } )();
 
