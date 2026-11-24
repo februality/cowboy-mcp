@@ -3,6 +3,9 @@
 Full version history for Cowboy MCP. The readme.txt lists the most recent
 release; older entries are kept here.
 
+= Unreleased =
+* New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
+
 = 1.7.9 =
 * Improved: Claude Code, Claude Desktop and Gemini CLI connect to local http sites with a one-click API key, since they can't use browser sign-in there.
 * Improved: connection steps updated for Claude's new Plugins page and ChatGPT's current steps. Claude Code now adds the site for every folder.

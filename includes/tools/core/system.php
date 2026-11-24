@@ -127,6 +127,16 @@ return [
             ],
         ]),
 
+        Cowboy_MCP_Tools::tool( 'wp_server_hints', '[System] Get where this site runs on the server: WordPress folder, server hostname and address, and the PHP user. Read-only. Used to pre-fill server access forms.', [], [ 'title' => 'Server Hints', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false ], [
+            'type' => 'object',
+            'properties' => [
+                'wp_path'     => [ 'type' => 'string', 'description' => 'WordPress folder on the server (ABSPATH, no trailing slash)' ],
+                'hostname'    => [ 'type' => [ 'string', 'null' ], 'description' => 'Server hostname' ],
+                'server_addr' => [ 'type' => [ 'string', 'null' ], 'description' => 'Address the web server answered on' ],
+                'php_user'    => [ 'type' => [ 'string', 'null' ], 'description' => 'OS user PHP runs as' ],
+            ],
+        ]),
+
         Cowboy_MCP_Tools::tool( 'wp_cli', '[System] Execute a WP-CLI command on the server. Blocked commands: db drop, db reset, db import, db export, site empty, core download, eval, eval-file, config set, config create, shell, package install. In safe mode, only known-safe commands run without confirm: true. When auto-checkpointing is enabled, a DB checkpoint is taken automatically before mutating commands (response includes checkpoint_id); read commands (list/get/search/info/...) skip it.', [
             'command' => [ 'type' => 'string', 'description' => 'WP-CLI command without "wp" prefix (e.g. "cache flush", "rewrite flush", "plugin list")', 'required' => true ],
         ], [ 'title' => 'WP-CLI Command', 'readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false ], [
@@ -178,6 +188,27 @@ return [
                 'debug_mode'         => defined( 'WP_DEBUG' ) && WP_DEBUG,
                 'memory_limit'       => WP_MEMORY_LIMIT,
                 'max_upload_size'    => size_format( wp_max_upload_size() ),
+            ];
+        },
+
+        'wp_server_hints' => function ( array $a = [] ): array {
+            $hostname = gethostname();
+
+            $php_user = null;
+            if ( function_exists( 'posix_geteuid' ) && function_exists( 'posix_getpwuid' ) ) {
+                $pw = posix_getpwuid( posix_geteuid() );
+                if ( is_array( $pw ) && isset( $pw['name'] ) && is_string( $pw['name'] ) && '' !== $pw['name'] ) {
+                    $php_user = $pw['name'];
+                }
+            }
+
+            $addr = isset( $_SERVER['SERVER_ADDR'] ) && is_string( $_SERVER['SERVER_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_ADDR'] ) ) : '';
+
+            return [
+                'wp_path'     => untrailingslashit( ABSPATH ),
+                'hostname'    => is_string( $hostname ) && '' !== $hostname ? $hostname : null,
+                'server_addr' => '' !== $addr ? $addr : null,
+                'php_user'    => $php_user,
             ];
         },
 
