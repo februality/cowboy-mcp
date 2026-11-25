@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
 class Cowboy_MCP_Abilities {
 
     const OPTION_INDEX = 'cowboy_mcp_ability_index';
-    const NAMESPACE    = 'cowboy-mcp';
+    const ABILITY_NS   = 'cowboy-mcp';
     const CATEGORY     = 'cowboy-mcp';
 
     /** Tools exposed only while Power mode is on (escalation-equivalent). */
@@ -145,7 +145,7 @@ class Cowboy_MCP_Abilities {
      */
     public static function row_is_consistent( string $ability_name, array $row ): bool {
         $tool = (string) ( $row['tool'] ?? '' );
-        return '' !== $tool && $ability_name === self::NAMESPACE . '/' . str_replace( '_', '-', $tool );
+        return '' !== $tool && $ability_name === self::ABILITY_NS . '/' . str_replace( '_', '-', $tool );
     }
 
     /** tool name => ability name registered during this request. */
@@ -201,7 +201,7 @@ class Cowboy_MCP_Abilities {
      */
     public static function filter_visibility( $include, $ability ) {
         if ( $include && is_object( $ability ) && method_exists( $ability, 'get_name' )
-            && str_starts_with( (string) $ability->get_name(), self::NAMESPACE . '/' )
+            && str_starts_with( (string) $ability->get_name(), self::ABILITY_NS . '/' )
             && ! current_user_can( Cowboy_MCP_Security::admin_capability() ) ) {
             return false;
         }
@@ -300,7 +300,7 @@ class Cowboy_MCP_Abilities {
                     : ' Mutating call: pass dry_run:true to preview; destructive tools need confirm:true while safe mode is on. This tool is not undoable (see meta.cowboy_mcp.undoable).';
             }
 
-            $abilities[ self::NAMESPACE . '/' . str_replace( '_', '-', $name ) ] = [
+            $abilities[ self::ABILITY_NS . '/' . str_replace( '_', '-', $name ) ] = [
                 'tool'         => $name,
                 'label'        => self::label( $name ),
                 'description'  => $description,
