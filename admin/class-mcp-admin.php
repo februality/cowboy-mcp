@@ -736,6 +736,12 @@ class Cowboy_MCP_Admin {
                 </nav>
             </header>
             <?php self::render_offbar( $settings ); ?>
+            <?php
+            // Core's common.js moves admin notices after the first .wp-header-end, falling
+            // back to the first `.wrap h1, .wrap h2`: without this marker that is the Hub
+            // banner's h2, and third-party notices land inside the banner.
+            ?>
+            <hr class="wp-header-end">
             <?php Cowboy_MCP_Hub_Promo::render_banner(); ?>
             <h1 class="screen-reader-text"><?php echo esc_html( $tabs[ $active_tab ] ); ?></h1>
             <div class="cmcp-body">
