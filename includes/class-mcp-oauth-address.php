@@ -147,6 +147,114 @@ class Cowboy_MCP_OAuth_Address {
 		return '' !== (string) get_option( 'permalink_structure', '' );
 	}
 
+	/** @var array|false|null Per-request memo of other_signin_server(): null = not computed, false = none. */
+	private static $other_server = null;
+
+	/**
+	 * Another plugin's (or the theme's) sign-in server on the root discovery addresses: the first
+	 * rewrite rule WordPress would match for /.well-known/oauth-protected-resource or
+	 * /.well-known/oauth-authorization-server sets a query var that no core rule, post type or
+	 * taxonomy uses, and active code still registers. WP Rocket, Rank Math and Imagify bundle such
+	 * a server (wp-media/mcp-oauth, seen live 2026-11-24). Cowboy MCP answers these paths on
+	 * `init`, before rewrite rules are read, so it wins while browser sign-in is on; while it is
+	 * off, AI apps looking for a sign-in server land on the other plugin's, which refuses them.
+	 * Read-only and request-free; null = none found (or plain permalinks: no rewrite rules).
+	 *
+	 * @return array{name: string, rule: string, query: string}|null name '' = owner not identified.
+	 */
+	public static function other_signin_server(): ?array {
+		if ( null !== self::$other_server ) {
+			return self::$other_server ?: null;
+		}
+		self::$other_server = false;
+		global $wp_rewrite, $wp;
+		$rules = get_option( 'rewrite_rules' );
+		if ( ! $wp_rewrite instanceof WP_Rewrite || ! $wp_rewrite->using_permalinks() || ! is_array( $rules ) ) {
+			return null;
+		}
+		$core = ( new WP() )->public_query_vars;
+		foreach ( array_merge( get_post_types( [], 'objects' ), get_taxonomies( [], 'objects' ) ) as $object ) {
+			if ( is_string( $object->query_var ?? null ) && '' !== $object->query_var ) {
+				$core[] = $object->query_var;
+			}
+		}
+		$live = (array) apply_filters( 'query_vars', $wp instanceof WP ? $wp->public_query_vars : $core ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- reading core's filter, as WP::parse_request() does.
+		foreach ( [ '.well-known/oauth-protected-resource', '.well-known/oauth-authorization-server' ] as $path ) {
+			foreach ( $rules as $match => $query ) {
+				// WP::parse_request(): the first rule whose pattern matches is the one used.
+				if ( ! is_string( $match ) || 1 !== preg_match( '#^' . $match . '#', $path ) ) {
+					continue;
+				}
+				if ( ! str_contains( $match, 'well-known' ) ) {
+					break; // a catch-all rule (pages, a plugin's front controller) is not a sign-in server
+				}
+				parse_str( (string) wp_parse_url( (string) $query, PHP_URL_QUERY ), $vars );
+				$foreign = array_values( array_intersect( array_diff( array_keys( $vars ), $core ), $live ) );
+				if ( $foreign ) {
+					self::$other_server = [ 'name' => self::query_var_owner( (string) $foreign[0] ), 'rule' => $match, 'query' => (string) $query ];
+					return self::$other_server;
+				}
+				break;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Name of the plugin (or theme) whose `query_vars` filter adds $var, from the file its callback
+	 * is defined in; '' when it cannot be told. Query-var filters only append names, so each is
+	 * called on an empty list to see which one adds it.
+	 */
+	private static function query_var_owner( string $var ): string {
+		global $wp_filter;
+		if ( ! isset( $wp_filter['query_vars'] ) || ! $wp_filter['query_vars'] instanceof WP_Hook ) {
+			return '';
+		}
+		foreach ( $wp_filter['query_vars']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $cb ) {
+				$fn = $cb['function'] ?? null;
+				try {
+					$out = is_callable( $fn ) ? call_user_func( $fn, [] ) : null;
+					if ( ! is_array( $out ) || ! in_array( $var, $out, true ) ) {
+						continue;
+					}
+					if ( is_string( $fn ) && str_contains( $fn, '::' ) ) {
+						$fn = explode( '::', $fn, 2 );
+					}
+					$ref = match ( true ) {
+						is_array( $fn )                                => new ReflectionMethod( $fn[0], $fn[1] ),
+						is_object( $fn ) && ! $fn instanceof Closure => new ReflectionMethod( $fn, '__invoke' ),
+						default                                        => new ReflectionFunction( $fn ),
+					};
+				} catch ( Throwable $e ) {
+					continue;
+				}
+				return self::code_owner( wp_normalize_path( (string) $ref->getFileName() ) );
+			}
+		}
+		return '';
+	}
+
+	/** Plugin or theme name for a PHP file path; '' outside the plugins and theme folders. */
+	private static function code_owner( string $file ): string {
+		$plugins = trailingslashit( wp_normalize_path( Cowboy_MCP_Compat::plugins_dir() ) );
+		if ( '' !== $file && str_starts_with( $file, $plugins ) ) {
+			$folder = strtok( substr( $file, strlen( $plugins ) ), '/' );
+			foreach ( Cowboy_MCP_Compat::get_plugins() as $basename => $data ) {
+				if ( $basename === $folder || str_starts_with( (string) $basename, $folder . '/' ) ) {
+					return (string) ( $data['Name'] ?? '' );
+				}
+			}
+			return '';
+		}
+		foreach ( [ get_stylesheet_directory(), get_template_directory() ] as $dir ) {
+			if ( '' !== $file && str_starts_with( $file, trailingslashit( wp_normalize_path( $dir ) ) ) ) {
+				return (string) wp_get_theme( basename( $dir ) )->get( 'Name' );
+			}
+		}
+		return '';
+	}
+
 	/**
 	 * Issuer of the server under /wp-json; null without pretty permalinks.
 	 */

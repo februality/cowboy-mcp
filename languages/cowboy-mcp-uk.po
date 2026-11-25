@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-19 14:01-0800\n"
+"POT-Creation-Date: 2026-11-24 10:43-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Ukrainian\n"
@@ -194,7 +194,7 @@ msgid "Create checkpoint now"
 msgstr "Створити контрольну точку зараз"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2083
+#: admin/class-mcp-admin-connections.php:2114
 msgid "Created"
 msgstr "Створено"
 
@@ -211,7 +211,7 @@ msgid "Size"
 msgstr "Розмір"
 
 #: admin/class-mcp-admin-activity.php:339
-#: admin/class-mcp-admin-connections.php:2085
+#: admin/class-mcp-admin-connections.php:2116
 msgid "Actions"
 msgstr "Дії"
 
@@ -884,7 +884,7 @@ msgstr "Відкрити %s"
 
 #: admin/class-mcp-admin-connections.php:755
 #: admin/class-mcp-admin-connections.php:808
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "(opens in a new tab)"
 msgstr "(відкривається в новій вкладці)"
 
@@ -893,6 +893,7 @@ msgid "Turn on sign-in first:"
 msgstr "Спочатку увімкніть вхід:"
 
 #: admin/class-mcp-admin-connections.php:766
+#: admin/class-mcp-admin-connections.php:1956
 msgid "Turn on browser sign-in"
 msgstr "Увімкнути вхід через браузер"
 
@@ -1500,7 +1501,7 @@ msgstr ""
 "буде показано."
 
 #: admin/class-mcp-admin-connections.php:1344
-#: admin/class-mcp-admin-connections.php:2096
+#: admin/class-mcp-admin-connections.php:2127
 msgid "API key"
 msgstr "API-ключ"
 
@@ -1671,7 +1672,7 @@ msgid "In a new chat, ask:"
 msgstr "У новому чаті запитайте:"
 
 #: admin/class-mcp-admin-connections.php:1651
-#: admin/class-mcp-admin-connections.php:2054
+#: admin/class-mcp-admin-connections.php:2085
 msgid "Copy"
 msgstr "Копіювати"
 
@@ -1718,7 +1719,7 @@ msgstr "Повний доступ"
 msgid "Read-only"
 msgstr "Лише читання"
 
-#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2383
+#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2398
 msgid "Access level"
 msgstr "Рівень доступу"
 
@@ -1865,30 +1866,46 @@ msgstr ""
 "strong> чи <strong>Codex</strong>, до цього сайту WordPress через протокол "
 "Model Context Protocol."
 
-#: admin/class-mcp-admin-connections.php:1943
-#: admin/class-mcp-admin-connections.php:2072
+#. translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name
+#: admin/class-mcp-admin-connections.php:1949
+#, php-format
+msgid ""
+"%1$s also answers AI-app sign-in on this site. While browser sign-in is off "
+"here, an app that opens a sign-in page reaches %2$s instead and fails. Turn "
+"on browser sign-in before you connect an app."
+msgstr "%1$s теж обробляє вхід ШІ-застосунків на цьому сайті. Поки вхід через браузер тут вимкнено, застосунок, що відкрив сторінку входу, потрапляє до %2$s, і вхід не вдається. Увімкніть вхід через браузер, перш ніж підключати застосунок."
+
+#: admin/class-mcp-admin-connections.php:1950
+msgid ""
+"Another plugin also answers AI-app sign-in on this site. While browser sign-"
+"in is off here, an app that opens a sign-in page reaches that plugin instead "
+"and fails. Turn on browser sign-in before you connect an app."
+msgstr "Інший плагін теж обробляє вхід ШІ-застосунків на цьому сайті. Поки вхід через браузер тут вимкнено, застосунок, що відкрив сторінку входу, потрапляє до цього плагіна, і вхід не вдається. Увімкніть вхід через браузер, перш ніж підключати застосунок."
+
+#: admin/class-mcp-admin-connections.php:1974
+#: admin/class-mcp-admin-connections.php:2103
 msgid "Connect another app"
 msgstr "Підключити ще один застосунок"
 
-#: admin/class-mcp-admin-connections.php:1943
+#: admin/class-mcp-admin-connections.php:1974
 msgid "Connect your first app"
 msgstr "Підключіть перший застосунок"
 
-#: admin/class-mcp-admin-connections.php:1944
+#: admin/class-mcp-admin-connections.php:1975
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr ""
 "Виберіть ШІ-застосунок або інструмент для розробки — налаштування займе "
 "близько хвилини."
 
-#: admin/class-mcp-admin-connections.php:1946
+#: admin/class-mcp-admin-connections.php:1977
 msgid "Close"
 msgstr "Закрити"
 
-#: admin/class-mcp-admin-connections.php:1954
+#: admin/class-mcp-admin-connections.php:1985
 msgid "Which app do you want to connect?"
 msgstr "Який застосунок ви хочете підключити?"
 
-#: admin/class-mcp-admin-connections.php:1955
+#: admin/class-mcp-admin-connections.php:1986
 msgid ""
 "Pick your AI app or coding tool from the list to see step-by-step setup "
 "instructions."
@@ -1897,128 +1914,128 @@ msgstr ""
 "побачити покрокові інструкції з налаштування."
 
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:1966
+#: admin/class-mcp-admin-connections.php:1997
 #, php-format
 msgid "Connect %s"
 msgstr "Підключити %s"
 
-#: admin/class-mcp-admin-connections.php:1989
+#: admin/class-mcp-admin-connections.php:2020
 msgid "No terminal needed"
 msgstr "Термінал не потрібен"
 
-#: admin/class-mcp-admin-connections.php:1990
+#: admin/class-mcp-admin-connections.php:2021
 msgid "Terminal & IDE tools"
 msgstr "Інструменти термінала та IDE"
 
-#: admin/class-mcp-admin-connections.php:1991
+#: admin/class-mcp-admin-connections.php:2022
 msgid "Automation & developers"
 msgstr "Автоматизація та розробники"
 
-#: admin/class-mcp-admin-connections.php:1996
+#: admin/class-mcp-admin-connections.php:2027
 msgid "AI clients"
 msgstr "ШІ-клієнти"
 
-#: admin/class-mcp-admin-connections.php:2016
+#: admin/class-mcp-admin-connections.php:2047
 msgid "Needs public URL"
 msgstr "Потрібен публічний URL"
 
-#: admin/class-mcp-admin-connections.php:2018
+#: admin/class-mcp-admin-connections.php:2049
 msgid "Works locally"
 msgstr "Працює локально"
 
-#: admin/class-mcp-admin-connections.php:2067
+#: admin/class-mcp-admin-connections.php:2098
 msgid "Connected apps"
 msgstr "Підключені застосунки"
 
-#: admin/class-mcp-admin-connections.php:2080
+#: admin/class-mcp-admin-connections.php:2111
 msgid "Name"
 msgstr "Назва"
 
-#: admin/class-mcp-admin-connections.php:2081
+#: admin/class-mcp-admin-connections.php:2112
 msgid "Type"
 msgstr "Тип"
 
-#: admin/class-mcp-admin-connections.php:2082
+#: admin/class-mcp-admin-connections.php:2113
 msgid "Access"
 msgstr "Доступ"
 
-#: admin/class-mcp-admin-connections.php:2084
+#: admin/class-mcp-admin-connections.php:2115
 msgid "Last used"
 msgstr "Останнє використання"
 
-#: admin/class-mcp-admin-connections.php:2104
+#: admin/class-mcp-admin-connections.php:2135
 msgid "Revoke this key? Any client using it will lose access."
 msgstr ""
 "Відкликати цей ключ? Усі клієнти, що його використовують, втратять доступ."
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2114
+#: admin/class-mcp-admin-connections.php:2145
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · схвалив %2$s"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2117
+#: admin/class-mcp-admin-connections.php:2148
 #, php-format
 msgid "approved by %s"
 msgstr "схвалено користувачем %s"
 
-#: admin/class-mcp-admin-connections.php:2123
+#: admin/class-mcp-admin-connections.php:2154
 msgid "OAuth"
 msgstr "OAuth"
 
-#: admin/class-mcp-admin-connections.php:2131
+#: admin/class-mcp-admin-connections.php:2162
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "Відкликати це підключення? Застосунок негайно втратить доступ."
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2157
+#: admin/class-mcp-admin-connections.php:2188
 #, php-format
 msgid "%s ago"
 msgstr "%s тому"
 
-#: admin/class-mcp-admin-connections.php:2159
+#: admin/class-mcp-admin-connections.php:2190
 msgid "Never"
 msgstr "Ніколи"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2197
 #, php-format
 msgid "Actions for %s"
 msgstr "Дії для %s"
 
-#: admin/class-mcp-admin-connections.php:2169
+#: admin/class-mcp-admin-connections.php:2200
 msgid "Edit access…"
 msgstr "Змінити доступ…"
 
-#: admin/class-mcp-admin-connections.php:2170
+#: admin/class-mcp-admin-connections.php:2201
 msgid "Revoke"
 msgstr "Відкликати"
 
-#: admin/class-mcp-admin-connections.php:2173
+#: admin/class-mcp-admin-connections.php:2204
 msgid "Revoke…"
 msgstr "Відкликати…"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2186
+#: admin/class-mcp-admin-connections.php:2217
 #, php-format
 msgid "Access for <strong>%s</strong>"
 msgstr "Доступ для <strong>%s</strong>"
 
-#: admin/class-mcp-admin-connections.php:2190
+#: admin/class-mcp-admin-connections.php:2221
 #: admin/class-mcp-admin-settings.php:152 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "Назад"
 
-#: admin/class-mcp-admin-connections.php:2191
+#: admin/class-mcp-admin-connections.php:2222
 msgid "Save access"
 msgstr "Зберегти доступ"
 
-#: admin/class-mcp-admin-connections.php:2204
+#: admin/class-mcp-admin-connections.php:2235
 msgid "Connection Doctor"
 msgstr "Діагностика підключення"
 
-#: admin/class-mcp-admin-connections.php:2206
+#: admin/class-mcp-admin-connections.php:2237
 msgid ""
 "Test whether AI clients can reach this site and get a copy-pasteable "
 "diagnosis for anything broken."
@@ -2026,7 +2043,7 @@ msgstr ""
 "Перевірте, чи можуть ШІ-клієнти отримати доступ до цього сайту, і отримайте "
 "готову для копіювання діагностику будь-яких несправностей."
 
-#: admin/class-mcp-admin-connections.php:2209
+#: admin/class-mcp-admin-connections.php:2240
 msgid ""
 "<strong>This site is behind Cloudflare.</strong> Some Cloudflare security "
 "settings, such as Browser Integrity Check and Bot Fight Mode, can block AI "
@@ -2037,19 +2054,19 @@ msgstr ""
 "можуть блокувати ШІ-застосунки ще до WordPress. Запустіть перевірку, щоб це "
 "з’ясувати."
 
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "How to let AI apps through Cloudflare"
 msgstr "Як пропустити ШІ-застосунки через Cloudflare"
 
-#: admin/class-mcp-admin-connections.php:2213
+#: admin/class-mcp-admin-connections.php:2244
 msgid "Run checks"
 msgstr "Запустити перевірку"
 
-#: admin/class-mcp-admin-connections.php:2214
+#: admin/class-mcp-admin-connections.php:2245
 msgid "Copy report"
 msgstr "Скопіювати звіт"
 
-#: admin/class-mcp-admin-connections.php:2215
+#: admin/class-mcp-admin-connections.php:2246
 msgid "Get help on WordPress.org"
 msgstr "Отримати допомогу на WordPress.org"
 
@@ -3145,11 +3162,11 @@ msgstr "Вибачте, у вас немає прав на цю дію."
 msgid "Unknown client"
 msgstr "Невідомий клієнт"
 
-#: includes/class-mcp-oauth.php:2048
+#: includes/class-mcp-oauth.php:2063
 msgid "The OAuth connector is not enabled on this site."
 msgstr "Конектор OAuth не увімкнено на цьому сайті."
 
-#: includes/class-mcp-oauth.php:2097
+#: includes/class-mcp-oauth.php:2112
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3163,15 +3180,15 @@ msgstr ""
 "й натисніть «Увімкнути на 30 хвилин» у сповіщенні про цей застосунок, потім "
 "підключіться знову в застосунку та підтвердьте тут."
 
-#: includes/class-mcp-oauth.php:2117 includes/class-mcp-oauth.php:2142
+#: includes/class-mcp-oauth.php:2132 includes/class-mcp-oauth.php:2157
 msgid "Invalid redirect_uri for this client."
 msgstr "Недійсний redirect_uri для цього клієнта."
 
-#: includes/class-mcp-oauth.php:2126
+#: includes/class-mcp-oauth.php:2141
 msgid "You must be an administrator to authorize this connection."
 msgstr "Щоб авторизувати це підключення, потрібно бути адміністратором."
 
-#: includes/class-mcp-oauth.php:2155
+#: includes/class-mcp-oauth.php:2170
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3179,7 +3196,7 @@ msgstr ""
 "У цьому запиті на підключення бракує обов’язкового параметра безпеки (PKCE "
 "S256). Розпочніть підключення знову у вашому ШІ-застосунку."
 
-#: includes/class-mcp-oauth.php:2159
+#: includes/class-mcp-oauth.php:2174
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3188,7 +3205,7 @@ msgstr ""
 "сайту. Перевірте URL сервера у вашому ШІ-застосунку."
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2168
+#: includes/class-mcp-oauth.php:2183
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3199,12 +3216,12 @@ msgstr ""
 "Якщо ви довіряєте програмі, адміністратор може додати її хост у розділі "
 "Налаштування > Cowboy MCP > Налаштування > Вхід через браузер."
 
-#: includes/class-mcp-oauth.php:2180
+#: includes/class-mcp-oauth.php:2195
 msgid "Security check failed. Please try again."
 msgstr "Перевірку безпеки не пройдено. Будь ласка, спробуйте ще раз."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2271
+#: includes/class-mcp-oauth.php:2286
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3217,7 +3234,7 @@ msgstr ""
 "Налаштування > Вхід через браузер."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2274
+#: includes/class-mcp-oauth.php:2289
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3227,7 +3244,7 @@ msgstr ""
 "адресу, тому його не було завантажено."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2278
+#: includes/class-mcp-oauth.php:2293
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3239,7 +3256,7 @@ msgstr ""
 "знову з вашої ШІ‑програми."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2281
+#: includes/class-mcp-oauth.php:2296
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3250,26 +3267,26 @@ msgstr ""
 "Розпочніть підключення знову з вашої ШІ‑програми; якщо помилка повторюється, "
 "документ має виправити розробник програми."
 
-#: includes/class-mcp-oauth.php:2289
+#: includes/class-mcp-oauth.php:2304
 msgid "Connection error"
 msgstr "Помилка підключення"
 
-#: includes/class-mcp-oauth.php:2296
+#: includes/class-mcp-oauth.php:2311
 msgid "An application"
 msgstr "Застосунок"
 
-#: includes/class-mcp-oauth.php:2328
+#: includes/class-mcp-oauth.php:2343
 msgid "Authorize connection"
 msgstr "Авторизувати підключення"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2339
+#: includes/class-mcp-oauth.php:2354
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s хоче підключитися"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2343
+#: includes/class-mcp-oauth.php:2358
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3279,19 +3296,19 @@ msgstr ""
 "адміністратора."
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2348
+#: includes/class-mcp-oauth.php:2363
 #, php-format
 msgid "Authorizing as %s"
 msgstr "Авторизація як %s"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2353
+#: includes/class-mcp-oauth.php:2368
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "Після підтвердження вас буде перенаправлено на %s"
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2358
+#: includes/class-mcp-oauth.php:2373
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3301,7 +3318,7 @@ msgstr ""
 "розпочали це підключення."
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2363
+#: includes/class-mcp-oauth.php:2378
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3310,7 +3327,7 @@ msgstr ""
 "Застосунок названо за адресою входу (%s). Підтверджуйте, лише якщо ви самі "
 "щойно розпочали це підключення."
 
-#: includes/class-mcp-oauth.php:2366
+#: includes/class-mcp-oauth.php:2381
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3318,7 +3335,7 @@ msgstr ""
 "Назву застосунку вище надав сам застосунок, і вона не перевірена. "
 "Підтверджуйте, лише якщо ви самі щойно розпочали це підключення."
 
-#: includes/class-mcp-oauth.php:2369
+#: includes/class-mcp-oauth.php:2384
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3328,7 +3345,7 @@ msgstr ""
 "відновлення бази даних або синхронізації тестової копії. Якщо ви щойно не "
 "запускали підключення зі свого ШІ-застосунку, натисніть «Відхилити»."
 
-#: includes/class-mcp-oauth.php:2371
+#: includes/class-mcp-oauth.php:2386
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3342,33 +3359,33 @@ msgstr ""
 "застосунку, виберіть «Відхилити»."
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2389
+#: includes/class-mcp-oauth.php:2404
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "Зберегти поточну користувацьку область (%d інструментів)"
 
-#: includes/class-mcp-oauth.php:2395
+#: includes/class-mcp-oauth.php:2410
 msgid "Full access — read and manage the site"
 msgstr "Повний доступ — читання та керування сайтом"
 
-#: includes/class-mcp-oauth.php:2399
+#: includes/class-mcp-oauth.php:2414
 msgid "Read-only — inspect the site, make no changes"
 msgstr "Лише читання — перегляд сайту без внесення змін"
 
-#: includes/class-mcp-oauth.php:2403
+#: includes/class-mcp-oauth.php:2418
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "Лише чернетки — пише чернетки та пропонує зміни, публікуєте ви"
 
-#: includes/class-mcp-oauth.php:2407
+#: includes/class-mcp-oauth.php:2422
 msgid "Deny"
 msgstr "Відхилити"
 
-#: includes/class-mcp-oauth.php:2408
+#: includes/class-mcp-oauth.php:2423
 msgid "Approve"
 msgstr "Підтвердити"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2413
+#: includes/class-mcp-oauth.php:2428
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Перенаправлення на: %s"

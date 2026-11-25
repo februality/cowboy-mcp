@@ -420,6 +420,8 @@ class Cowboy_MCP_Doctor {
 			$site_mode = 'site' === Cowboy_MCP_OAuth_Address::advertised();
 		}
 
+		$checks[] = self::other_signin_server_check( $oauth_on );
+
 		// well_known_* (OAuth discovery at site root)
 		foreach ( [ 'well_known_pr' => '/.well-known/oauth-protected-resource', 'well_known_as' => '/.well-known/oauth-authorization-server' ] as $id => $path ) {
 			if ( ! $oauth_on ) {
@@ -439,6 +441,20 @@ class Cowboy_MCP_Doctor {
 			$json = json_decode( (string) wp_remote_retrieve_body( $r ), true );
 			$want = 'well_known_pr' === $id ? 'resource' : 'issuer';
 			$ok   = 200 === $code && isset( $json[ $want ] );
+			if ( $ok && ! self::is_own_discovery_document( $id, $json ) ) {
+				// Another server's document: apps reading it sign in there, not here.
+				$theirs   = (string) ( 'well_known_pr' === $id ? $json['resource'] : ( $json['token_endpoint'] ?? $json['issuer'] ) );
+				$checks[] = self::result(
+					$id,
+					'OAuth discovery: ' . $path,
+					'fail',
+					'This address serves another sign-in server\'s document, so AI apps would sign in there instead of with Cowboy MCP.',
+					[ 'HTTP ' . $code, ( 'well_known_pr' === $id ? 'resource: ' : 'token_endpoint: ' ) . $theirs ],
+					'foreign_discovery_document',
+					'A page cache may still hold a copy stored before browser sign-in was turned on: purge it (Batcache on Pressable, WordPress.com and WordPress VIP keeps one for up to 5 minutes). If it persists, another plugin answers this address before Cowboy MCP; see "Other sign-in servers" above.'
+				);
+				continue;
+			}
 			[ $fp, $fix ] = $ok ? [ null, null ] : self::classify( $code, wp_remote_retrieve_headers( $r )->getAll(), (string) wp_remote_retrieve_body( $r ) );
 			if ( in_array( $fp, [ 'html_error_page', 'cloudflare_block' ], true ) ) {
 				$fix = null; // their fixes name /wp-json/ (caching, the endpoint's skip rule); a refused /.well-known/ path needs the rule below
@@ -449,6 +465,62 @@ class Cowboy_MCP_Doctor {
 		$checks[] = self::cloudflare_check( $env_headers, $endpoint );
 
 		return [ 'checks' => $checks, 'env_headers' => $env_headers ];
+	}
+
+	/**
+	 * Whether a root discovery document is this plugin's: the protected-resource document names
+	 * the Cowboy MCP endpoint, the authorization-server document its token endpoint (the issuer
+	 * alone cannot tell: another server on the same origin uses the same one).
+	 */
+	private static function is_own_discovery_document( string $id, array $json ): bool {
+		if ( 'well_known_pr' === $id ) {
+			return untrailingslashit( (string) $json['resource'] ) === untrailingslashit( Cowboy_MCP_OAuth::resource_url() );
+		}
+		return untrailingslashit( (string) ( $json['token_endpoint'] ?? '' ) ) === untrailingslashit( rest_url( 'cowboy-mcp/v1/oauth/token' ) );
+	}
+
+	/**
+	 * Another plugin's sign-in server on the root discovery addresses (WP Rocket, Rank Math and
+	 * Imagify bundle one, the wp-media/mcp-oauth library). Named from its rewrite rule
+	 * (Cowboy_MCP_OAuth_Address::other_signin_server()); while browser sign-in is off, the root
+	 * protected-resource document is fetched as well, which also catches a server that answers
+	 * without a rewrite rule. Off = warn (apps sign in there and fail); on = info (Cowboy MCP
+	 * answers first, so only the other plugin's own connection is affected).
+	 */
+	private static function other_signin_server_check( bool $oauth_on ): array {
+		$id       = 'other_signin_server';
+		$label    = 'Other sign-in servers';
+		$other    = class_exists( 'Cowboy_MCP_OAuth_Address' ) ? Cowboy_MCP_OAuth_Address::other_signin_server() : null;
+		$evidence = null !== $other ? [ 'rewrite rule: ' . $other['rule'] . ' => ' . $other['query'] ] : [];
+		$served   = false;
+		if ( ! $oauth_on ) {
+			$r    = self::loopback( 'GET', home_url( '/.well-known/oauth-protected-resource' ) );
+			$json = is_wp_error( $r ) ? null : json_decode( (string) wp_remote_retrieve_body( $r ), true );
+			if ( is_array( $json ) && 200 === (int) wp_remote_retrieve_response_code( $r ) && is_string( $json['resource'] ?? null )
+				&& untrailingslashit( $json['resource'] ) !== untrailingslashit( Cowboy_MCP_OAuth::resource_url() ) ) {
+				$served     = true;
+				$evidence[] = 'GET /.well-known/oauth-protected-resource: resource ' . $json['resource'];
+			}
+		}
+		if ( null === $other && ! $served ) {
+			return self::result( $id, $label, 'pass', 'No other plugin answers this site\'s sign-in addresses.' );
+		}
+		$named = null !== $other && '' !== $other['name'];
+		$name  = $named ? $other['name'] : 'Another plugin';
+		$its   = $named ? $other['name'] . '\'s' : 'that plugin\'s';
+		if ( $oauth_on ) {
+			return self::result( $id, $label, 'info', "{$name} also has a sign-in server for AI apps on this site's sign-in addresses. Cowboy MCP answers them while browser sign-in is on, so {$its} own AI connection cannot sign in here at the same time. Nothing to do for Cowboy MCP.", $evidence );
+		}
+		$says = null !== $other && str_contains( $other['query'], 'mcp_oauth_discovery' ) ? ' (its page says "Unknown OAuth client.")' : '';
+		return self::result(
+			$id,
+			$label,
+			'warn',
+			"{$name} answers this site's sign-in addresses while browser sign-in is off here, so AI apps that try to sign in go to {$its} sign-in page and fail there{$says}.",
+			$evidence,
+			'other_signin_server',
+			'Turn on browser sign-in (Settings > Cowboy MCP > Settings) before connecting an app: Cowboy MCP then answers these addresses itself. Or connect with an API key.'
+		);
 	}
 
 	/** User agent of the Cloudflare probe: what Muse's connector sent when Cloudflare answered 1010. */

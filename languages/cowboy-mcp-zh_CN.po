@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-19 14:01-0800\n"
+"POT-Creation-Date: 2026-11-24 10:43-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Chinese (China)\n"
@@ -188,7 +188,7 @@ msgid "Create checkpoint now"
 msgstr "立即创建检查点"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2083
+#: admin/class-mcp-admin-connections.php:2114
 msgid "Created"
 msgstr "创建时间"
 
@@ -205,7 +205,7 @@ msgid "Size"
 msgstr "大小"
 
 #: admin/class-mcp-admin-activity.php:339
-#: admin/class-mcp-admin-connections.php:2085
+#: admin/class-mcp-admin-connections.php:2116
 msgid "Actions"
 msgstr "操作"
 
@@ -851,7 +851,7 @@ msgstr "打开 %s"
 
 #: admin/class-mcp-admin-connections.php:755
 #: admin/class-mcp-admin-connections.php:808
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "(opens in a new tab)"
 msgstr "（在新标签页中打开）"
 
@@ -860,6 +860,7 @@ msgid "Turn on sign-in first:"
 msgstr "请先开启登录："
 
 #: admin/class-mcp-admin-connections.php:766
+#: admin/class-mcp-admin-connections.php:1956
 msgid "Turn on browser sign-in"
 msgstr "开启浏览器登录"
 
@@ -1439,7 +1440,7 @@ msgid ""
 msgstr "<strong>请立即复制您的密钥</strong>——出于安全考虑，它不会再次显示。"
 
 #: admin/class-mcp-admin-connections.php:1344
-#: admin/class-mcp-admin-connections.php:2096
+#: admin/class-mcp-admin-connections.php:2127
 msgid "API key"
 msgstr "API 密钥"
 
@@ -1600,7 +1601,7 @@ msgid "In a new chat, ask:"
 msgstr "在新对话中提问："
 
 #: admin/class-mcp-admin-connections.php:1651
-#: admin/class-mcp-admin-connections.php:2054
+#: admin/class-mcp-admin-connections.php:2085
 msgid "Copy"
 msgstr "复制"
 
@@ -1646,7 +1647,7 @@ msgstr "完全访问权限"
 msgid "Read-only"
 msgstr "只读"
 
-#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2383
+#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2398
 msgid "Access level"
 msgstr "访问级别"
 
@@ -1784,161 +1785,177 @@ msgstr ""
 "通过 Model Context Protocol 将 <strong>Claude</strong>、<strong>ChatGPT</"
 "strong> 或 <strong>Codex</strong> 等 AI 代理连接到此 WordPress 站点。"
 
-#: admin/class-mcp-admin-connections.php:1943
-#: admin/class-mcp-admin-connections.php:2072
+#. translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name
+#: admin/class-mcp-admin-connections.php:1949
+#, php-format
+msgid ""
+"%1$s also answers AI-app sign-in on this site. While browser sign-in is off "
+"here, an app that opens a sign-in page reaches %2$s instead and fails. Turn "
+"on browser sign-in before you connect an app."
+msgstr "%1$s 也在本站点处理 AI 应用的登录。在此处的浏览器登录关闭期间，打开登录页面的应用会进入 %2$s，并且登录失败。请先开启浏览器登录，再连接应用。"
+
+#: admin/class-mcp-admin-connections.php:1950
+msgid ""
+"Another plugin also answers AI-app sign-in on this site. While browser sign-"
+"in is off here, an app that opens a sign-in page reaches that plugin instead "
+"and fails. Turn on browser sign-in before you connect an app."
+msgstr "另一个插件也在本站点处理 AI 应用的登录。在此处的浏览器登录关闭期间，打开登录页面的应用会进入该插件，并且登录失败。请先开启浏览器登录，再连接应用。"
+
+#: admin/class-mcp-admin-connections.php:1974
+#: admin/class-mcp-admin-connections.php:2103
 msgid "Connect another app"
 msgstr "连接其他应用"
 
-#: admin/class-mcp-admin-connections.php:1943
+#: admin/class-mcp-admin-connections.php:1974
 msgid "Connect your first app"
 msgstr "连接您的第一个应用"
 
-#: admin/class-mcp-admin-connections.php:1944
+#: admin/class-mcp-admin-connections.php:1975
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr "选择您的 AI 应用或编程工具——设置大约只需一分钟。"
 
-#: admin/class-mcp-admin-connections.php:1946
+#: admin/class-mcp-admin-connections.php:1977
 msgid "Close"
 msgstr "关闭"
 
-#: admin/class-mcp-admin-connections.php:1954
+#: admin/class-mcp-admin-connections.php:1985
 msgid "Which app do you want to connect?"
 msgstr "您想连接哪个应用？"
 
-#: admin/class-mcp-admin-connections.php:1955
+#: admin/class-mcp-admin-connections.php:1986
 msgid ""
 "Pick your AI app or coding tool from the list to see step-by-step setup "
 "instructions."
 msgstr "从列表中选择您的 AI 应用或编码工具，查看分步设置说明。"
 
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:1966
+#: admin/class-mcp-admin-connections.php:1997
 #, php-format
 msgid "Connect %s"
 msgstr "连接 %s"
 
-#: admin/class-mcp-admin-connections.php:1989
+#: admin/class-mcp-admin-connections.php:2020
 msgid "No terminal needed"
 msgstr "无需终端"
 
-#: admin/class-mcp-admin-connections.php:1990
+#: admin/class-mcp-admin-connections.php:2021
 msgid "Terminal & IDE tools"
 msgstr "终端和 IDE 工具"
 
-#: admin/class-mcp-admin-connections.php:1991
+#: admin/class-mcp-admin-connections.php:2022
 msgid "Automation & developers"
 msgstr "自动化与开发者"
 
-#: admin/class-mcp-admin-connections.php:1996
+#: admin/class-mcp-admin-connections.php:2027
 msgid "AI clients"
 msgstr "AI 客户端"
 
-#: admin/class-mcp-admin-connections.php:2016
+#: admin/class-mcp-admin-connections.php:2047
 msgid "Needs public URL"
 msgstr "需要公网 URL"
 
-#: admin/class-mcp-admin-connections.php:2018
+#: admin/class-mcp-admin-connections.php:2049
 msgid "Works locally"
 msgstr "本地可用"
 
-#: admin/class-mcp-admin-connections.php:2067
+#: admin/class-mcp-admin-connections.php:2098
 msgid "Connected apps"
 msgstr "已连接的应用"
 
-#: admin/class-mcp-admin-connections.php:2080
+#: admin/class-mcp-admin-connections.php:2111
 msgid "Name"
 msgstr "名称"
 
-#: admin/class-mcp-admin-connections.php:2081
+#: admin/class-mcp-admin-connections.php:2112
 msgid "Type"
 msgstr "类型"
 
-#: admin/class-mcp-admin-connections.php:2082
+#: admin/class-mcp-admin-connections.php:2113
 msgid "Access"
 msgstr "访问权限"
 
-#: admin/class-mcp-admin-connections.php:2084
+#: admin/class-mcp-admin-connections.php:2115
 msgid "Last used"
 msgstr "上次使用"
 
-#: admin/class-mcp-admin-connections.php:2104
+#: admin/class-mcp-admin-connections.php:2135
 msgid "Revoke this key? Any client using it will lose access."
 msgstr "吊销此密钥？任何使用它的客户端都将失去访问权限。"
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2114
+#: admin/class-mcp-admin-connections.php:2145
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · 由 %2$s 批准"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2117
+#: admin/class-mcp-admin-connections.php:2148
 #, php-format
 msgid "approved by %s"
 msgstr "由 %s 批准"
 
-#: admin/class-mcp-admin-connections.php:2123
+#: admin/class-mcp-admin-connections.php:2154
 msgid "OAuth"
 msgstr "OAuth"
 
-#: admin/class-mcp-admin-connections.php:2131
+#: admin/class-mcp-admin-connections.php:2162
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "吊销此连接？该应用将立即失去访问权限。"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2157
+#: admin/class-mcp-admin-connections.php:2188
 #, php-format
 msgid "%s ago"
 msgstr "%s前"
 
-#: admin/class-mcp-admin-connections.php:2159
+#: admin/class-mcp-admin-connections.php:2190
 msgid "Never"
 msgstr "从未"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2197
 #, php-format
 msgid "Actions for %s"
 msgstr "%s 的操作"
 
-#: admin/class-mcp-admin-connections.php:2169
+#: admin/class-mcp-admin-connections.php:2200
 msgid "Edit access…"
 msgstr "编辑访问权限…"
 
-#: admin/class-mcp-admin-connections.php:2170
+#: admin/class-mcp-admin-connections.php:2201
 msgid "Revoke"
 msgstr "吊销"
 
-#: admin/class-mcp-admin-connections.php:2173
+#: admin/class-mcp-admin-connections.php:2204
 msgid "Revoke…"
 msgstr "吊销…"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2186
+#: admin/class-mcp-admin-connections.php:2217
 #, php-format
 msgid "Access for <strong>%s</strong>"
 msgstr "<strong>%s</strong> 的访问权限"
 
-#: admin/class-mcp-admin-connections.php:2190
+#: admin/class-mcp-admin-connections.php:2221
 #: admin/class-mcp-admin-settings.php:152 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "取消"
 
-#: admin/class-mcp-admin-connections.php:2191
+#: admin/class-mcp-admin-connections.php:2222
 msgid "Save access"
 msgstr "保存访问权限"
 
-#: admin/class-mcp-admin-connections.php:2204
+#: admin/class-mcp-admin-connections.php:2235
 msgid "Connection Doctor"
 msgstr "连接诊断"
 
-#: admin/class-mcp-admin-connections.php:2206
+#: admin/class-mcp-admin-connections.php:2237
 msgid ""
 "Test whether AI clients can reach this site and get a copy-pasteable "
 "diagnosis for anything broken."
 msgstr "测试 AI 客户端能否访问此站点，并获取可直接复制粘贴的故障诊断报告。"
 
-#: admin/class-mcp-admin-connections.php:2209
+#: admin/class-mcp-admin-connections.php:2240
 msgid ""
 "<strong>This site is behind Cloudflare.</strong> Some Cloudflare security "
 "settings, such as Browser Integrity Check and Bot Fight Mode, can block AI "
@@ -1948,19 +1965,19 @@ msgstr ""
 "Browser Integrity Check 和 Bot Fight Mode）可能会在请求到达 WordPress 之前拦"
 "截 AI 应用。运行检查即可测试。"
 
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "How to let AI apps through Cloudflare"
 msgstr "如何让 AI 应用通过 Cloudflare"
 
-#: admin/class-mcp-admin-connections.php:2213
+#: admin/class-mcp-admin-connections.php:2244
 msgid "Run checks"
 msgstr "运行检查"
 
-#: admin/class-mcp-admin-connections.php:2214
+#: admin/class-mcp-admin-connections.php:2245
 msgid "Copy report"
 msgstr "复制报告"
 
-#: admin/class-mcp-admin-connections.php:2215
+#: admin/class-mcp-admin-connections.php:2246
 msgid "Get help on WordPress.org"
 msgstr "在 WordPress.org 获取帮助"
 
@@ -3008,11 +3025,11 @@ msgstr "抱歉，你无权执行此操作。"
 msgid "Unknown client"
 msgstr "未知客户端"
 
-#: includes/class-mcp-oauth.php:2048
+#: includes/class-mcp-oauth.php:2063
 msgid "The OAuth connector is not enabled on this site."
 msgstr "此站点未启用 OAuth 连接器。"
 
-#: includes/class-mcp-oauth.php:2097
+#: includes/class-mcp-oauth.php:2112
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3024,22 +3041,22 @@ msgstr ""
 "制。要让它重新连接：在 WordPress 中打开设置 > Cowboy MCP > 连接，在关于该应用"
 "的提示中点击“启用 30 分钟”，然后在应用中重新连接并在此处批准。"
 
-#: includes/class-mcp-oauth.php:2117 includes/class-mcp-oauth.php:2142
+#: includes/class-mcp-oauth.php:2132 includes/class-mcp-oauth.php:2157
 msgid "Invalid redirect_uri for this client."
 msgstr "此客户端的 redirect_uri 无效。"
 
-#: includes/class-mcp-oauth.php:2126
+#: includes/class-mcp-oauth.php:2141
 msgid "You must be an administrator to authorize this connection."
 msgstr "您必须是管理员才能授权此连接。"
 
-#: includes/class-mcp-oauth.php:2155
+#: includes/class-mcp-oauth.php:2170
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
 msgstr ""
 "此连接请求缺少必需的安全参数（PKCE S256）。请在您的 AI 应用中重新发起连接。"
 
-#: includes/class-mcp-oauth.php:2159
+#: includes/class-mcp-oauth.php:2174
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3047,7 +3064,7 @@ msgstr ""
 "此连接请求指向的地址不是本站的 MCP 端点。请检查 AI 应用中的服务器 URL。"
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2168
+#: includes/class-mcp-oauth.php:2183
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3057,12 +3074,12 @@ msgstr ""
 "此连接会将您发送到 %s，而该地址不在本站允许的目标之列。如果您信任该应用，管理"
 "员可以在“设置 > Cowboy MCP > 设置 > 浏览器登录”中添加其主机。"
 
-#: includes/class-mcp-oauth.php:2180
+#: includes/class-mcp-oauth.php:2195
 msgid "Security check failed. Please try again."
 msgstr "安全检查失败。请重试。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2271
+#: includes/class-mcp-oauth.php:2286
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3074,7 +3091,7 @@ msgstr ""
 "机。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2274
+#: includes/class-mcp-oauth.php:2289
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3082,7 +3099,7 @@ msgid ""
 msgstr "该应用在 %s 上的身份文档指向私有或无法访问的地址，因此未被获取。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2278
+#: includes/class-mcp-oauth.php:2293
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3093,7 +3110,7 @@ msgstr ""
 "您的 AI 应用重新发起连接。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2281
+#: includes/class-mcp-oauth.php:2296
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3103,26 +3120,26 @@ msgstr ""
 "该应用在 %s 上的身份文档无效，因此此连接已被拒绝。请从您的 AI 应用重新发起连"
 "接；如果持续失败，需要由应用供应商修复该文档。"
 
-#: includes/class-mcp-oauth.php:2289
+#: includes/class-mcp-oauth.php:2304
 msgid "Connection error"
 msgstr "连接错误"
 
-#: includes/class-mcp-oauth.php:2296
+#: includes/class-mcp-oauth.php:2311
 msgid "An application"
 msgstr "某个应用程序"
 
-#: includes/class-mcp-oauth.php:2328
+#: includes/class-mcp-oauth.php:2343
 msgid "Authorize connection"
 msgstr "授权连接"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2339
+#: includes/class-mcp-oauth.php:2354
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s 想要连接"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2343
+#: includes/class-mcp-oauth.php:2358
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3130,19 +3147,19 @@ msgid ""
 msgstr "它将能够通过 MCP 服务器读取和管理 %s，并以您的管理员权限执行操作。"
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2348
+#: includes/class-mcp-oauth.php:2363
 #, php-format
 msgid "Authorizing as %s"
 msgstr "以 %s 身份授权"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2353
+#: includes/class-mcp-oauth.php:2368
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "批准后，您将被转到 %s"
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2358
+#: includes/class-mcp-oauth.php:2373
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3150,21 +3167,21 @@ msgid ""
 msgstr "身份由 %s 发布。只有当您刚刚亲自发起此连接时才批准。"
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2363
+#: includes/class-mcp-oauth.php:2378
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
 "started this connection yourself."
 msgstr "该应用以其登录地址（%s）命名。仅当您刚刚亲自发起此连接时才批准。"
 
-#: includes/class-mcp-oauth.php:2366
+#: includes/class-mcp-oauth.php:2381
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
 msgstr ""
 "上方的应用名称由应用自行提供，未经验证。仅当您刚刚亲自发起此连接时才批准。"
 
-#: includes/class-mcp-oauth.php:2369
+#: includes/class-mcp-oauth.php:2384
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3173,7 +3190,7 @@ msgstr ""
 "本站没有此连接的存储记录。在数据库恢复或测试站同步之后，这是正常现象。如果您"
 "刚才没有在 AI 应用中发起此连接，请选择「拒绝」。"
 
-#: includes/class-mcp-oauth.php:2371
+#: includes/class-mcp-oauth.php:2386
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3185,33 +3202,33 @@ msgstr ""
 "从您的 AI 应用发起此操作，请选择拒绝。"
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2389
+#: includes/class-mcp-oauth.php:2404
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "保留当前的自定义范围(%d 个工具)"
 
-#: includes/class-mcp-oauth.php:2395
+#: includes/class-mcp-oauth.php:2410
 msgid "Full access — read and manage the site"
 msgstr "完全访问权限——可读取并管理站点"
 
-#: includes/class-mcp-oauth.php:2399
+#: includes/class-mcp-oauth.php:2414
 msgid "Read-only — inspect the site, make no changes"
 msgstr "只读——仅查看站点，不做任何更改"
 
-#: includes/class-mcp-oauth.php:2403
+#: includes/class-mcp-oauth.php:2418
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "仅草稿 — 撰写草稿并提出修改建议，由您发布"
 
-#: includes/class-mcp-oauth.php:2407
+#: includes/class-mcp-oauth.php:2422
 msgid "Deny"
 msgstr "拒绝"
 
-#: includes/class-mcp-oauth.php:2408
+#: includes/class-mcp-oauth.php:2423
 msgid "Approve"
 msgstr "批准"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2413
+#: includes/class-mcp-oauth.php:2428
 #, php-format
 msgid "Redirects to: %s"
 msgstr "重定向到：%s"

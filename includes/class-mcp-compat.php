@@ -58,6 +58,27 @@ class Cowboy_MCP_Compat {
 	}
 
 	/* ============================================================
+	 * Page caches
+	 * ============================================================ */
+
+	/**
+	 * Keep page caches from storing the current response. Batcache (Pressable, WordPress.com,
+	 * WordPress VIP) stores anonymous GETs whatever Cache-Control says, then serves its copy
+	 * with a max-age the CDN keeps too. Seen live 2026-11-24: a discovery document stored while
+	 * another plugin answered the address went on being served minutes after browser sign-in
+	 * was turned on. DONOTCACHEPAGE is the switch most page-cache plugins honour (WP Rocket,
+	 * WP Super Cache, W3 Total Cache). No-op on sites without a page cache.
+	 */
+	public static function no_page_cache(): void {
+		if ( function_exists( 'batcache_cancel' ) ) {
+			batcache_cancel();
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+	}
+
+	/* ============================================================
 	 * Plugins  (replaces wp-admin/includes/plugin.php)
 	 * ============================================================ */
 

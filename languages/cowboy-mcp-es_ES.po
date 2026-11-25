@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-19 14:01-0800\n"
+"POT-Creation-Date: 2026-11-24 10:43-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Spanish\n"
@@ -195,7 +195,7 @@ msgid "Create checkpoint now"
 msgstr "Crear punto de control ahora"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2083
+#: admin/class-mcp-admin-connections.php:2114
 msgid "Created"
 msgstr "Creado"
 
@@ -212,7 +212,7 @@ msgid "Size"
 msgstr "Tamaño"
 
 #: admin/class-mcp-admin-activity.php:339
-#: admin/class-mcp-admin-connections.php:2085
+#: admin/class-mcp-admin-connections.php:2116
 msgid "Actions"
 msgstr "Acciones"
 
@@ -899,7 +899,7 @@ msgstr "Abrir %s"
 
 #: admin/class-mcp-admin-connections.php:755
 #: admin/class-mcp-admin-connections.php:808
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "(opens in a new tab)"
 msgstr "(se abre en una pestaña nueva)"
 
@@ -908,6 +908,7 @@ msgid "Turn on sign-in first:"
 msgstr "Activa primero el inicio de sesión:"
 
 #: admin/class-mcp-admin-connections.php:766
+#: admin/class-mcp-admin-connections.php:1956
 msgid "Turn on browser sign-in"
 msgstr "Activar el inicio de sesión en el navegador"
 
@@ -1523,7 +1524,7 @@ msgstr ""
 "mostrar."
 
 #: admin/class-mcp-admin-connections.php:1344
-#: admin/class-mcp-admin-connections.php:2096
+#: admin/class-mcp-admin-connections.php:2127
 msgid "API key"
 msgstr "Clave API"
 
@@ -1696,7 +1697,7 @@ msgid "In a new chat, ask:"
 msgstr "En un chat nuevo, pregunta:"
 
 #: admin/class-mcp-admin-connections.php:1651
-#: admin/class-mcp-admin-connections.php:2054
+#: admin/class-mcp-admin-connections.php:2085
 msgid "Copy"
 msgstr "Copiar"
 
@@ -1743,7 +1744,7 @@ msgstr "Acceso completo"
 msgid "Read-only"
 msgstr "Solo lectura"
 
-#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2383
+#: admin/class-mcp-admin-connections.php:1710 includes/class-mcp-oauth.php:2398
 msgid "Access level"
 msgstr "Nivel de acceso"
 
@@ -1895,30 +1896,46 @@ msgstr ""
 "o <strong>Codex</strong> a este sitio WordPress mediante el Model Context "
 "Protocol."
 
-#: admin/class-mcp-admin-connections.php:1943
-#: admin/class-mcp-admin-connections.php:2072
+#. translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name
+#: admin/class-mcp-admin-connections.php:1949
+#, php-format
+msgid ""
+"%1$s also answers AI-app sign-in on this site. While browser sign-in is off "
+"here, an app that opens a sign-in page reaches %2$s instead and fails. Turn "
+"on browser sign-in before you connect an app."
+msgstr "%1$s también gestiona el inicio de sesión de apps de IA en este sitio. Mientras el inicio de sesión en el navegador esté desactivado aquí, una app que abra una página de inicio de sesión llegará a %2$s y fallará. Activa el inicio de sesión en el navegador antes de conectar una app."
+
+#: admin/class-mcp-admin-connections.php:1950
+msgid ""
+"Another plugin also answers AI-app sign-in on this site. While browser sign-"
+"in is off here, an app that opens a sign-in page reaches that plugin instead "
+"and fails. Turn on browser sign-in before you connect an app."
+msgstr "Otro plugin también gestiona el inicio de sesión de apps de IA en este sitio. Mientras el inicio de sesión en el navegador esté desactivado aquí, una app que abra una página de inicio de sesión llegará a ese plugin y fallará. Activa el inicio de sesión en el navegador antes de conectar una app."
+
+#: admin/class-mcp-admin-connections.php:1974
+#: admin/class-mcp-admin-connections.php:2103
 msgid "Connect another app"
 msgstr "Conectar otra aplicación"
 
-#: admin/class-mcp-admin-connections.php:1943
+#: admin/class-mcp-admin-connections.php:1974
 msgid "Connect your first app"
 msgstr "Conecte su primera aplicación"
 
-#: admin/class-mcp-admin-connections.php:1944
+#: admin/class-mcp-admin-connections.php:1975
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr ""
 "Elija su aplicación de IA o herramienta de programación: la configuración "
 "lleva alrededor de un minuto."
 
-#: admin/class-mcp-admin-connections.php:1946
+#: admin/class-mcp-admin-connections.php:1977
 msgid "Close"
 msgstr "Cerrar"
 
-#: admin/class-mcp-admin-connections.php:1954
+#: admin/class-mcp-admin-connections.php:1985
 msgid "Which app do you want to connect?"
 msgstr "¿Qué aplicación desea conectar?"
 
-#: admin/class-mcp-admin-connections.php:1955
+#: admin/class-mcp-admin-connections.php:1986
 msgid ""
 "Pick your AI app or coding tool from the list to see step-by-step setup "
 "instructions."
@@ -1927,127 +1944,127 @@ msgstr ""
 "instrucciones de configuración paso a paso."
 
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:1966
+#: admin/class-mcp-admin-connections.php:1997
 #, php-format
 msgid "Connect %s"
 msgstr "Conectar %s"
 
-#: admin/class-mcp-admin-connections.php:1989
+#: admin/class-mcp-admin-connections.php:2020
 msgid "No terminal needed"
 msgstr "No necesita terminal"
 
-#: admin/class-mcp-admin-connections.php:1990
+#: admin/class-mcp-admin-connections.php:2021
 msgid "Terminal & IDE tools"
 msgstr "Herramientas de terminal e IDE"
 
-#: admin/class-mcp-admin-connections.php:1991
+#: admin/class-mcp-admin-connections.php:2022
 msgid "Automation & developers"
 msgstr "Automatización y desarrolladores"
 
-#: admin/class-mcp-admin-connections.php:1996
+#: admin/class-mcp-admin-connections.php:2027
 msgid "AI clients"
 msgstr "Clientes de IA"
 
-#: admin/class-mcp-admin-connections.php:2016
+#: admin/class-mcp-admin-connections.php:2047
 msgid "Needs public URL"
 msgstr "Requiere URL pública"
 
-#: admin/class-mcp-admin-connections.php:2018
+#: admin/class-mcp-admin-connections.php:2049
 msgid "Works locally"
 msgstr "Funciona en local"
 
-#: admin/class-mcp-admin-connections.php:2067
+#: admin/class-mcp-admin-connections.php:2098
 msgid "Connected apps"
 msgstr "Aplicaciones conectadas"
 
-#: admin/class-mcp-admin-connections.php:2080
+#: admin/class-mcp-admin-connections.php:2111
 msgid "Name"
 msgstr "Nombre"
 
-#: admin/class-mcp-admin-connections.php:2081
+#: admin/class-mcp-admin-connections.php:2112
 msgid "Type"
 msgstr "Tipo"
 
-#: admin/class-mcp-admin-connections.php:2082
+#: admin/class-mcp-admin-connections.php:2113
 msgid "Access"
 msgstr "Acceso"
 
-#: admin/class-mcp-admin-connections.php:2084
+#: admin/class-mcp-admin-connections.php:2115
 msgid "Last used"
 msgstr "Último uso"
 
-#: admin/class-mcp-admin-connections.php:2104
+#: admin/class-mcp-admin-connections.php:2135
 msgid "Revoke this key? Any client using it will lose access."
 msgstr "¿Revocar esta clave? Cualquier cliente que la use perderá el acceso."
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2114
+#: admin/class-mcp-admin-connections.php:2145
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · aprobado por %2$s"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2117
+#: admin/class-mcp-admin-connections.php:2148
 #, php-format
 msgid "approved by %s"
 msgstr "aprobado por %s"
 
-#: admin/class-mcp-admin-connections.php:2123
+#: admin/class-mcp-admin-connections.php:2154
 msgid "OAuth"
 msgstr "OAuth"
 
-#: admin/class-mcp-admin-connections.php:2131
+#: admin/class-mcp-admin-connections.php:2162
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "¿Revocar esta conexión? La aplicación perderá el acceso de inmediato."
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2157
+#: admin/class-mcp-admin-connections.php:2188
 #, php-format
 msgid "%s ago"
 msgstr "hace %s"
 
-#: admin/class-mcp-admin-connections.php:2159
+#: admin/class-mcp-admin-connections.php:2190
 msgid "Never"
 msgstr "Nunca"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2197
 #, php-format
 msgid "Actions for %s"
 msgstr "Acciones para %s"
 
-#: admin/class-mcp-admin-connections.php:2169
+#: admin/class-mcp-admin-connections.php:2200
 msgid "Edit access…"
 msgstr "Editar acceso…"
 
-#: admin/class-mcp-admin-connections.php:2170
+#: admin/class-mcp-admin-connections.php:2201
 msgid "Revoke"
 msgstr "Revocar"
 
-#: admin/class-mcp-admin-connections.php:2173
+#: admin/class-mcp-admin-connections.php:2204
 msgid "Revoke…"
 msgstr "Revocar…"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2186
+#: admin/class-mcp-admin-connections.php:2217
 #, php-format
 msgid "Access for <strong>%s</strong>"
 msgstr "Acceso para <strong>%s</strong>"
 
-#: admin/class-mcp-admin-connections.php:2190
+#: admin/class-mcp-admin-connections.php:2221
 #: admin/class-mcp-admin-settings.php:152 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: admin/class-mcp-admin-connections.php:2191
+#: admin/class-mcp-admin-connections.php:2222
 msgid "Save access"
 msgstr "Guardar acceso"
 
-#: admin/class-mcp-admin-connections.php:2204
+#: admin/class-mcp-admin-connections.php:2235
 msgid "Connection Doctor"
 msgstr "Diagnóstico de conexión"
 
-#: admin/class-mcp-admin-connections.php:2206
+#: admin/class-mcp-admin-connections.php:2237
 msgid ""
 "Test whether AI clients can reach this site and get a copy-pasteable "
 "diagnosis for anything broken."
@@ -2055,7 +2072,7 @@ msgstr ""
 "Comprueba si los clientes de IA pueden acceder a este sitio y obtén un "
 "diagnóstico copiable de cualquier problema."
 
-#: admin/class-mcp-admin-connections.php:2209
+#: admin/class-mcp-admin-connections.php:2240
 msgid ""
 "<strong>This site is behind Cloudflare.</strong> Some Cloudflare security "
 "settings, such as Browser Integrity Check and Bot Fight Mode, can block AI "
@@ -2066,19 +2083,19 @@ msgstr ""
 "pueden bloquear las apps de IA antes de que WordPress las vea. Ejecuta las "
 "comprobaciones para verificarlo."
 
-#: admin/class-mcp-admin-connections.php:2210
+#: admin/class-mcp-admin-connections.php:2241
 msgid "How to let AI apps through Cloudflare"
 msgstr "Cómo dejar pasar las apps de IA por Cloudflare"
 
-#: admin/class-mcp-admin-connections.php:2213
+#: admin/class-mcp-admin-connections.php:2244
 msgid "Run checks"
 msgstr "Ejecutar comprobaciones"
 
-#: admin/class-mcp-admin-connections.php:2214
+#: admin/class-mcp-admin-connections.php:2245
 msgid "Copy report"
 msgstr "Copiar informe"
 
-#: admin/class-mcp-admin-connections.php:2215
+#: admin/class-mcp-admin-connections.php:2246
 msgid "Get help on WordPress.org"
 msgstr "Obtener ayuda en WordPress.org"
 
@@ -3190,11 +3207,11 @@ msgstr "Lo siento, no tienes permiso para hacer eso."
 msgid "Unknown client"
 msgstr "Cliente desconocido"
 
-#: includes/class-mcp-oauth.php:2048
+#: includes/class-mcp-oauth.php:2063
 msgid "The OAuth connector is not enabled on this site."
 msgstr "El conector OAuth no está activado en este sitio."
 
-#: includes/class-mcp-oauth.php:2097
+#: includes/class-mcp-oauth.php:2112
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3208,15 +3225,15 @@ msgstr ""
 "haz clic en «Activar durante 30 minutos» en el aviso sobre esta aplicación; "
 "después vuelve a conectar en la aplicación y apruébala aquí."
 
-#: includes/class-mcp-oauth.php:2117 includes/class-mcp-oauth.php:2142
+#: includes/class-mcp-oauth.php:2132 includes/class-mcp-oauth.php:2157
 msgid "Invalid redirect_uri for this client."
 msgstr "redirect_uri no válido para este cliente."
 
-#: includes/class-mcp-oauth.php:2126
+#: includes/class-mcp-oauth.php:2141
 msgid "You must be an administrator to authorize this connection."
 msgstr "Debe ser administrador para autorizar esta conexión."
 
-#: includes/class-mcp-oauth.php:2155
+#: includes/class-mcp-oauth.php:2170
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3224,7 +3241,7 @@ msgstr ""
 "A esta solicitud de conexión le falta un parámetro de seguridad obligatorio "
 "(PKCE S256). Inicia la conexión de nuevo desde tu aplicación de IA."
 
-#: includes/class-mcp-oauth.php:2159
+#: includes/class-mcp-oauth.php:2174
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3233,7 +3250,7 @@ msgstr ""
 "de este sitio. Comprueba la URL del servidor en tu aplicación de IA."
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2168
+#: includes/class-mcp-oauth.php:2183
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3244,12 +3261,12 @@ msgstr ""
 "sitio. Si confías en la aplicación, un administrador puede añadir su host en "
 "Ajustes > Cowboy MCP > Ajustes > Inicio de sesión en el navegador."
 
-#: includes/class-mcp-oauth.php:2180
+#: includes/class-mcp-oauth.php:2195
 msgid "Security check failed. Please try again."
 msgstr "La comprobación de seguridad falló. Inténtelo de nuevo."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2271
+#: includes/class-mcp-oauth.php:2286
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3262,7 +3279,7 @@ msgstr ""
 "Ajustes > Inicio de sesión en el navegador."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2274
+#: includes/class-mcp-oauth.php:2289
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3272,7 +3289,7 @@ msgstr ""
 "privada o inalcanzable, así que no se descargó."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2278
+#: includes/class-mcp-oauth.php:2293
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3284,7 +3301,7 @@ msgstr ""
 "luego inicia de nuevo la conexión desde tu aplicación de IA."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2281
+#: includes/class-mcp-oauth.php:2296
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3296,26 +3313,26 @@ msgstr ""
 "si sigue fallando, el proveedor de la aplicación tiene que corregir el "
 "documento."
 
-#: includes/class-mcp-oauth.php:2289
+#: includes/class-mcp-oauth.php:2304
 msgid "Connection error"
 msgstr "Error de conexión"
 
-#: includes/class-mcp-oauth.php:2296
+#: includes/class-mcp-oauth.php:2311
 msgid "An application"
 msgstr "Una aplicación"
 
-#: includes/class-mcp-oauth.php:2328
+#: includes/class-mcp-oauth.php:2343
 msgid "Authorize connection"
 msgstr "Autorizar la conexión"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2339
+#: includes/class-mcp-oauth.php:2354
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s desea conectarse"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2343
+#: includes/class-mcp-oauth.php:2358
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3325,19 +3342,19 @@ msgstr ""
 "permisos de administrador."
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2348
+#: includes/class-mcp-oauth.php:2363
 #, php-format
 msgid "Authorizing as %s"
 msgstr "Autorizando como %s"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2353
+#: includes/class-mcp-oauth.php:2368
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "Después de aprobar, se te enviará a %s"
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2358
+#: includes/class-mcp-oauth.php:2373
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3347,7 +3364,7 @@ msgstr ""
 "tú mismo."
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2363
+#: includes/class-mcp-oauth.php:2378
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3356,7 +3373,7 @@ msgstr ""
 "La aplicación recibe el nombre de su dirección de inicio de sesión (%s). "
 "Aprueba solo si acabas de iniciar esta conexión tú mismo."
 
-#: includes/class-mcp-oauth.php:2366
+#: includes/class-mcp-oauth.php:2381
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3364,7 +3381,7 @@ msgstr ""
 "El nombre de la aplicación de arriba lo proporciona la propia aplicación y "
 "no está verificado. Aprueba solo si acabas de iniciar tú esta conexión."
 
-#: includes/class-mcp-oauth.php:2369
+#: includes/class-mcp-oauth.php:2384
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3374,7 +3391,7 @@ msgstr ""
 "tras restaurar la base de datos o sincronizar un sitio de pruebas. Si no "
 "acabas de iniciar esto desde tu aplicación de IA, elige Denegar."
 
-#: includes/class-mcp-oauth.php:2371
+#: includes/class-mcp-oauth.php:2386
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3388,33 +3405,33 @@ msgstr ""
 "aplicación de IA, elige Denegar."
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2389
+#: includes/class-mcp-oauth.php:2404
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "Mantener el alcance personalizado actual (%d herramientas)"
 
-#: includes/class-mcp-oauth.php:2395
+#: includes/class-mcp-oauth.php:2410
 msgid "Full access — read and manage the site"
 msgstr "Acceso completo — lee y administra el sitio"
 
-#: includes/class-mcp-oauth.php:2399
+#: includes/class-mcp-oauth.php:2414
 msgid "Read-only — inspect the site, make no changes"
 msgstr "Solo lectura — inspecciona el sitio sin realizar cambios"
 
-#: includes/class-mcp-oauth.php:2403
+#: includes/class-mcp-oauth.php:2418
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "Solo borradores: escribe borradores y propone cambios; tú publicas"
 
-#: includes/class-mcp-oauth.php:2407
+#: includes/class-mcp-oauth.php:2422
 msgid "Deny"
 msgstr "Denegar"
 
-#: includes/class-mcp-oauth.php:2408
+#: includes/class-mcp-oauth.php:2423
 msgid "Approve"
 msgstr "Aprobar"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2413
+#: includes/class-mcp-oauth.php:2428
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Redirige a: %s"

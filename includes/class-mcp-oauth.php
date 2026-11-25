@@ -1512,9 +1512,6 @@ class Cowboy_MCP_OAuth {
      * subdirectory subsites get their own), independent of the permalink rules.
      */
     public static function handle_root_requests(): void {
-        if ( ! self::is_enabled() ) {
-            return;
-        }
         $uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
         $path = wp_parse_url( $uri, PHP_URL_PATH );
         if ( ! is_string( $path ) || $path === '' ) {
@@ -1529,6 +1526,16 @@ class Cowboy_MCP_OAuth {
                 return;
             }
             $path = substr( $path, strlen( $home ) );
+        }
+
+        if ( self::is_signin_path( $path ) ) {
+            // Also while browser sign-in is off: another plugin may answer these addresses then
+            // (WP Rocket, Rank Math and Imagify bundle a sign-in server), and a page cache that
+            // stored its document would go on serving it after sign-in is turned on here.
+            Cowboy_MCP_Compat::no_page_cache();
+        }
+        if ( ! self::is_enabled() ) {
+            return;
         }
 
         if ( $path === '/.well-known/oauth-protected-resource' ) {
@@ -1567,6 +1574,14 @@ class Cowboy_MCP_OAuth {
         } elseif ( $path === '/authorize' || $path === '/token' || $path === '/register' ) {
             self::handle_plain_fallback( $path );
         }
+    }
+
+    /** A root-level sign-in address (path below the home path, no trailing slash): discovery, authorize, plain fallbacks. */
+    private static function is_signin_path( string $path ): bool {
+        return str_starts_with( $path, '/.well-known/oauth-' )
+            || str_starts_with( $path, '/.well-known/openid-configuration' )
+            || str_starts_with( $path, '/cowboy-mcp-oauth/' )
+            || in_array( $path, [ '/authorize', '/token', '/register' ], true );
     }
 
     /**
