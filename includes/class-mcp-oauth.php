@@ -57,11 +57,14 @@ class Cowboy_MCP_OAuth {
      * anyone, so without this an attacker registers "ChatGPT" with their own
      * redirect_uri and phishes an administrator's Approve click into admin tokens.
      * Subdomains match; loopback hosts may use plain http (CLI clients).
+     * No multi-tenant host belongs here: a subdomain match on one (n8n cloud's
+     * <tenant>.app.n8n.cloud) lets anyone who rents a tenant receive the code.
+     * n8n cloud users add their own tenant host under Additional allowed hosts.
      * Administrators extend the list in Settings (oauth_extra_redirect_hosts) or
      * via the cowboy_mcp_oauth_redirect_hosts filter; oauth_redirect_allowlist=false
      * restores the old any-host behaviour.
      */
-    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'n8n.cloud', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai', 'hub.cowboymcp.com' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
+    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai', 'hub.cowboymcp.com' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
     const LOOPBACK_HOSTS         = [ 'localhost', '127.0.0.1', '::1' ];
     /**
      * Private-use redirect URIs accepted verbatim (RFC 8252 §7.1), mapped to the client slug.
@@ -530,6 +533,9 @@ class Cowboy_MCP_OAuth {
      * Trust policy (draft §6.4, MCP "Trust Policies"): a metadata document is fetched only
      * from a vendor that publishes one (CIMD_DOCUMENT_HOSTS) or an administrator-added host,
      * or from any host when the administrator has turned the allowlist off. Never loopback.
+     * The host must be an entry or `www.` + an entry, never another subdomain: vendor domains
+     * carry user content on subdomains (community.openai.com serves raw post text), and a
+     * JSON document there could name itself "ChatGPT".
      */
     public static function cimd_host_allowed( string $host ): bool {
         $host = strtolower( trim( $host, '[]' ) );
@@ -540,14 +546,15 @@ class Cowboy_MCP_OAuth {
             return true;
         }
         /**
-         * Filters the hosts whose Client ID Metadata Documents are trusted (subdomains match).
+         * Filters the hosts whose Client ID Metadata Documents are trusted. Each entry matches
+         * that exact host and its `www.` form only, not other subdomains.
          *
          * @param string[] $hosts Vendor document hosts plus administrator-added hosts.
          */
         $allowed = apply_filters( 'cowboy_mcp_oauth_cimd_hosts', array_merge( self::CIMD_DOCUMENT_HOSTS, self::extra_redirect_hosts() ) );
         foreach ( (array) $allowed as $a ) {
             $a = strtolower( trim( (string) $a ) );
-            if ( $a !== '' && ( $host === $a || str_ends_with( $host, '.' . $a ) ) ) {
+            if ( $a !== '' && ( $host === $a || $host === 'www.' . $a ) ) {
                 return true;
             }
         }
@@ -606,12 +613,23 @@ class Cowboy_MCP_OAuth {
             if ( 200 !== $code ) {
                 return new WP_Error( 'cimd_status', (string) $code );
             }
+            // A document must be served as JSON (application/json or a +json type). A raw-text
+            // view of user content (text/plain, text/html) is never an app's identity. A header sent
+            // twice arrives as an array: every copy must be JSON.
+            $types = self::response_header_values( $res, 'content-type' );
+            foreach ( $types ?: [ '' ] as $type ) {
+                $type = strtolower( trim( explode( ';', $type )[0] ) );
+                if ( 'application/json' !== $type && ! str_ends_with( $type, '+json' ) ) {
+                    return new WP_Error( 'cimd_type', '' !== $type ? substr( $type, 0, 100 ) : 'missing' );
+                }
+            }
             $body = (string) wp_remote_retrieve_body( $res );
             if ( strlen( $body ) >= self::CIMD_MAX_DOC_BYTES ) {
                 return new WP_Error( 'cimd_too_large', (string) strlen( $body ) );
             }
             $doc = json_decode( $body, true );
-            $ttl = self::cimd_cache_ttl( (string) wp_remote_retrieve_header( $res, 'cache-control' ) );
+            // A repeated list header means the same as one header with the values comma-joined (RFC 9110 §5.3).
+            $ttl = self::cimd_cache_ttl( implode( ', ', self::response_header_values( $res, 'cache-control' ) ) );
         } else {
             if ( is_wp_error( $pre ) ) {
                 return $pre;
@@ -627,6 +645,19 @@ class Cowboy_MCP_OAuth {
             set_transient( $key, self::cimd_sign_row( $row ), $ttl );
         }
         return $row;
+    }
+
+    /**
+     * Every value of a response header as strings. wp_remote_retrieve_header() returns an
+     * array when the header was sent more than once; [] when it is absent.
+     *
+     * @param array|WP_Error $res
+     * @return string[]
+     */
+    private static function response_header_values( $res, string $name ): array {
+        $value = wp_remote_retrieve_header( $res, $name );
+        $list  = is_array( $value ) ? $value : ( '' === $value ? [] : [ $value ] );
+        return array_values( array_map( 'strval', array_filter( $list, 'is_scalar' ) ) );
     }
 
     /** HMAC (site salt + issuer, see client_signing_key()) over the cached row's identity fields. */
