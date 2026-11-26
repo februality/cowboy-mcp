@@ -3,7 +3,7 @@ Contributors: februality
 Donate link: https://cowboymcp.com/tip
 Tags: mcp, mcp-server, model-context-protocol, claude, ai-agent
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 1.7.9
 License: GPLv2 or later
