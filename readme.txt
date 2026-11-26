@@ -239,7 +239,11 @@ No. Publishing content and running your store work through plain conversation. T
 
 = Which AI agents and assistants work with it? =
 
-Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, Opencode, n8n, OpenClaw and Hermes Agent.
+Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, Opencode, n8n, OpenClaw, Hermes Agent, Kimi Code (desktop app and CLI), MiniMax Code and DeepSeek Harness.
+
+= Does it work with DeepSeek, Kimi or MiniMax? =
+
+Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code signs in through your browser (only on https sites), and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
 
 = Does it work with WooCommerce? =
 
@@ -273,7 +277,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, and to any address you ask your agent to reach. There is no hosted relay and no account with us; your AI client connects to your site directly.
 
-When you approve a browser sign-in from an AI app, your site also fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io and hub.cowboymcp.com, plus any host an administrator has added.
+When you approve a browser sign-in from an AI app, your site also fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and hub.cowboymcp.com, plus any host an administrator has added.
 
 = Does it work with the WordPress Abilities API? =
 

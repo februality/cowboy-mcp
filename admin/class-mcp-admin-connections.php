@@ -237,8 +237,13 @@ class Cowboy_MCP_Admin_Connections {
         $cc_step     = sprintf( __( 'in Claude Code, run /mcp, choose “%s” and pick Authenticate', 'cowboy-mcp' ), $name );
         /* translators: %s: a terminal command, e.g. codex mcp login example-com */
         $cli_step    = static fn( string $command ): string => sprintf( __( 'run “%s” in your terminal', 'cowboy-mcp' ), $command );
+        // One step for both MiniMax panels: the retry notice is looked up by the shared watch slug (retry_step()).
+        /* translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN. Verified with the desktop app 3.1.16 on 2026-11-21. */
+        $minimax_step = sprintf( __( 'in MiniMax Code, open Plugins · Skills → Manage → MCP, click ⋯ next to “%1$s” and choose Test connection (in the terminal: mcode mcp login %1$s)', 'cowboy-mcp' ), self::server_name_for( 'minimax-code' ) );
         /* translators: Cursor's own menu names (Customize, MCPs, Reload, Authenticate), as Cursor shows them in your language. Verified with Cursor 3.24 on 2026-11-07. */
         $cursor_step = __( 'in Cursor, open Customize → MCPs, click your site, choose Reload, then click Authenticate', 'cowboy-mcp' );
+        /* translators: 1: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)", 2: Kimi plugin id, e.g. cowboy-example-com, 3: MCP server name, e.g. example-com. "Settings", "Plugins" and "Connect" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置, 插件, 授权), so keep English except in zh_CN. */
+        $kimi_step   = sprintf( __( 'in Kimi Code, open Settings → Plugins → %1$s and click Connect (in the terminal: /new, then /mcp-config login plugin-%2$s:%3$s)', 'cowboy-mcp' ), Cowboy_MCP_Client_Bundles::kimi_display_name(), Cowboy_MCP_Client_Bundles::kimi_plugin_name(), Cowboy_MCP_Client_Bundles::kimi_server_name() );
         $registry    = [
             'claude-ai'      => [ 'label' => 'claude.ai',      'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'tunnel', 'retry_step' => $claude_step ],
             'claude-desktop' => [ 'label' => 'Claude Desktop', 'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'bridge', 'retry_step' => $claude_step, 'http_signin' => false ],
@@ -249,6 +254,16 @@ class Cowboy_MCP_Admin_Connections {
             'perplexity'     => [ 'label' => 'Perplexity',     'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'perplexity',  'local' => 'tunnel', 'open_url' => 'https://www.perplexity.ai/computer/connectors', 'open_host' => 'www.perplexity.ai' ],
             // Meta Muse (US). Verified live 2026-10-14: no Settings entry for custom connectors — Muse creates one when asked in chat; DCR name "Muse", callback agent.meta.ai/api/hatch/oauth/callback.
             'muse'           => [ 'label' => 'Muse',           'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'muse',        'local' => 'tunnel', 'open_url' => 'https://muse.ai/',                             'open_host' => 'muse.ai' ],
+            // Kimi Code desktop app: its only working OAuth path is a plugin's Connect button (renderer → kimiDesktop.openExternal);
+            // a server added to ~/.kimi-code/mcp.json never shows its sign-in URL there. So the panel hands over this site's plugin
+            // link (Cowboy_MCP_Client_Bundles) for Settings → Plugins → Install custom plugin (any http(s) zip URL is accepted,
+            // plain http included despite the dialog's "https" hint). DCR on every Connect, so the Copy opens the window. Shares
+            // ~/.kimi-code with the CLI (one sign-in serves both; same watch slug). Real route verified live 2026-11-20, Kimi Code
+            // Desktop 1.4.2 / agent core 2.7.2 against wp-env: panel Copy → Install custom plugin (listed as interface.displayName,
+            // mcpOverrides icon + name render) → Connect → consent → "Connected" → test prompt runs cowboy_discover/cowboy_run.
+            // Same-name reinstall updates in place and keeps the sign-in. The desktop caches its plugin list until restarted.
+            // Key fallback (env var + reopen; the app imports the login-shell env at startup) NOT verified live.
+            'kimi-code'      => [ 'label' => 'Kimi Code',      'group' => 'no-terminal', 'type' => 'oauth-plugin', 'watch' => 'kimi-code',  'local' => 'works', 'retry_step' => $kimi_step ],
             // 'cimd': the client identifies itself with a Client ID Metadata Document, so it never
             // registers and the "New connections" window is irrelevant to it (verified 2026-10-09).
             // 'http_signin': the app refuses to finish browser sign-in over plain http unless the host is a loopback name,
@@ -264,6 +279,47 @@ class Cowboy_MCP_Admin_Connections {
             'opencode'       => [ 'label' => 'Opencode',       'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'opencode',    'local' => 'works', 'retry_step' => $cli_step( 'opencode mcp auth ' . $name ) ],
             // Meta's terminal agent: no `mcp add` command, so the panel writes ~/.config/muse/settings.json and then runs `muse mcp login` (verified against Muse Code 1.4.8, 2026-10-14).
             'muse-code'      => [ 'label' => 'Muse Code',      'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'muse-code',   'local' => 'works', 'retry_step' => $cli_step( 'muse mcp login ' . $name ) ],
+            // Kimi Code CLI 2.x (TypeScript @moonshot-ai/kimi-code; the Python kimi-cli is archived): no `kimi mcp` command. It installs
+            // this site's plugin from the link (Cowboy_MCP_Client_Bundles::kimi_plugin_url()) with `/plugins install <url>` ("Install
+            // third-party plugin …?" → Trust and install), then `/new` and `/mcp-config login plugin-<plugin>:<server>`: the model calls
+            // the server's authenticate tool (one approval) and the TUI opens the browser itself. DCR on every login (new random
+            // 127.0.0.1 port), so the "New connections" window is needed each time (no 'cimd' flag). The desktop app shares
+            // ~/.kimi-code (plugins + tokens): one sign-in serves both, hence the shared watch slug. Real route verified live
+            // 2026-11-20 with 2.7.2 against wp-env. Two 2.7.2 quirks the panel covers: the first session after the install can lack
+            // the authenticate tool (a second /new fixes it), and the session that ran the login cannot call the new tools (/new).
+            'kimi-code-cli'  => [ 'label' => 'Kimi Code CLI',  'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'kimi-code',   'local' => 'works' ],
+            // MiniMax Code, desktop app and `mcode` CLI as two panels (like Kimi). Both: native MCP OAuth, CIMD first (agent.minimax.io
+            // document, see Cowboy_MCP_OAuth::CIMD_DOCUMENT_HOSTS), DCR "MiniMax Code" otherwise, clientInfo mavis-local-runtime-mcp;
+            // no `mcp add` command, servers live in ~/.minimax/mcp.json (user servers are trusted without a prompt). Server name =
+            // site_label() (example.com), not server_name(): see server_name_for(). Both keep config and tokens in ~/.minimax
+            // (mcp.json + mcp-oauth/; mcode's default data dir is the same folder, MINIMAX_DATA_DIR overrides it), so one sign-in
+            // serves both, hence the shared watch slug. Live 2026-11-21: a token from `mcode mcp login` served the desktop app's
+            // tools, and mcode's /mcp listed the desktop's sign-ins as Authorized.
+            // Desktop: verified live 2026-11-21 with 3.1.16 against wp-env and peacefulcatmethod.com (https, dotted server key; tool
+            // names become mcp__peacefulcatmethod_com__*): the pasted message writes mcp.json (no approval, or one read-only); sign-in is Plugins · Skills → Manage → MCP → ⋯ → Test connection, which opens the system browser; the row
+            // then reads "Authorized" and new chats get the tools. Its runtime (@mavis/agent-core 0.2.1, assertEndpointAllowed) needs
+            // https except on loopback hosts (localhost, *.localhost, 127.x, ::1), so 'http_signin' => false.
+            'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'no-terminal', 'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => false, 'retry_step' => $minimax_step ],
+            // CLI (@minimax-ai/code 0.7.8 package source, 2026-11-19 - the public GitHub repo stops at 0.7.2; OAuth since 0.7.6):
+            // `mcode mcp login <name>` (or /mcp → Enter in the TUI). It opens a sign-in page only over https or plain http on exactly
+            // localhost, 127.0.0.1, [::1] (chunk-XTBZ7I7Q.js z(); "...is not an HTTPS address, so it was not opened"), so
+            // 'http_signin' => 'exact'. No retry_step: retry_step() finds the desktop entry's, which names both ways in. Verified live
+            // 2026-11-21 (0.7.8) on a scratch site at http://127.0.0.1:8891: message (one edit approval) → `mcode mcp login 127.0.0.1
+            // --no-browser` → consent → "127.0.0.1 authorized." → /mcp "✓ Authorized" → a fresh session ran the test prompt.
+            'minimax-code-cli' => [ 'label' => 'MiniMax Code CLI', 'group' => 'terminal', 'type' => 'oauth-cli', 'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'exact' ],
+            // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
+            // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
+            // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
+            // stays in $DSH_HOME/.env and the header references it as ${credential:REF} with expandTemplates (dsh-mcp-client
+            // src/templates.ts, dsh-credentials-local README). Verified live 2026-11-20 on 0.2.2-rc.5 (`dsh web`, Standard mode,
+            // DeepSeek-V4.1-Flash, wp-env): panel command → .env read at boot; the pasted message loads the dsh-doc skill, probes
+            // the endpoint, writes the bundle (no key in it) and asks once: "Allow this operation with danger-full-access
+            // permissions: plugin_manager {"action":"install_bundle",…}" [Reject / Allow once]. Approval came at ~3m45s while the
+            // agent drew its own icon; with the message's keep-the-template-artwork sentence, ~2m25s (turn done in 3m05s).
+            // Tools appear as mcp__<name>__cowboy_run/_discover + 3 resource tools, persist across sessions; clientInfo
+            // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless. Desktop app
+            // verified the same day by the owner against a live https site (1.7.8): restart after the .env write, paste, Allow once.
+            'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
             // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
             'openclaw'       => [ 'label' => 'OpenClaw',       'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'openclaw',    'local' => 'works' ],
@@ -293,6 +349,15 @@ class Cowboy_MCP_Admin_Connections {
     /** The MCP server name in commands and config files: site_label() with dots and slashes as dashes (example-com-blog). */
     public static function server_name(): string {
         return trim( str_replace( [ '.', '/' ], '-', self::site_label() ), '-' );
+    }
+
+    /**
+     * The server name $slug's panel uses. MiniMax Code keeps the address as people read it (example.com, example.com/blog):
+     * it shows the mcp.json key as-is and turns anything outside [A-Za-z0-9_] into "_" only when it builds tool names
+     * (desktop 3.1.16 runtime, checked 2026-11-21), so people can ask for "example.com" by name. Everyone else gets server_name().
+     */
+    private static function server_name_for( string $slug ): string {
+        return in_array( $slug, [ 'minimax-code', 'minimax-code-cli' ], true ) ? self::site_label() : self::server_name();
     }
 
     /**
@@ -331,13 +396,16 @@ class Cowboy_MCP_Admin_Connections {
         return '';
     }
 
-    /** One line above the API-key steps saying why browser sign-in is not offered. */
-    private static function render_signin_blocked_note( string $label, string $reason ): void {
-        $text = 'local' === $reason
+    /** One line above the API-key steps saying why browser sign-in is not offered. $adds_server: the key steps edit a config file, not run a command. */
+    private static function render_signin_blocked_note( string $label, string $reason, bool $adds_server = false ): void {
+        $text = 'http' === $reason && $adds_server
+            /* translators: %s: AI app name, e.g. MiniMax Code */
+            ? sprintf( __( "Browser sign-in doesn't work for %s on sites that use http:// (it only opens sign-in pages over https or on localhost). Connect with an API key instead: create one below, then add the server.", 'cowboy-mcp' ), $label )
+            : ( 'local' === $reason
             /* translators: %s: AI app name, e.g. Gemini CLI */
             ? sprintf( __( "Browser sign-in doesn't work for %s on sites that run on this computer (it only signs in to localhost or a public https address). Connect with an API key instead: create one below, then run the command.", 'cowboy-mcp' ), $label )
             /* translators: %s: AI app name, e.g. Claude Code */
-            : sprintf( __( "Browser sign-in doesn't work for %s on sites that use http:// (the app only sends sign-in codes over https or to localhost). Connect with an API key instead: create one below, then run the command.", 'cowboy-mcp' ), $label );
+            : sprintf( __( "Browser sign-in doesn't work for %s on sites that use http:// (the app only sends sign-in codes over https or to localhost). Connect with an API key instead: create one below, then run the command.", 'cowboy-mcp' ), $label ) );
         ?>
         <div class="cmcp-callout cmcp-callout--info cmcp-signin-blocked"><p><?php echo esc_html( $text ); ?></p></div>
         <?php
@@ -349,10 +417,13 @@ class Cowboy_MCP_Admin_Connections {
      * brands' own marks); OpenAI's blossom from OpenAI's official logo pack (cdn.openai.com/brand),
      * which also stands for Codex; Grok's mark from Lobe Icons 1.95.1 (MIT, @lobehub/icons-static-svg — Simple Icons
      * carries no Grok/xAI mark); Meta's mark (Simple Icons 16.34.0) for Muse and Muse Code. VS Code: a neutral code-brackets glyph (no brand mark);
-     * OpenClaw's lobster and Hermes Agent's Nous mascot from Lobe Icons 1.95.1 (MIT; Simple Icons carries neither, 2026-10-17), coordinates re-rounded with svgo. Used only to identify the app
+     * OpenClaw's lobster and Hermes Agent's Nous mascot from Lobe Icons 1.95.1 (MIT; Simple Icons carries neither, 2026-10-17), coordinates re-rounded with svgo.
+     * DeepSeek's whale (DeepSeek Harness) and Kimi's mark (Kimi Code) from Simple Icons 16.34.0 (CC0); MiniMax's mark (MiniMax Code) from Lobe Icons 1.95.1
+     * (MIT; Simple Icons lists it under a custom licence), 2026-11-19. Used only to identify the app
      * being connected; no endorsement.
      */
     private static function render_client_icon( string $slug ): void {
+        $slug   = [ 'kimi-code-cli' => 'kimi-code', 'minimax-code-cli' => 'minimax-code' ][ $slug ] ?? $slug;
         $claude = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"></path></svg>';
         $openai = '<svg viewBox="118.5 117.8 484.2 484.2" fill="currentColor"><path d="M304.246 294.611V249.028C304.246 245.189 305.687 242.309 309.044 240.392L400.692 187.612C413.167 180.415 428.042 177.058 443.394 177.058C500.971 177.058 537.44 221.682 537.44 269.182C537.44 272.54 537.44 276.379 536.959 280.218L441.954 224.558C436.197 221.201 430.437 221.201 424.68 224.558L304.246 294.611ZM518.245 472.145V363.224C518.245 356.505 515.364 351.707 509.608 348.349L389.174 278.296L428.519 255.743C431.877 253.826 434.757 253.826 438.115 255.743L529.762 308.523C556.154 323.879 573.905 356.505 573.905 388.171C573.905 424.636 552.315 458.225 518.245 472.141V472.145ZM275.937 376.182L236.592 353.152C233.235 351.235 231.794 348.354 231.794 344.515V238.956C231.794 187.617 271.139 148.749 324.4 148.749C344.555 148.749 363.264 155.468 379.102 167.463L284.578 222.164C278.822 225.521 275.942 230.319 275.942 237.039V376.186L275.937 376.182ZM360.626 425.122L304.246 393.455V326.283L360.626 294.616L417.002 326.283V393.455L360.626 425.122ZM396.852 570.989C376.698 570.989 357.989 564.27 342.151 552.276L436.674 497.574C442.431 494.217 445.311 489.419 445.311 482.699V343.552L485.138 366.582C488.495 368.499 489.936 371.379 489.936 375.219V480.778C489.936 532.117 450.109 570.985 396.852 570.985V570.989ZM283.134 463.99L191.486 411.211C165.094 395.854 147.343 363.229 147.343 331.562C147.343 294.616 169.415 261.509 203.48 247.593V356.991C203.48 363.71 206.361 368.508 212.117 371.866L332.074 441.437L292.729 463.99C289.372 465.907 286.491 465.907 283.134 463.99ZM277.859 542.68C223.639 542.68 183.813 501.895 183.813 451.514C183.813 447.675 184.294 443.836 184.771 439.997L279.295 494.698C285.051 498.056 290.812 498.056 296.568 494.698L417.002 425.127V470.71C417.002 474.549 415.562 477.429 412.204 479.346L320.557 532.126C308.081 539.323 293.206 542.68 277.854 542.68H277.859ZM396.852 599.776C454.911 599.776 503.37 558.513 514.41 503.812C568.149 489.896 602.696 439.515 602.696 388.176C602.696 354.587 588.303 321.962 562.392 298.45C564.791 288.373 566.231 278.296 566.231 268.224C566.231 199.611 510.571 148.267 446.274 148.267C433.322 148.267 420.846 150.184 408.37 154.505C386.775 133.392 357.026 119.958 324.4 119.958C266.342 119.958 217.883 161.22 206.843 215.921C153.104 229.837 118.557 280.218 118.557 331.557C118.557 365.146 132.95 397.771 158.861 421.283C156.462 431.36 155.022 441.437 155.022 451.51C155.022 520.123 210.682 571.466 274.978 571.466C287.931 571.466 300.407 569.549 312.883 565.228C334.473 586.341 364.222 599.776 396.852 599.776Z"></path></svg>';
         $meta   = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"></path></svg>';
@@ -372,6 +443,9 @@ class Cowboy_MCP_Admin_Connections {
             'muse'           => $meta,
             'muse-code'      => $meta,
             'openclaw'       => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.05 7.1a.53.53 0 1 1 0 1.06.53.53 0 0 1 0-1.06m6.33 0a.53.53 0 1 1 0 1.06.53.53 0 0 1 0-1.06"/><path d="M16.88 1.91c.58-.27 1.14-.32 1.61-.03a.32.32 0 0 1-.32.54c-.23-.14-.55-.16-1.03.06q-.53.25-1.23.87a9.4 9.4 0 0 1 5.15 5.92 6 6 0 0 0-.7.19c-.58.01-1.18.2-1.5.73-.35.55-.28 1.28.06 2.07l.01.01v.02a4.8 4.8 0 0 0 2.2 2.28c-.9 3.27-3.43 6.14-5.97 6.99v2.1h-2.1v-2.1a3 3 0 0 1-2.12 0v2.1h-2.1v-2.1c-2.54-.85-5.07-3.72-5.98-6.99a4.7 4.7 0 0 0 2.2-2.28v-.02l.01-.01c.34-.8.41-1.52.08-2.07-.33-.53-.93-.72-1.5-.73a6 6 0 0 0-.71-.19 9.4 9.4 0 0 1 5.15-5.92 5 5 0 0 0-1.24-.87c-.47-.22-.79-.2-1.02-.06a.3.3 0 0 1-.43-.11.3.3 0 0 1 .1-.44c.48-.28 1.04-.23 1.62.04q.74.35 1.62 1.18A10 10 0 0 1 12 2.57q1.8.01 3.26.52a7 7 0 0 1 1.62-1.18M8.84 6.58a1.27 1.27 0 1 0 0 2.53 1.27 1.27 0 0 0 0-2.53m6.33 0a1.27 1.27 0 1 0 0 2.53 1.27 1.27 0 0 0 0-2.53"/><path d="M.4 13.12c-.97-1.93-.17-3.86 2.4-3.37l.06.01.26.06.1.03.25.08.09.02c.53 0 .95.16 1.16.5.21.35.21.87-.1 1.61l-.28.5h-.01a5 5 0 0 1-.62.8l-.02.02c-1.1 1.12-2.5 1.34-3.3-.26M21.2 9.75c2.57-.5 3.37 1.44 2.4 3.37-.58 1.16-1.47 1.36-2.34.96l-.12-.06-.02-.01-.12-.07-.02-.01-.1-.07-.06-.04c-.55-.38-1.06-1-1.44-1.76q-.38-.96-.17-1.47c.18-.44.64-.64 1.23-.64l.1-.03.24-.07.11-.03z"/></svg>',
+            'kimi-code'      => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.765.351C22.998.351 24 1.353 24 2.586S22.998 4.82 21.765 4.82h-1.974c-.15 0-.26-.12-.26-.26V2.586A2.237 2.237 0 0 1 21.765.35M9.41 13.388l8.447-8.377c.16-.16.07-.471-.14-.471h-4.55s-.1.02-.14.06l-9.099 9.029c-.14.14-.35.02-.35-.21V4.81c0-.15-.1-.27-.221-.27H.22c-.12 0-.22.12-.22.27v18.57c0 .15.1.27.22.27h3.137c.12 0 .22-.12.22-.27v-3.79c0-.08.03-.16.08-.21l2.826-2.796c.07-.07.16-.08.241-.03l7.546 5.551a8.9 8.9 0 0 0 4.018 1.493c.12.01.23-.11.23-.27V19.76c0-.14-.08-.25-.19-.26a5.8 5.8 0 0 1-2.355-.942l-6.533-4.73c-.14-.09-.15-.32-.03-.441"/></svg>',
+            'minimax-code'   => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M16.278 2c1.156 0 2.093.927 2.093 2.07v12.501a.74.74 0 00.744.709.74.74 0 00.743-.709V9.099a2.06 2.06 0 012.071-2.049A2.06 2.06 0 0124 9.1v6.561a.649.649 0 01-.652.645.649.649 0 01-.653-.645V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v7.472a2.037 2.037 0 01-2.048 2.026 2.037 2.037 0 01-2.048-2.026v-12.5a.785.785 0 00-.788-.753.785.785 0 00-.789.752l-.001 15.904A2.037 2.037 0 0113.441 22a2.037 2.037 0 01-2.048-2.026V18.04c0-.356.292-.645.652-.645.36 0 .652.289.652.645v1.934c0 .263.142.506.372.638.23.131.514.131.744 0a.734.734 0 00.372-.638V4.07c0-1.143.937-2.07 2.093-2.07zm-5.674 0c1.156 0 2.093.927 2.093 2.07v11.523a.648.648 0 01-.652.645.648.648 0 01-.652-.645V4.07a.785.785 0 00-.789-.78.785.785 0 00-.789.78v14.013a2.06 2.06 0 01-2.07 2.048 2.06 2.06 0 01-2.071-2.048V9.1a.762.762 0 00-.766-.758.762.762 0 00-.766.758v3.8a2.06 2.06 0 01-2.071 2.049A2.06 2.06 0 010 12.9v-1.378c0-.357.292-.646.652-.646.36 0 .653.29.653.646V12.9c0 .418.343.757.766.757s.766-.339.766-.757V9.099a2.06 2.06 0 012.07-2.048 2.06 2.06 0 012.071 2.048v8.984c0 .419.343.758.767.758.423 0 .766-.339.766-.758V4.07c0-1.143.937-2.07 2.093-2.07z"/></svg>',
+            'deepseek-harness' => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/></svg>',
             'hermes'         => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="m6 12.8.3.2v.1zm2.4-3.4h.7l.6.2h.1-.6L9 9.4l.6.1.8.5h.1l.1.1h.3q0 .2.1.1 0 .2-.3.2v.2q.1.2-.4.2v.1h-.1v.2H10v.1h-.3v.1H8.3Q8.2 11 8 11h.2l.5.1h.6q.5 0 .7-.4l.2-.2-.4-.3q0 .2-.2.2v.3l-.2.2h-.6l-.2-.2v-.2q-.2 0-.1-.4V10l-.4.4h-.2v-.2l.1-.4h-.2q.2-.3.6-.5M8 10.8"/><path d="M12 0h1.4l2.5.9a7 7 0 0 1 3 2.6l.7 1.5.7 1.7.4 2 .3 1.5.5 2.1 1.2 4.8V19l-.2 1.2-1 1.6v.2l.6-.6q.6-.7 1-1.5l.3-1.7q0-.6-.3-1.2v-.1h.1l.3.4q.5.7.5 1.7a4 4 0 0 1-.5 2q-.5.9-1.5 1.4l-.6.3-.3.4v.6l-.2.1-.1-.1v-.2l-.4-.9-.7-1-1-.4-.6-.2h-.2l.5.2a4 4 0 0 1 2 1.6l.2.5v.6h-.1l-.1-.2-.1-.2-1.4-1.7-.6-.3-1.1-.2h-.6l-.8.4-.8.7-1 1-.3.6v.1h-.4v-.4q0-.5.4-1l.1.1 1-1.1.9-.6h-.1l-.5.2q-.6.1-1.1.5l-.4.4-1 1.7-.1.1v.1h-.6l.4-.5.7-.9.1-.1.8-1 .3-.2H14l-.7.5-1.2.7-1 .5.1-.3-.4.3-.4.5-.4.4-.1.1H8.8v-.3h-.2v.3h-.2l.2-.3q-.4 0-.6.3H5.2l.5-.7q.6-.7.7-1.6l-.4.4q-.4.5-1 .5l-.9-.1q-.6-.3-.7-1.1 0-.2-.2-.2L2 20.6a2 2 0 0 1-.8-1.1L1 18.2l.2.5q0 .4.5.9l.9.5h1l.7-.5q.5-.4.6-1.2v-.1.2q-.6.8-1.3 1.1-.5.3-1 .2l-1-.7-.4-.9v-.9c0-.4.5-1.2.7-1.3v.2l-.1.3-.1.9.2.6q.3.4.6.4h.8l.3-.6q.3-.5.3-1.1l.2-1V15l.1-.7.1-.7V13l.1-.5V12l.1-.7V11l-.6-.4-.2-.4h-.2l.3.5.2.3.2.2H4a3 3 0 0 1-1.3-.9Q2 9.7 2 8.7v-1q0-1 .4-1.8L3 4.8l.7-1q.8-.9 1.7-1.5A13 13 0 0 1 11.3 0zm-2 22.8-.2.2-.6.9.5-.5.3-.4zm1.7-3.7-.7.6-.3.4-.4.3h-.6v.2l.5.7.4.7.1.4h.2l.9-.5.6-.3 1-.7h.1l-.8-.5-.5-.5-.4-.6zm-5.9.3-.1.3-.5 1q-.3.4-.8.5h-.9v.2l.5.2h.5l.4-.2q.4-.3.6-.7l.3-1.1zm15-4.6v.6l.2.6v1l-.2 1-.4 1.5v.1l.3-.3q.5-.5.6-1 .3-.7.1-1.6 0-.9-.6-1.9m-15-6.5.4.8v.2l-.9.2.2.1v.2l.5.4.2.6q-.2.8-.7 1.2h-.2l-.1.3v.2l.4.5.2.3v.7l.1.1h.5l.5.3.4.2h.3v.2l-.3.1H7h.2q-.5-.3-.9-.1v.3q-.2-.1 0-.3a.2.2 0 0 0-.3.2l.2.2h.5l-.3.2v.1h-.2l-.2-.2v-.6q-.1 0 0-.2h-.1l-.2-.4v-.4l.1-.1v-.2l-.1-.4-.5-.5-.1.6.2 1q.1.8.5 1.2l1 1.8q.3.3.7.3H8l.9-.2h.5l.6.2 1 1.3q0 .2.1 0l.4-.3v-2.1l.4-2.3.3-1.5.2-1.9v-1q0-.2-.2-.2l-.6-.1q-.2 0-.2-.2v-.2l-.1.2-.1.1H9.4L9.2 9q0-.1-.2 0l-.5.1-.7.4-.3.2h-.2v-.2l.3-.3H7q-.2.2-.4 0L6 8.4zm8.6 9h-.2l-.6.4-.3.2v.6l.3.1h.3q.4 0 .6-.3v-.9zm-.3-2.5-.3 1-.4 1.3.8-.5zm3.1-8 .1.2.3.7.5 2 .6 1.9.3 1.1.2.8.1.6.1.4V14l-.1-.6v-.2L19 12l-.6-2-.5-1.7-.2-.7-.1-.4-.1-.3zm-11 7.5.4.1zm-1-3.5v.8q.1.3.4.1l-.1-.3v-.2l-.2-.2zm0-1-.4.1v.5h.6l.5.2.1.1-.1-.3H5q.4-.2.7 0 0-.2-.2-.3l-.3-.1zm10.3.3-.6.3.2.1h1.4l-.5-.3zM8 6.5l.2 1 .5 1v.2H9l-.4-1q-.4-.6-.6-1.3m2.4-6h-.6L9 .7l-.9.3H10l1.3.6a6 6 0 0 1 2.3 2.7l.7 2.4.1.2q.2 0 .3.2l-.2.3-.2.3.3-.3.1-.3v-.2l-.1-.1q-.2 0-.2-.2t.2-.4h.3l.5-.1q.2 0 .2.2l-.1.3h-.1a.1.1 0 0 0 0 .2l.2.4.6.3h.1l-.6-.3-.1-.1-.2-.2.2-.2.1-.2-.2-1-.8-2-1.4-1.8-1.2-.8-1-.3zM4.1 3.9 4 4l-.4.4-.2.2q-.4.3-.6.9v.2H3V6l-.2.5L3 6l1-2zm.1.6-.2.2h-.2q-.2 0-.3.2l-.2.6-.1.3h.4v.3l-.1.1v-.1l.3-.4.1-.1V6l.3-.1v.2l.5-1h-.4l.1-.5q0 .3-.3.1v-.3zm2-.7-.2.4-.5.7q-.1.3-.6.5v-.1l.2-.6L5 5l-.5 1h.1q.2 0 .3-.2l.1-.1.2-.1h.1v.1l.1.2V6L6 4.6zm4-.3.2.6v.4l-.1-.1h-.1v.2l-.3.2h-.1v-.1h-.2l-.4.2v.4l.1.1q.3 0 .7.3l.1-.2h.3v.2-.4l.4.6v-.6h.1l.2.5v-.4h.3c0-.2-.4-1-.8-1.5zm-2.6.7-.2.6-.2.2h-.6l-.4-.2H6v.7h.8l.5-.2h.1l.1.2v-.2l.2.2zm.3.3.1.6h.9l.2.2h.1V5l-.3-.6zm10-1.8.2.5v.5H18l-.2-.2-.3-.3h-.1l.2.3v.2h-.3l-.2.1V4q.2.2 0 .2l-.1.2h-.2l-.7-.1L16 4l-.1-.2v.5h-.6v.2h.3l.5.3.2.3v-.3l.1.1.2.3v.1h.1l-.4-1 1 .4.2-.2h.1l.3.5.1.3V5l-.3-.6q.3.1.6.8l-.1-.5v-.3h.1v-.1l.3.3-.2-.5h.2v-.8l.3.4V4l-.3-.6zm-6.5.3v.4l-.3.1-.1.4-.1.1v.2l.1.2.1.1h.3l.2.1.2-.1h.3v-.3h.1v-.7q.2 0 .3.3l.5.8h.4l-.2-.4H13l-.5-.9-.3-.2-.3.3h-.2z"/></svg>',
             'gemini-cli'     => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"></path></svg>',
         ];
@@ -994,7 +1068,7 @@ class Cowboy_MCP_Admin_Connections {
 
     private static function render_api_client_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local = false, array $copy_attrs = [] ): void {
         $host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-        $domain      = self::server_name();
+        $domain      = self::server_name_for( $slug );
         $key_display = $new_key ?: 'YOUR_API_KEY';
         $has_keys    = ! empty( $keys );
         // Plain-http fallback only for loopback-shaped hosts (never bare private
@@ -1012,11 +1086,11 @@ class Cowboy_MCP_Admin_Connections {
     private static function render_oauth_cli_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $block = self::signin_block_reason( $slug, $endpoint );
         if ( '' !== $block ) {
-            self::render_signin_blocked_note( $label, $block );
+            self::render_signin_blocked_note( $label, $block, in_array( $slug, [ 'minimax-code', 'minimax-code-cli' ], true ) );
             self::render_api_client_panel( $slug, $label, $keys, $endpoint, $new_key, $is_local, [ 'start' => $slug, 'mode' => 'key' ] );
             return;
         }
-        $domain   = self::server_name();
+        $domain   = self::server_name_for( $slug );
         $settings = get_option( 'cowboy_mcp_settings', [] );
         $oauth_on = class_exists( 'Cowboy_MCP_OAuth' ) && ! empty( $settings['enabled'] ) && ! empty( $settings['oauth_enabled'] );
         $intro    = match ( $slug ) {
@@ -1029,6 +1103,10 @@ class Cowboy_MCP_Admin_Connections {
             'gemini-cli'  => wp_kses( sprintf( __( 'Run this in your terminal, then start <code>gemini</code>: it opens your browser to sign in (if it does not, run <code>/mcp auth %s</code>).', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [] ] ),
             'opencode'    => esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
             'muse-code'   => wp_kses( __( 'Start <code>muse</code> and paste this message. Muse adds the server to its settings; approve the change when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            'minimax-code' => esc_html__( 'Paste this into a MiniMax Code chat. It adds the server to its MCP config.', 'cowboy-mcp' ),
+            // mcode 0.7.8 asks before editing ~/.minimax/mcp.json ("Approval required · Apply these edits?"; live 2026-11-21); the desktop app did not.
+            'minimax-code-cli' => wp_kses( __( 'Start <code>mcode</code> and paste this message. It adds the server to its MCP config; approve the edit when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            'kimi-code-cli' => wp_kses( __( 'Run these in Kimi Code (type <code>kimi</code> to start it). Each line is its own message.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             // OpenClaw and Hermes are driven from chat apps, so the pasted message is the default (owner, 2026-10-17); the
             // terminal commands sit in the collapsed "Use the terminal instead" row (render_terminal_details()).
             'openclaw'    => esc_html__( 'Paste this message into your OpenClaw chat. OpenClaw asks you to approve the config change, then sends you the sign-in link.', 'cowboy-mcp' ),
@@ -1036,19 +1114,62 @@ class Cowboy_MCP_Admin_Connections {
             default       => '',
         };
         ?>
+        <?php if ( 'kimi-code-cli' === $slug ) : ?>
+            <p class="description"><?php esc_html_e( "Already connected in the Kimi Code desktop app? You're done: both apps share the same connection.", 'cowboy-mcp' ); ?></p>
+        <?php elseif ( 'minimax-code-cli' === $slug ) : ?>
+            <p class="description"><?php esc_html_e( "Already connected in the MiniMax Code desktop app? You're done: both apps share the same connection.", 'cowboy-mcp' ); ?></p>
+        <?php elseif ( 'minimax-code' === $slug ) : ?>
+            <p class="description"><?php echo wp_kses( __( "Already connected in <code>mcode</code>, the MiniMax Code terminal app? You're done: both apps share the same connection.", 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+        <?php endif; ?>
         <?php self::step_open( '1', __( 'Add the server', 'cowboy-mcp' ), '' ); ?>
                 <p><?php echo $intro; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped per-branch above. ?></p>
-                <?php if ( 'muse-code' === $slug ) : ?>
+                <?php if ( 'kimi-code-cli' === $slug ) : ?>
+                    <?php
+                    // Each line is typed into Kimi Code's chat input, which would send a pasted multi-line block as one message.
+                    // Both Copies that lead to a sign-in start the watched connection (browser sign-in on + the "New connections"
+                    // window, which every Kimi login needs: it registers again each time).
+                    self::render_code( 'mcp-oauth-cmd-install-' . $slug, '/plugins install ' . Cowboy_MCP_Client_Bundles::kimi_plugin_url(), 'Kimi Code', __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+                    ?>
+                    <p class="description"><?php
+                        /* translators: "Trust and install" is Kimi Code's own button label (Kimi's UI is English/Chinese only); keep it in English. */
+                        echo wp_kses( __( 'Choose <strong>Trust and install</strong> when Kimi asks.', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                    ?></p>
+                    <?php self::render_code( 'mcp-oauth-cmd-new-' . $slug, '/new', 'Kimi Code', __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
+                    <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), 'Kimi Code', __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
+                    <p class="description"><?php
+                        /* translators: "Approve once" is Kimi Code's own menu choice (Kimi's UI is English/Chinese only); keep it in English. */
+                        echo wp_kses( __( 'Choose <strong>Approve once</strong>: your browser opens to sign in.', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                    ?></p>
+                    <p class="description"><?php
+                        // 2.7.2: a session started right after the install can miss the plugin server's sign-in tool (live, 2026-11-20).
+                        echo wp_kses( __( 'If Kimi answers that there is nothing to log in to, run <code>/new</code> once more and repeat this line.', 'cowboy-mcp' ), [ 'code' => [] ] );
+                    ?></p>
+                <?php elseif ( in_array( $slug, [ 'muse-code', 'minimax-code', 'minimax-code-cli' ], true ) ) : ?>
                     <?php
                     $msg_title = sprintf(
                         /* translators: %s: AI app name */
                         __( 'Message for %s', 'cowboy-mcp' ),
                         $label
                     );
-                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, self::muse_code_message( $domain, $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+                    $message = match ( $slug ) {
+                        'minimax-code', 'minimax-code-cli' => self::minimax_code_message( $domain, $endpoint ),
+                        default        => self::muse_code_message( $domain, $endpoint ),
+                    };
+                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
                     ?>
-                    <p><?php esc_html_e( 'Then quit Muse and run this. It opens your browser to sign in:', 'cowboy-mcp' ); ?></p>
-                    <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
+                    <?php if ( 'minimax-code' === $slug ) : ?>
+                        <p><?php
+                        /* translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN. */
+                        echo wp_kses( sprintf( __( 'Then sign in: in MiniMax Code open <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong>, click <strong>⋯</strong> next to <code>%s</code> and choose <strong>Test connection</strong>. Your browser opens; approve there.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] );
+                        ?></p>
+                    <?php else : ?>
+                        <p><?php
+                        echo 'minimax-code-cli' === $slug
+                            ? wp_kses( __( 'Then run this in your terminal to sign in (or run <code>/mcp</code> in mcode and press Enter on the server). Your browser opens; approve there.', 'cowboy-mcp' ), [ 'code' => [] ] )
+                            : esc_html__( 'Then quit Muse and run this. It opens your browser to sign in:', 'cowboy-mcp' );
+                        ?></p>
+                        <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
+                    <?php endif; ?>
                 <?php elseif ( in_array( $slug, [ 'openclaw', 'hermes' ], true ) ) : ?>
                     <?php
                     $msg_title = sprintf(
@@ -1072,6 +1193,12 @@ class Cowboy_MCP_Admin_Connections {
                     <p class="description"><?php echo wp_kses( __( 'Opencode 1.x: leave out <code>--global</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'muse-code' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Over SSH? Add <code>--headless</code> and paste back the address your browser ends on.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                <?php elseif ( 'minimax-code' === $slug ) : ?>
+                    <p class="description"><?php echo wp_kses( /* translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN. */ __( 'Prefer a form? Add it under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> (Streamable HTTP, this URL).', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
+                <?php elseif ( 'minimax-code-cli' === $slug ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Over SSH? Add <code>--no-browser</code> and open the printed link in a local browser.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                <?php elseif ( 'kimi-code-cli' === $slug ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Using the Kimi Code extension in VS Code? Add the server from its MCP settings, then choose <strong>Auth</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
                 <?php elseif ( 'openclaw' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'OpenClaw on another machine? If the sign-in cannot reach it, send OpenClaw the <code>code</code> from the address your browser ends on.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'hermes' === $slug ) : ?>
@@ -1090,6 +1217,12 @@ class Cowboy_MCP_Admin_Connections {
                     'muse-code' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>muse mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
                     'openclaw'  => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>openclaw mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
+                    /* translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接). */
+                    'minimax-code' => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in with <strong>Test connection</strong> as above.', 'cowboy-mcp' ),
+                    /* translators: 1: config file path, 2: the MCP server name used in the command */
+                    'minimax-code-cli' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>mcode mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
+                    /* translators: 1: config file path, 2: the MCP server name used in the command */
+                    'kimi-code-cli' => sprintf( __( 'Or, instead of the plugin, add this to <code>%1$s</code> (merge it if the file exists), then run <code>/new</code> and <code>/mcp-config login %2$s</code> in Kimi Code.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
                     'hermes'    => sprintf( __( 'Add this to <code>%1$s</code>, then run <code>hermes mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     default     => '',
@@ -1101,6 +1234,47 @@ class Cowboy_MCP_Admin_Connections {
         <?php self::step_close(); ?>
         <?php self::render_approve_step( $oauth_on, $slug ); ?>
         <?php self::render_verify_step_with_prompt( $slug, $domain ); ?>
+        <?php
+    }
+
+    /**
+     * Kimi Code desktop: copy this site's plugin link, install it under Settings → Plugins → Install custom plugin, then the
+     * plugin page's Connect opens the browser sign-in (the desktop's only working OAuth path; live-verified 2026-11-20).
+     */
+    private static function render_kimi_desktop_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
+        $plugin = Cowboy_MCP_Client_Bundles::kimi_plugin_name();
+        ?>
+        <p class="description"><?php esc_html_e( "Already connected in the Kimi Code terminal app? You're done: both apps share the same connection (restart Kimi Code if the plugin is not listed yet).", 'cowboy-mcp' ); ?></p>
+        <?php self::step_open( '1', __( 'Copy the plugin link', 'cowboy-mcp' ), '' ); ?>
+                <p><?php esc_html_e( "This link downloads a small Kimi plugin made for this site. It contains only this site's address.", 'cowboy-mcp' ); ?></p>
+                <?php self::render_paste_field( 'mcp-plugin-link-' . $slug, Cowboy_MCP_Client_Bundles::kimi_plugin_url(), '', __( 'Copy link', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '2', __( 'Install it in Kimi Code', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置 → 插件 → 安装自定义插件, 安装), so keep English except in zh_CN. */
+                    echo wp_kses( __( 'In Kimi Code, open <strong>Settings → Plugins → Install custom plugin</strong> (Settings is the gear next to your name), paste the link and click <strong>Install</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                ?></p>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '3', __( 'Connect and approve', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: %s: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)". "Connect" is Kimi Code's own button label: Kimi shows it in English or Simplified Chinese (授权), so keep English except in zh_CN. */
+                    echo wp_kses( sprintf( __( 'Open the new plugin (%s) and click <strong>Connect</strong> next to your site. Your browser opens this site\'s sign-in page: pick the access level and click <strong>Approve</strong>.', 'cowboy-mcp' ), esc_html( Cowboy_MCP_Client_Bundles::kimi_display_name() ) ), [ 'strong' => [] ] );
+                ?></p>
+                <?php if ( $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) ) : ?>
+                    <p class="description"><?php esc_html_e( 'Local https sites usually use a self-signed certificate that these tools reject: trust it in your tool.', 'cowboy-mcp' ); ?></p>
+                <?php endif; ?>
+        <?php self::step_close(); ?>
+        <?php self::step_open( '4', __( 'Check it worked', 'cowboy-mcp' ), '' ); ?>
+                <p><?php
+                    /* translators: "Connected" is Kimi Code's own status label: Kimi shows it in English or Simplified Chinese (已授权), so keep English except in zh_CN. */
+                    echo wp_kses( __( 'The plugin shows <strong>Connected</strong>. Then try:', 'cowboy-mcp' ), [ 'strong' => [] ] );
+                ?></p>
+                <?php self::render_example_prompt( $slug, $plugin ); ?>
+                <p class="description"><?php esc_html_e( 'Using the tools needs a Kimi Code membership or another model provider set up in Kimi; connecting works on any plan.', 'cowboy-mcp' ); ?></p>
+        <?php self::step_close(); ?>
+        <div class="cmcp-inline-sum">
+            <?php self::render_key_fallback( $slug, $label, $keys, $endpoint, $new_key, $is_local ); ?>
+        </div>
         <?php
     }
 
@@ -1226,7 +1400,7 @@ class Cowboy_MCP_Admin_Connections {
         <details class="mcp-local-details">
             <summary><?php esc_html_e( 'Edit the config file instead', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body">
-                <p><?php echo wp_kses( sprintf( $text, esc_html( $file ) ), [ 'code' => [] ] ); ?></p>
+                <p><?php echo wp_kses( sprintf( $text, esc_html( $file ) ), [ 'code' => [], 'strong' => [] ] ); ?></p>
                 <?php self::render_code( 'mcp-oauth-cfg-' . $slug, self::file_snippet( $slug, $domain, $endpoint ), $file, __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
             </div>
         </details>
@@ -1306,12 +1480,12 @@ class Cowboy_MCP_Admin_Connections {
     /** API-key fallback for OAuth-first clients: the key step + header snippet, collapsed. */
     private static function render_key_fallback( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $host        = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-        $domain      = self::server_name();
+        $domain      = self::server_name_for( $slug );
         $key_display = $new_key ?: 'YOUR_API_KEY';
         $offer_http  = $is_local && 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && Cowboy_MCP_Security::host_is_loopback_shaped( $host );
         ?>
         <details class="mcp-local-details cmcp-key-fallback" <?php echo $new_key ? 'open' : ''; ?>>
-            <summary><?php esc_html_e( 'Use an API key instead', 'cowboy-mcp' ); ?></summary>
+            <summary><?php 'kimi-code' === $slug ? esc_html_e( 'Use an API key instead of the plugin', 'cowboy-mcp' ) : esc_html_e( 'Use an API key instead', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body cmcp-key-fallback-body">
                 <p class="description"><?php esc_html_e( 'For headless setups, CI, or a tool that cannot open a browser.', 'cowboy-mcp' ); ?></p>
                 <?php self::render_key_step( $slug, $label, $new_key, ! empty( $keys ), 'a' ); ?>
@@ -1321,6 +1495,12 @@ class Cowboy_MCP_Admin_Connections {
                     <p class="description"><?php echo wp_kses( __( 'Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>).', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'opencode' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Opencode 1.x: leave out <code>--global</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                <?php elseif ( 'kimi-code' === $slug && ! self::header_stripped() ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts: put this line in your shell profile (e.g. <code>~/.zshrc</code>), then quit and reopen Kimi Code.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php self::render_code( 'mcp-cmd-env-' . $slug, 'export COWBOY_MCP_API_KEY="' . $key_display . '"', __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
+                <?php elseif ( 'kimi-code-cli' === $slug && ! self::header_stripped() ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts, so run this before starting <code>kimi</code> and also add it to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php self::render_code( 'mcp-cmd-env-' . $slug, 'export COWBOY_MCP_API_KEY="' . $key_display . '"', __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
                 <?php elseif ( 'hermes' === $slug && self::header_stripped() ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Add this to <code>~/.hermes/config.yaml</code> (if the file already has an <code>mcp_servers:</code> line, put the entry under it), then restart Hermes.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'hermes' === $slug ) : ?>
@@ -1370,15 +1550,34 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'     => esc_html__( 'Run this in your terminal:', 'cowboy-mcp' ),
             'codex'      => wp_kses( __( 'Run these in your terminal. Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'cursor'     => wp_kses( __( 'Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not exist), then restart Cursor:', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            'deepseek-harness' => esc_html__( 'Save the key where DeepSeek Harness reads it. Run this in your terminal:', 'cowboy-mcp' ),
+            /* translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN. */
+            'minimax-code' => wp_kses( __( 'Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), or enter the same URL and header under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> in the desktop app:', 'cowboy-mcp' ), [ 'code' => [], 'strong' => [] ] ),
+            'minimax-code-cli' => wp_kses( __( 'Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), then restart <code>mcode</code>:', 'cowboy-mcp' ), [ 'code' => [] ] ),
             default      => '',
         };
         ?>
         <?php self::step_open( '2', __( 'Add the server to your tool', 'cowboy-mcp' ), '' ); ?>
                 <p><?php echo $intro; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped per-branch in the match above. ?></p>
                 <?php self::render_code( $code_id, self::install_snippet( $slug, $domain, $endpoint, $key_display ), self::snippet_title( $slug ), __( 'Copy setup command', 'cowboy-mcp' ), $copy_attrs ); ?>
+                <?php if ( 'deepseek-harness' === $slug ) : ?>
+                    <p class="description"><?php echo wp_kses( __( 'Then restart DeepSeek Harness so it reads the key. On Windows the file is <code>%USERPROFILE%\.dsh\.env</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <p><?php esc_html_e( 'Then paste this into DeepSeek Harness (Standard or Creator mode) and approve the install when it asks:', 'cowboy-mcp' ); ?></p>
+                    <?php
+                    $msg_title = sprintf(
+                        /* translators: %s: AI app name */
+                        __( 'Message for %s', 'cowboy-mcp' ),
+                        'DeepSeek Harness'
+                    );
+                    self::render_paste_field( 'mcp-key-msg-' . $slug, self::dsh_chat_message( $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'key' ] );
+                    ?>
+                <?php endif; ?>
                 <?php
                 if ( $offer_http_variant ) {
-                    self::render_cert_error_details( $slug, self::install_snippet( $slug, $domain, set_url_scheme( $endpoint, 'http' ), $key_display ), self::snippet_title( $slug ) );
+                    // DeepSeek's command only stores the key; the address lives in its chat message, so that is what the box swaps.
+                    'deepseek-harness' === $slug
+                        ? self::render_cert_error_details( $slug, self::dsh_chat_message( set_url_scheme( $endpoint, 'http' ) ), sprintf( /* translators: %s: AI app name */ __( 'Message for %s', 'cowboy-mcp' ), 'DeepSeek Harness' ) )
+                        : self::render_cert_error_details( $slug, self::install_snippet( $slug, $domain, set_url_scheme( $endpoint, 'http' ), $key_display ), self::snippet_title( $slug ) );
                 }
                 ?>
         <?php self::step_close(); ?>
@@ -1393,6 +1592,8 @@ class Cowboy_MCP_Admin_Connections {
         return match ( $slug ) {
             'cursor'    => '~/.cursor/mcp.json',
             'muse-code' => '~/.config/muse/settings.json',
+            'kimi-code', 'kimi-code-cli' => '~/.kimi-code/mcp.json',
+            'minimax-code', 'minimax-code-cli' => '~/.minimax/mcp.json',
             default     => __( 'terminal', 'cowboy-mcp' ),
         };
     }
@@ -1444,6 +1645,12 @@ class Cowboy_MCP_Admin_Connections {
             'claude-desktop' => self::bridge_command_snippet( $domain, $endpoint, $key_display ),
             // A key never goes into the chat message (it would reach the model); the key path edits the file instead.
             'muse-code'      => self::muse_settings_json( $domain, $endpoint, $key_display ),
+            'kimi-code', 'kimi-code-cli' => self::kimi_mcp_json( $domain, $endpoint, $key_display ),
+            // The key goes into $DSH_HOME/.env (lowest credential layer, read at launch); the chat message only references it.
+            // Rewrites the file without any earlier line for this site (a re-run with a new key, or a copied placeholder, must not
+            // shadow the key), under umask 077 so it is owner-only from the start; grep also ends an unterminated last line.
+            'deepseek-harness' => '( umask 077; f="${DSH_HOME:-$HOME/.dsh}/.env"; mkdir -p "${f%/*}" && touch "$f" && { grep -v \'^' . self::dsh_credential_ref() . '=\' "$f"; printf \'%s\\n\' \'' . self::dsh_credential_ref() . '=' . $key_display . '\'; } > "$f.tmp" && mv "$f.tmp" "$f" )',
+            'minimax-code', 'minimax-code-cli' => self::minimax_mcp_json( $domain, $endpoint, $key_display ),
             // `--header <key=value>`, repeatable (openclaw mcp add --help, 2026.10.4); `add` probes the server before saving.
             'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --header "' . $hname . '=' . $hvalue . '"',
             // `--auth header` prompts for the token (masked) and keeps it in ~/.hermes/.env, so the key is never on the command line (hermes_cli/mcp_config.py, 2026-10-16).
@@ -1468,6 +1675,73 @@ class Cowboy_MCP_Admin_Connections {
      */
     private static function muse_code_message( string $domain, string $endpoint ): string {
         return 'Change my Muse Code settings: add an MCP server under mcpServers named "' . $domain . '" with type "streamable-http", url "' . $endpoint . '" and mode "optional". It signs in with OAuth, so add no headers. If the file still has a legacy mcp_servers key, move its entries into mcpServers.';
+    }
+
+    /**
+     * Kimi Code's ~/.kimi-code/mcp.json with this server: `url` alone signs in with OAuth. With a key, Kimi reads it from the
+     * env var named in `bearerTokenEnvVar` (its /mcp-config skill forbids literal keys); a server that strips Authorization
+     * gets the key header literally in `headers`, because bearerTokenEnvVar always sends Authorization.
+     */
+    private static function kimi_mcp_json( string $domain, string $endpoint, string $key_display ): string {
+        $entry = [ 'url' => $endpoint ];
+        if ( '' !== $key_display ) {
+            if ( self::header_stripped() ) {
+                [ $hname, $hvalue ] = self::key_header( $key_display );
+                $entry['headers']   = [ $hname => $hvalue ];
+            } else {
+                $entry['bearerTokenEnvVar'] = 'COWBOY_MCP_API_KEY';
+            }
+        }
+        return (string) wp_json_encode( [ 'mcpServers' => [ $domain => $entry ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+    }
+
+    /**
+     * The message the admin pastes into MiniMax Code. It has no `mcp add` command (0.7.8), but ~/.minimax/mcp.json is not in
+     * its agent-write-protected set, so the agent can add the entry; user-file servers are trusted without a prompt.
+     * Read in the 0.7.8 package; the model-driven edit itself is not yet observed live. English on purpose.
+     */
+    private static function minimax_code_message( string $domain, string $endpoint ): string {
+        return 'Add an MCP server to my MiniMax Code config (~/.minimax/mcp.json): under "mcpServers" add "' . $domain . '" with type "streamable-http" and url "' . $endpoint . '", keeping any servers already there. It signs in with OAuth, so add no headers.';
+    }
+
+    /** MiniMax Code's ~/.minimax/mcp.json with this server (`type` streamable-http); a key goes in `headers` (static auth, no OAuth). */
+    private static function minimax_mcp_json( string $domain, string $endpoint, string $key_display ): string {
+        $entry = [ 'type' => 'streamable-http', 'url' => $endpoint ];
+        if ( '' !== $key_display ) {
+            [ $hname, $hvalue ] = self::key_header( $key_display );
+            $entry['headers']   = [ $hname => $hvalue ];
+        }
+        return (string) wp_json_encode( [ 'mcpServers' => [ $domain => $entry ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+    }
+
+    /**
+     * DeepSeek Harness serverName: `[A-Za-z0-9_-]{1,32}` (dsh-mcp-client README). server_name() with anything else replaced
+     * by "-"; longer names keep their first 23 characters plus "-" and 8 hex of an md5, so they stay stable and distinct.
+     * $base overrides server_name() (tests).
+     */
+    private static function dsh_server_name( ?string $base = null ): string {
+        $name = trim( (string) preg_replace( '/[^A-Za-z0-9_-]+/', '-', $base ?? self::server_name() ), '-' );
+        if ( '' === $name ) {
+            $name = 'wordpress';
+        }
+        return strlen( $name ) > 32 ? substr( $name, 0, 23 ) . '-' . substr( md5( $name ), 0, 8 ) : $name;
+    }
+
+    /** The credential name the DeepSeek header references: `[A-Za-z_][A-Za-z0-9_]*` (dsh-mcp-client src/templates.ts). */
+    private static function dsh_credential_ref(): string {
+        return 'COWBOY_' . strtoupper( str_replace( '-', '_', self::dsh_server_name() ) );
+    }
+
+    /**
+     * The message pasted into DeepSeek Harness (its documented "configure the MCP server at <url>" chat path). The key never
+     * appears: the header names ${credential:REF}, resolved at runtime only with expandTemplates. English on purpose.
+     * The artwork sentence: DSH's dsh-doc skill (references/artwork.md) otherwise has the agent draw an original Plugins-panel
+     * icon and feature image and render-check them, ~2 of the ~4 minutes seen live on 0.2.2-rc.5; templates/mcp ships both.
+     */
+    private static function dsh_chat_message( string $endpoint ): string {
+        [ $hname ] = self::key_header( '' );
+        $value     = 'Authorization' === $hname ? 'Bearer ${credential:' . self::dsh_credential_ref() . '}' : '${credential:' . self::dsh_credential_ref() . '}';
+        return 'Configure the MCP server at ' . $endpoint . ' in this profile as ' . self::dsh_server_name() . '. Use @deepseek-ai/dsh-mcp-client with transport streamable-http, the header "' . $hname . ': ' . $value . '" and expandTemplates: true, so the key is read from my credentials and never written into the config. Keep the template\'s icon and detail image as they are; don\'t draw or render new artwork. Make its tools available now.';
     }
 
     /** The Muse Code settings file with this server (config-file fallback; with a key for the API-key path). */
@@ -1521,6 +1795,10 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'         => "code --add-mcp '" . wp_json_encode( [ 'name' => $domain, 'type' => 'http', 'url' => $endpoint ], JSON_UNESCAPED_SLASHES ) . "'",
             'claude-desktop' => self::bridge_command_snippet( $domain, $endpoint, '' ),
             'muse-code'      => 'muse mcp login ' . $domain,
+            // Typed into Kimi Code after `/plugins install` and `/new`: Kimi names a plugin's server plugin-<plugin>:<server> (2.7.2, live).
+            'kimi-code-cli'  => '/mcp-config login plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name(),
+            // No `mcode mcp add` (0.7.8): the pasted message or the file adds the server, then `login` runs OAuth.
+            'minimax-code-cli' => 'mcode mcp login ' . $domain,
             // Saves without probing when auth is oauth, then `login` prints the sign-in link (verified live, openclaw 2026.10.4, 2026-10-16).
             'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --auth oauth' . "\n" . 'openclaw mcp login ' . $domain,
             // `add --auth oauth` runs the sign-in itself (prints the link, waits for the loopback callback) and then asks which tools
@@ -1545,6 +1823,8 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'         => "{\n  \"servers\": {\n    \"{$domain}\": {\n      \"type\": \"http\",\n      \"url\": \"{$endpoint}\"\n    }\n  }\n}",
             'claude-desktop' => self::bridge_config_snippet( $domain, $endpoint, '' ),
             'muse-code'      => self::muse_settings_json( $domain, $endpoint, '' ),
+            'kimi-code', 'kimi-code-cli' => self::kimi_mcp_json( $domain, $endpoint, '' ),
+            'minimax-code', 'minimax-code-cli' => self::minimax_mcp_json( $domain, $endpoint, '' ),
             'openclaw'       => self::openclaw_config_json( $domain, $endpoint, '' ),
             'hermes'         => self::hermes_config_yaml( $domain, $endpoint, '' ),
             default          => '',
@@ -1560,6 +1840,8 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'         => '.vscode/mcp.json',
             'claude-desktop' => 'claude_desktop_config.json',
             'muse-code'      => '~/.config/muse/settings.json',
+            'kimi-code', 'kimi-code-cli' => '~/.kimi-code/mcp.json',
+            'minimax-code', 'minimax-code-cli' => '~/.minimax/mcp.json',
             'openclaw'       => '~/.openclaw/openclaw.json',
             'hermes'         => '~/.hermes/config.yaml',
             default          => '',
@@ -1600,6 +1882,16 @@ class Cowboy_MCP_Admin_Connections {
             /* translators: %s: the MCP server name shown in the client. */
             'muse-code'   => sprintf( __( 'Start <code>muse</code> and run <code>/mcp</code> — <code>%s</code> should be listed with its tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
+            'deepseek-harness' => sprintf( __( 'Ask DeepSeek Harness to list its tools — <code>%s</code> should be there.', 'cowboy-mcp' ), esc_html( 'mcp__' . self::dsh_server_name() . '__cowboy_run' ) ),
+            /* translators: %s: the MCP server name shown in the client. */
+            /* translators: %s: the MCP server name. "Authorized", "Plugins · Skills", "Manage" and "MCP" are MiniMax Code's own labels (zh: 已授权, 插件 · 技能, 管理, MCP), keep English except in zh_CN. */
+            'minimax-code' => sprintf( __( 'In MiniMax Code, <code>%s</code> should read <strong>Authorized</strong> under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong>.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            /* translators: %s: the MCP server name shown in the client. */
+            'minimax-code-cli' => sprintf( __( 'Start <code>mcode</code> and run <code>/mcp</code> — <code>%s</code> should be listed.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            // 2.7.2: the session that ran the login cannot call the new tools (live, 2026-11-20), hence /new first.
+            /* translators: %s: the MCP server name shown in the client. */
+            'kimi-code-cli' => sprintf( __( 'In Kimi Code, run <code>/new</code>, then <code>/mcp</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( 'plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name() ) ),
+            /* translators: %s: the MCP server name shown in the client. */
             'openclaw'    => sprintf( __( 'Ask OpenClaw what the server can do, or run <code>openclaw mcp probe %s</code> — it should report 2 tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'hermes'      => sprintf( __( 'Hermes replies with the tools it found; to check later, run <code>hermes mcp test %s</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
@@ -1607,8 +1899,8 @@ class Cowboy_MCP_Admin_Connections {
         };
         ?>
         <?php self::step_open( '3', __( 'Check it worked', 'cowboy-mcp' ), '' ); ?>
-                <p><?php echo wp_kses( $text, [ 'code' => [] ] ); ?> <?php esc_html_e( 'Then try:', 'cowboy-mcp' ); ?></p>
-                <?php self::render_example_prompt( $slug, $domain ); ?>
+                <p><?php echo wp_kses( $text, [ 'code' => [], 'strong' => [] ] ); ?> <?php esc_html_e( 'Then try:', 'cowboy-mcp' ); ?></p>
+                <?php self::render_example_prompt( $slug, match ( $slug ) { 'deepseek-harness' => self::dsh_server_name(), 'kimi-code-cli' => Cowboy_MCP_Client_Bundles::kimi_plugin_name(), default => $domain } ); ?>
         <?php self::step_close(); ?>
         <?php
     }
@@ -2005,6 +2297,7 @@ class Cowboy_MCP_Admin_Connections {
                                 'n8n'        => self::render_n8n_panel( $slug, $client, $keys, $endpoint, $new_key, $is_local ),
                                 'oauth-cli'  => self::render_oauth_cli_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                                 'oauth-link' => self::render_oauth_link_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
+                                'oauth-plugin' => self::render_kimi_desktop_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                                 default      => self::render_api_client_panel( $slug, $client['label'], $keys, $endpoint, $new_key, $is_local ),
                             };
                             ?>
