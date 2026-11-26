@@ -227,6 +227,7 @@ class Cowboy_MCP_Admin_Connections {
         // works as-is ('works'), works through the on-machine mcp-remote bridge
         // ('bridge'), or is cloud-initiated and needs a public URL ('tunnel').
         // Display metadata only — never used for gating.
+        // 'beta': a small "Beta" tag after the label in the sidebar (newer apps still settling).
         // 'retry_step': how to try again in the app after a failed first sign-in (the retry notice).
         // Apps without one get the generic step below until their own is verified live. Verified live
         // 2026-11-06 (claude.ai, Claude Code 2.1.319, Codex 0.166, Opencode 1.18, Muse Code 1.4.14).
@@ -263,7 +264,7 @@ class Cowboy_MCP_Admin_Connections {
             // mcpOverrides icon + name render) → Connect → consent → "Connected" → test prompt runs cowboy_discover/cowboy_run.
             // Same-name reinstall updates in place and keeps the sign-in. The desktop caches its plugin list until restarted.
             // Key fallback (env var + reopen; the app imports the login-shell env at startup) NOT verified live.
-            'kimi-code'      => [ 'label' => 'Kimi Code',      'group' => 'no-terminal', 'type' => 'oauth-plugin', 'watch' => 'kimi-code',  'local' => 'works', 'retry_step' => $kimi_step ],
+            'kimi-code'      => [ 'label' => 'Kimi Code',      'group' => 'no-terminal', 'type' => 'oauth-plugin', 'watch' => 'kimi-code',  'local' => 'works', 'retry_step' => $kimi_step, 'beta' => true ],
             // 'cimd': the client identifies itself with a Client ID Metadata Document, so it never
             // registers and the "New connections" window is irrelevant to it (verified 2026-10-09).
             // 'http_signin': the app refuses to finish browser sign-in over plain http unless the host is a loopback name,
@@ -287,7 +288,7 @@ class Cowboy_MCP_Admin_Connections {
             // ~/.kimi-code (plugins + tokens): one sign-in serves both, hence the shared watch slug. Real route verified live
             // 2026-11-20 with 2.7.2 against wp-env. Two 2.7.2 quirks the panel covers: the first session after the install can lack
             // the authenticate tool (a second /new fixes it), and the session that ran the login cannot call the new tools (/new).
-            'kimi-code-cli'  => [ 'label' => 'Kimi Code CLI',  'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'kimi-code',   'local' => 'works' ],
+            'kimi-code-cli'  => [ 'label' => 'Kimi Code CLI',  'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'kimi-code',   'local' => 'works', 'beta' => true ],
             // MiniMax Code, desktop app and `mcode` CLI as two panels (like Kimi). Both: native MCP OAuth, CIMD first (agent.minimax.io
             // document, see Cowboy_MCP_OAuth::CIMD_DOCUMENT_HOSTS), DCR "MiniMax Code" otherwise, clientInfo mavis-local-runtime-mcp;
             // no `mcp add` command, servers live in ~/.minimax/mcp.json (user servers are trusted without a prompt). Server name =
@@ -299,14 +300,14 @@ class Cowboy_MCP_Admin_Connections {
             // names become mcp__peacefulcatmethod_com__*): the pasted message writes mcp.json (no approval, or one read-only); sign-in is Plugins · Skills → Manage → MCP → ⋯ → Test connection, which opens the system browser; the row
             // then reads "Authorized" and new chats get the tools. Its runtime (@mavis/agent-core 0.2.1, assertEndpointAllowed) needs
             // https except on loopback hosts (localhost, *.localhost, 127.x, ::1), so 'http_signin' => false.
-            'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'no-terminal', 'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => false, 'retry_step' => $minimax_step ],
+            'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'no-terminal', 'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => false, 'retry_step' => $minimax_step, 'beta' => true ],
             // CLI (@minimax-ai/code 0.7.8 package source, 2026-11-19 - the public GitHub repo stops at 0.7.2; OAuth since 0.7.6):
             // `mcode mcp login <name>` (or /mcp → Enter in the TUI). It opens a sign-in page only over https or plain http on exactly
             // localhost, 127.0.0.1, [::1] (chunk-XTBZ7I7Q.js z(); "...is not an HTTPS address, so it was not opened"), so
             // 'http_signin' => 'exact'. No retry_step: retry_step() finds the desktop entry's, which names both ways in. Verified live
             // 2026-11-21 (0.7.8) on a scratch site at http://127.0.0.1:8891: message (one edit approval) → `mcode mcp login 127.0.0.1
             // --no-browser` → consent → "127.0.0.1 authorized." → /mcp "✓ Authorized" → a fresh session ran the test prompt.
-            'minimax-code-cli' => [ 'label' => 'MiniMax Code CLI', 'group' => 'terminal', 'type' => 'oauth-cli', 'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'exact' ],
+            'minimax-code-cli' => [ 'label' => 'MiniMax Code CLI', 'group' => 'terminal', 'type' => 'oauth-cli', 'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'exact', 'beta' => true ],
             // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
             // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
             // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
@@ -319,7 +320,7 @@ class Cowboy_MCP_Admin_Connections {
             // Tools appear as mcp__<name>__cowboy_run/_discover + 3 resource tools, persist across sessions; clientInfo
             // dsh-mcp-client 0.0.1. The composer shows "@deepseek-ai/dsh-mcp-client" as a package mention; harmless. Desktop app
             // verified the same day by the owner against a live https site (1.7.8): restart after the .env write, paste, Allow once.
-            'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works' ],
+            'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works', 'beta' => true ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
             // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
             'openclaw'       => [ 'label' => 'OpenClaw',       'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'openclaw',    'local' => 'works' ],
@@ -2335,7 +2336,7 @@ class Cowboy_MCP_Admin_Connections {
                                 aria-controls="mcp-client-panel-<?php echo esc_attr( $slug ); ?>"
                                 tabindex="<?php echo esc_attr( $tabindex ); ?>">
                             <span class="cmcp-client-ic" aria-hidden="true"><?php self::render_client_icon( $slug ); ?></span>
-                            <span class="cmcp-client-label"><?php echo esc_html( $client['label'] ); ?></span>
+                            <span class="cmcp-client-label"><?php echo esc_html( $client['label'] ); ?><?php if ( ! empty( $client['beta'] ) ) : ?> <span class="cmcp-tag-beta"><?php esc_html_e( 'Beta', 'cowboy-mcp' ); ?></span><?php endif; ?></span>
                             <?php if ( $is_local ) : ?>
                                 <?php if ( 'tunnel' === ( $client['local'] ?? '' ) ) : ?>
                                     <span class="cmcp-hint cmcp-hint--pub"><?php esc_html_e( 'Needs public URL', 'cowboy-mcp' ); ?></span>
