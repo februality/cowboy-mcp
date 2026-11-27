@@ -248,9 +248,9 @@ tr.cmcp-panel-row td { padding: 0 18px 14px; background: #fff; }
 .wrap.cmcp .cmcp-menu-item { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 7px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; color: var(--cmcp-text); }
 .wrap.cmcp .cmcp-menu-item:hover { background: #f3f3f0; }
 .wrap.cmcp .cmcp-menu-item--danger { color: var(--cmcp-danger); }
-/* Phones: drop the Created column and let badges / last-used wrap so six columns fit without widening the page. */
+/* Phones: drop the Created column and let badges / last-used wrap so the columns fit without widening the page. */
 @media (max-width: 600px) {
-	.cmcp-apps th:nth-child(4), .cmcp-apps td:nth-child(4) { display: none; }
+	.cmcp-apps th:nth-child(3), .cmcp-apps td:nth-child(3) { display: none; }
 	.cmcp-apps th, .cmcp-apps .cmcp-seen, .cmcp-apps .cmcp-bdg { white-space: normal; }
 	.cmcp-apps th, .cmcp-apps td { padding-inline: 8px; }
 }
@@ -262,6 +262,9 @@ tr.cmcp-panel-row td { padding: 0 18px 14px; background: #fff; }
 .cmcp-checks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cmcp-border); border-radius: var(--cmcp-radius-sm); }
 .cmcp-checks li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--cmcp-border); margin: 0; }
 .cmcp-checks li:first-child { border-top: 0; }
+.cmcp-checks li.cmcp-checks-passed { display: block; }
+.cmcp-checks-passed summary { cursor: pointer; color: var(--cmcp-muted); }
+.cmcp-checks-passed .cmcp-checks { border: 0; border-top: 1px solid var(--cmcp-border); border-radius: 0; margin: 8px -12px -8px; }
 .cmcp-det { grid-column: 2 / 4; font-size: 13px; color: var(--cmcp-muted); margin-top: 3px; }
 .cmcp-fix { grid-column: 2 / 4; font-size: 13px; color: #5c3a00; background: var(--cmcp-warn-bg); border-radius: 4px; padding: 6px 8px; margin-top: 6px; }
 .cmcp-res { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 0 7px; line-height: 18px; background: #efefeb; color: var(--cmcp-muted); }
@@ -349,6 +352,9 @@ tr.cmcp-detail pre.cmcp-term { font-size: 12.5px; max-height: 320px; overflow: a
 }
 .cmcp-nested { grid-column: 1 / -1; padding: 12px 14px; border: 1px solid var(--cmcp-border); border-radius: var(--cmcp-radius-sm); background: var(--cmcp-surface-2); }
 .wrap.cmcp .cmcp-nested label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; }
+.cmcp-hosts { margin: 0 0 10px; }
+.cmcp-hosts summary { cursor: pointer; font-size: 13px; color: var(--cmcp-muted); }
+.cmcp-hosts .cmcp-desc { margin: 6px 0 0; overflow-wrap: anywhere; }
 .wrap.cmcp input.cmcp-switch { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 999px; background: #8a908b; border: 0; position: relative; cursor: pointer; flex: none; margin: 0; transition: background .15s; box-shadow: none; }
 .wrap.cmcp input.cmcp-switch::before { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; margin: 0; }
 .wrap.cmcp input.cmcp-switch:checked { background: #1f9d4c; }

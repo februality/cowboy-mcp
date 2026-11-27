@@ -156,6 +156,18 @@ class Cowboy_MCP_Audit_Log {
 			$conditions[] = $wpdb->prepare( 'timestamp <= %s', $filters['date_to'] . ' 23:59:59' );
 		}
 
+		if ( ! empty( $filters['hide_duplicates'] ) ) {
+			// The Logs tab's default view. A failed call writes a tool_call row marked error plus a
+			// tool_error row; every cowboy_run call also writes the inner tool's own row; Doctor runs
+			// write bookkeeping rows. Each stays reachable through the Event / Tool filters.
+			if ( empty( $filters['event'] ) ) {
+				$conditions[] = $wpdb->prepare( 'event <> %s', 'tool_error' );
+				$conditions[] = $wpdb->prepare( 'event NOT LIKE %s', $wpdb->esc_like( 'doctor_' ) . '%' );
+			}
+			if ( empty( $filters['tool'] ) ) {
+				$conditions[] = $wpdb->prepare( 'NOT (tool <=> %s AND result_status <=> %s)', 'cowboy_run', 'success' );
+			}
+		}
 		$where_sql = ! empty( $conditions ) ? 'WHERE ' . implode( ' AND ', $conditions ) : '';
 
 		// Count total.
