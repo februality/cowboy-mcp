@@ -198,7 +198,18 @@ class Cowboy_MCP_Rollback {
 		'wp_wordfence_unblock_ip'         => 'Re-creating a removed block is not journaled in v1; re-block explicitly if needed.',
 		'wp_wordfence_resolve_scan_issue' => 'Scan issue state is managed by Wordfence and not journaled.',
 		'wp_wordfence_delete_scan_issues' => 'Scan issue state is managed by Wordfence and not journaled.',
+		'wp_http_request'                 => 'An outbound request to another server cannot be recalled.',
 	];
+
+	/**
+	 * Whether a wp_http_request call only fetches a page (GET, the default, or
+	 * HEAD). Mirrors the handler's strtoupper( $a['method'] ?? 'GET' ); a
+	 * non-string method counts as a change.
+	 */
+	private static function is_page_fetch( array $args ): bool {
+		$method = $args['method'] ?? 'GET';
+		return is_string( $method ) && in_array( strtoupper( $method ), [ 'GET', 'HEAD' ], true );
+	}
 
 	/**
 	 * Whether wp_undo_change can revert what a tool does. Strategy-backed tools,
@@ -221,6 +232,10 @@ class Cowboy_MCP_Rollback {
 	public static function begin( string $tool, array $args, array $annotations ): ?array {
 		try {
 			if ( ! empty( $annotations['readOnlyHint'] ) ) {
+				return null;
+			}
+			// A page fetch changes nothing on this site: no journal row, no change_id.
+			if ( 'wp_http_request' === $tool && self::is_page_fetch( $args ) ) {
 				return null;
 			}
 			if ( empty( Cowboy_MCP_Tools::get_settings()['undo_enabled'] ?? true ) ) {
