@@ -559,7 +559,7 @@ class Cowboy_MCP_Admin_Connections {
                     <details class="mcp-local-details">
                         <summary><?php esc_html_e( 'Add it by hand instead', 'cowboy-mcp' ); ?></summary>
                         <div class="mcp-local-details-body">
-                            <?php self::render_link_code( $slug, $endpoint ); ?>
+                            <?php self::render_link_code( $slug, $endpoint, true ); ?>
                             <?php foreach ( self::claude_manual_sentences( $is_desktop, true ) as $sentence ) : ?><p><?php echo $sentence; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in claude_manual_sentences(). ?></p><?php endforeach; ?>
                         </div>
                     </details>
@@ -807,12 +807,13 @@ class Cowboy_MCP_Admin_Connections {
             __( 'Message for %s', 'cowboy-mcp' ),
             $label
         );
-        self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+        self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], true );
     }
 
     /** The connection link the admin pastes into a cloud app. Copying it starts a watched connection (sign-in on, window open). */
-    private static function render_link_code( string $slug, string $endpoint ): void {
-        self::render_paste_field( 'mcp-oauth-url-' . $slug, $endpoint, __( 'Connection link', 'cowboy-mcp' ), __( 'Copy connector URL', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+    /** $label_visible: true where no step title above already says "connection link" (Claude's by-hand details). */
+    private static function render_link_code( string $slug, string $endpoint, bool $label_visible = false ): void {
+        self::render_paste_field( 'mcp-oauth-url-' . $slug, $endpoint, __( 'Connection link', 'cowboy-mcp' ), __( 'Copy connector URL', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], ! $label_visible );
     }
 
     /**
@@ -1156,7 +1157,7 @@ class Cowboy_MCP_Admin_Connections {
                         'minimax-code', 'minimax-code-cli' => self::minimax_code_message( $domain, $endpoint ),
                         default        => self::muse_code_message( $domain, $endpoint ),
                     };
-                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], true );
                     ?>
                     <?php if ( 'minimax-code' === $slug ) : ?>
                         <p><?php
@@ -1178,26 +1179,30 @@ class Cowboy_MCP_Admin_Connections {
                         __( 'Message for %s', 'cowboy-mcp' ),
                         $label
                     );
-                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, self::chat_message( $slug, $domain, $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] );
+                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, self::chat_message( $slug, $domain, $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], true );
                     ?>
                 <?php else : ?>
                     <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
                 <?php endif; ?>
+                <?php
+                // Only people working over SSH need this: folded into the "… instead" row below.
+                $ssh_note = '';
+                ?>
                 <?php if ( 'claude-code' === $slug && ! self::claude_code_signs_in_from_menu() ) : ?>
-                    <p class="description"><?php echo wp_kses( __( 'Over SSH? Add <code>--no-browser</code> to the second line, open the printed URL in a local browser, then paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php $ssh_note = __( 'Add <code>--no-browser</code> to the second line, open the printed URL in a local browser, then paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ); ?>
                 <?php elseif ( 'codex' === $slug ) : ?>
-                    <p class="description"><?php
-                        /* translators: %s: the MCP server name used in the command */
-                        echo wp_kses( sprintf( __( 'Over SSH? Run <code>codex mcp login %s --no-browser</code>, open the printed URL in a local browser, then paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [] ] );
-                    ?></p>
+                    <?php
+                    /* translators: %s: the MCP server name used in the command */
+                    $ssh_note = sprintf( __( 'Run <code>codex mcp login %s --no-browser</code>, open the printed URL in a local browser, then paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ), esc_html( $domain ) );
+                    ?>
                 <?php elseif ( 'opencode' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Opencode 1.x: leave out <code>--global</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'muse-code' === $slug ) : ?>
-                    <p class="description"><?php echo wp_kses( __( 'Over SSH? Add <code>--headless</code> and paste back the address your browser ends on.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php $ssh_note = __( 'Add <code>--headless</code> and paste back the address your browser ends on.', 'cowboy-mcp' ); ?>
                 <?php elseif ( 'minimax-code' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( /* translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN. */ __( 'Prefer a form? Add it under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> (Streamable HTTP, this URL).', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
                 <?php elseif ( 'minimax-code-cli' === $slug ) : ?>
-                    <p class="description"><?php echo wp_kses( __( 'Over SSH? Add <code>--no-browser</code> and open the printed link in a local browser.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                    <?php $ssh_note = __( 'Add <code>--no-browser</code> and open the printed link in a local browser.', 'cowboy-mcp' ); ?>
                 <?php elseif ( 'kimi-code-cli' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Using the Kimi Code extension in VS Code? Add the server from its MCP settings, then choose <strong>Auth</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
                 <?php elseif ( 'openclaw' === $slug ) : ?>
@@ -1209,6 +1214,12 @@ class Cowboy_MCP_Admin_Connections {
                     <p class="description"><?php echo wp_kses( __( 'Local https sites usually use a self-signed certificate that these tools reject: trust it in your tool.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php endif; ?>
                 <div class="cmcp-inline-sum">
+                <?php if ( '' !== $ssh_note ) : ?>
+                    <details class="mcp-local-details cmcp-ssh-details">
+                        <summary><?php esc_html_e( 'Over SSH?', 'cowboy-mcp' ); ?></summary>
+                        <div class="mcp-local-details-body"><p><?php echo wp_kses( $ssh_note, [ 'code' => [] ] ); ?></p></div>
+                    </details>
+                <?php endif; ?>
                 <?php if ( in_array( $slug, [ 'openclaw', 'hermes' ], true ) ) : ?>
                     <?php self::render_terminal_details( $slug, $domain, $endpoint ); ?>
                 <?php endif; ?>
@@ -1570,7 +1581,7 @@ class Cowboy_MCP_Admin_Connections {
                         __( 'Message for %s', 'cowboy-mcp' ),
                         'DeepSeek Harness'
                     );
-                    self::render_paste_field( 'mcp-key-msg-' . $slug, self::dsh_chat_message( $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'key' ] );
+                    self::render_paste_field( 'mcp-key-msg-' . $slug, self::dsh_chat_message( $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'key' ], true );
                     ?>
                 <?php endif; ?>
                 <?php
@@ -1932,14 +1943,15 @@ class Cowboy_MCP_Admin_Connections {
      * the n8n endpoint and the example prompt (owner, 2026-10-16: one unified input). Shell commands and config files
      * keep the terminal block (render_code()). $attrs become data-cmcp-* on the Copy button (data-cmcp-start → a watch).
      */
-    private static function render_paste_field( string $id, string $text, string $label, string $copy_label, array $attrs = [] ): void {
+    /** $label_sr: the label stays for screen readers only, where the step text right above already names the snippet. */
+    private static function render_paste_field( string $id, string $text, string $label, string $copy_label, array $attrs = [], bool $label_sr = false ): void {
         $data = '';
         foreach ( $attrs as $k => $v ) {
             $data .= ' data-cmcp-' . esc_attr( $k ) . '="' . esc_attr( (string) $v ) . '"';
         }
         ?>
         <div class="cmcp-paste">
-            <?php if ( '' !== $label ) : ?><span class="cmcp-paste-label"><?php echo esc_html( $label ); ?></span><?php endif; ?>
+            <?php if ( '' !== $label ) : ?><span class="cmcp-paste-label<?php echo $label_sr ? ' screen-reader-text' : ''; ?>"><?php echo esc_html( $label ); ?></span><?php endif; ?>
             <div class="cmcp-paste-field">
                 <div class="cmcp-paste-text" id="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $text ); ?></div>
                 <button type="button" class="cmcp-btn cmcp-btn--sm cmcp-paste-copy mcp-copy-btn" data-copy-target="<?php echo esc_attr( $id ); ?>"<?php echo $data; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- each key/value escaped above. ?> aria-label="<?php echo esc_attr( $copy_label ); ?>"><?php esc_html_e( 'Copy', 'cowboy-mcp' ); ?></button>
@@ -2204,14 +2216,7 @@ class Cowboy_MCP_Admin_Connections {
             self::render_retry_notice(); // unless the strip below already says it: same words
         }
         self::render_connect_status();
-        ?>
-        <p class="cmcp-lede"><?php
-            echo wp_kses(
-                __( 'Connect AI agents like <strong>Claude</strong>, <strong>ChatGPT</strong>, or <strong>Codex</strong> to this WordPress site over the Model Context Protocol.', 'cowboy-mcp' ),
-                [ 'strong' => [] ]
-            );
-        ?></p>
-        <?php
+        echo '<div data-cmcp-strip-slot hidden></div>'; // where mcp-admin.js puts a live strip started by a Copy click
         if ( $flow_open ) {
             self::render_other_signin_server();
             self::render_connect_flow( $registry, $active, $is_local, $keys, $endpoint, $new_key, $has_creds );
@@ -2277,7 +2282,6 @@ class Cowboy_MCP_Admin_Connections {
                     <div class="mcp-client-panel mcp-client-panel--placeholder <?php echo esc_attr( '' === $active ? 'mcp-client-panel--active' : '' ); ?>" data-client-panel="">
                         <div class="cmcp-placeholder">
                             <h3><?php esc_html_e( 'Which app do you want to connect?', 'cowboy-mcp' ); ?></h3>
-                            <p><?php esc_html_e( 'Pick your AI app or coding tool from the list to see step-by-step setup instructions.', 'cowboy-mcp' ); ?></p>
                         </div>
                     </div>
                     <?php foreach ( $registry as $slug => $client ) : ?>
@@ -2404,7 +2408,6 @@ class Cowboy_MCP_Admin_Connections {
                 <table class="cmcp-t cmcp-apps">
                     <thead><tr>
                         <th scope="col"><?php esc_html_e( 'Name', 'cowboy-mcp' ); ?></th>
-                        <th scope="col"><?php esc_html_e( 'Type', 'cowboy-mcp' ); ?></th>
                         <th scope="col"><?php esc_html_e( 'Access', 'cowboy-mcp' ); ?></th>
                         <th scope="col"><?php esc_html_e( 'Created', 'cowboy-mcp' ); ?></th>
                         <th scope="col"><?php esc_html_e( 'Last used', 'cowboy-mcp' ); ?></th>
@@ -2419,7 +2422,6 @@ class Cowboy_MCP_Admin_Connections {
                             'name'      => (string) $k['label'],
                             'sub'       => ( $who ? $who . ' · ' : '' ) . $k['prefix'] . '…',
                             'mono'      => true,
-                            'type'      => __( 'API key', 'cowboy-mcp' ),
                             'scope'     => $k['scope'] ?? null,
                             'created'   => (int) $k['created'],
                             'last_used' => (int) $k['last_used'],
@@ -2446,7 +2448,6 @@ class Cowboy_MCP_Admin_Connections {
                             'name'      => (string) $c['client_name'],
                             'sub'       => $sub,
                             'mono'      => false,
-                            'type'      => __( 'OAuth', 'cowboy-mcp' ),
                             'scope'     => $c['tool_scope'] ?? null,
                             'created'   => (int) $c['created'],
                             'last_used' => (int) $c['last_used'],
@@ -2474,7 +2475,6 @@ class Cowboy_MCP_Admin_Connections {
                 <div class="cmcp-nm"><?php echo esc_html( $r['name'] ); ?></div>
                 <div class="cmcp-sub<?php echo $r['mono'] ? ' cmcp-mono' : ''; ?>"><?php echo esc_html( $r['sub'] ); ?></div>
             </td>
-            <td><?php echo esc_html( $r['type'] ); ?></td>
             <td><span class="cmcp-bdg<?php echo null === $scope ? '' : ' cmcp-bdg--outline'; ?>"><?php echo esc_html( self::scope_badge( $scope ) ); ?></span></td>
             <td><?php echo esc_html( $r['created'] ? wp_date( 'M j, Y', $r['created'] ) : '—' ); ?></td>
             <td><span class="cmcp-seen"><span class="cmcp-dot<?php echo $recent ? '' : ' cmcp-dot--off'; ?>" aria-hidden="true"></span><?php
@@ -2503,7 +2503,7 @@ class Cowboy_MCP_Admin_Connections {
             </td>
         </tr>
         <tr class="cmcp-panel-row" data-cmcp-scope-row hidden>
-            <td colspan="6">
+            <td colspan="5">
                 <form method="post" class="cmcp-scope-editor">
                     <?php wp_nonce_field( $r['update'] ); ?>
                     <input type="hidden" name="<?php echo esc_attr( $r['id_field'] ); ?>" value="<?php echo esc_attr( $r['id'] ); ?>">

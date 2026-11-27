@@ -709,6 +709,27 @@ class Cowboy_MCP_Admin {
         return add_query_arg( $args, admin_url( 'options-general.php' ) );
     }
 
+    /**
+     * A stored DATETIME (the tables' CURRENT_TIMESTAMP, read as UTC like the retention prunes do)
+     * in words: "40 minutes ago" within a day, else a short date ("Nov 23, 2:35 am" this year,
+     * "Nov 23, 2025" before) in the site's time zone and time format. Callers keep the raw
+     * value in a title tooltip.
+     */
+    public static function when( string $mysql ): string {
+        $ts = strtotime( $mysql . ' UTC' );
+        if ( false === $ts ) {
+            return $mysql;
+        }
+        if ( abs( time() - $ts ) < DAY_IN_SECONDS ) {
+            /* translators: %s: human-readable time difference, e.g. "2 hours" */
+            return sprintf( __( '%s ago', 'cowboy-mcp' ), human_time_diff( $ts ) );
+        }
+        if ( wp_date( 'Y', $ts ) === wp_date( 'Y' ) ) {
+            return wp_date( 'M j', $ts ) . ', ' . wp_date( (string) get_option( 'time_format' ), $ts );
+        }
+        return wp_date( 'M j, Y', $ts );
+    }
+
     public static function render_page(): void {
         $settings   = get_option( 'cowboy_mcp_settings', [] );
         $active_tab = self::active_tab();

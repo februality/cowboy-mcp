@@ -2399,6 +2399,10 @@ class Cowboy_MCP_Rollback {
 			$like         = '%' . $wpdb->esc_like( $search ) . '%';
 			$conditions[] = $wpdb->prepare( '(tool LIKE %s OR object_label LIKE %s OR object_id LIKE %s)', $like, $like, $like );
 		}
+		if ( ! empty( $filters['hide_batch_wrappers'] ) ) {
+			// The Activity tab lists a batch through its own calls (batch tag + Undo batch).
+			$conditions[] = $wpdb->prepare( 'NOT (tool = %s AND status = %s)', 'wp_batch_execute', self::STATUS_NOT_UNDOABLE );
+		}
 		$where = $conditions ? 'WHERE ' . implode( ' AND ', $conditions ) : '';
 
 		$count_sql = $wpdb->prepare( 'SELECT COUNT(*) FROM %i', self::table() ) . " {$where}";

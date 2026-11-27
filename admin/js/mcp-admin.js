@@ -244,8 +244,12 @@
 			h.className = 'cmcp-checks-group';
 			h.textContent = heading;
 			ul.className = 'cmcp-checks';
+			var passed = [];
 			checks.forEach( function( raw ) {
 				var c = raw.ui ? Object.assign( {}, raw, raw.ui ) : raw;
+				// Discovery at an address the site does not use: the sign-in address row says which one is in use.
+				// Still in Copy report.
+				if ( /^well_known_/.test( c.id || '' ) && c.status === 'info' ) { return; }
 				var li = document.createElement( 'li' ), dot = document.createElement( 'span' ), label = document.createElement( 'span' ), res = document.createElement( 'span' );
 				var tone = { pass: '', warn: ' cmcp-dot--warn', fail: ' cmcp-dot--bad', error: ' cmcp-dot--bad', skip: ' cmcp-dot--off', info: ' cmcp-dot--info' }[ c.status ] || ' cmcp-dot--off';
 				if ( c.id ) { li.setAttribute( 'data-check', c.id ); }
@@ -257,9 +261,13 @@
 				res.textContent = t.status[ c.status ] || c.status;
 				li.append( dot, label, res );
 				if ( c.detail && c.status !== 'pass' ) {
-					var det = document.createElement( 'span' );
+					var det = document.createElement( 'span' ), text = String( c.detail );
 					det.className = 'cmcp-det';
-					det.textContent = c.detail;
+					if ( text.indexOf( c.label + ': ' ) === 0 ) { // "Sign-in address: under /wp-json…" under the "Sign-in address" title
+						text = text.slice( c.label.length + 2 );
+						text = text.charAt( 0 ).toUpperCase() + text.slice( 1 );
+					}
+					det.textContent = text;
 					li.appendChild( det );
 				}
 				if ( c.fix && ( c.status === 'warn' || c.status === 'fail' || c.status === 'error' ) ) {
@@ -271,8 +279,18 @@
 				if ( c.id === 'signin_address' && signin ) {
 					li.appendChild( signinButtons() );
 				}
-				ul.appendChild( li );
+				if ( c.status === 'pass' ) { passed.push( li ); } else { ul.appendChild( li ); }
 			} );
+			if ( passed.length ) { // all-good rows fold into one line; warnings, failures and info stay open
+				var pli = document.createElement( 'li' ), det2 = document.createElement( 'details' ), sum = document.createElement( 'summary' ), pul = document.createElement( 'ul' );
+				pli.className = 'cmcp-checks-passed';
+				sum.textContent = fmt( t.summary.pass, passed.length );
+				pul.className = 'cmcp-checks';
+				passed.forEach( function( li ) { pul.appendChild( li ); } );
+				det2.append( sum, pul );
+				pli.appendChild( det2 );
+				ul.insertBefore( pli, ul.firstChild );
+			}
 			resultsEl.append( h, ul );
 		}
 		/* "Use the other sign-in address" / "Back to automatic" next to the sign-in line, with a
@@ -280,13 +298,13 @@
 		function signinButtons() {
 			var row = document.createElement( 'span' );
 			row.className = 'cmcp-signin-ctl';
-			[ [ signin.other, t.signinOther ], [ 'auto', t.signinAuto ] ].forEach( function( b ) {
+			// "Back to automatic" only after someone picked an address by hand.
+			[ [ signin.other, t.signinOther ] ].concat( signin.override === 'auto' ? [] : [ [ 'auto', t.signinAuto ] ] ).forEach( function( b ) {
 				var btn = document.createElement( 'button' );
 				btn.type = 'button';
 				btn.className = 'cmcp-btn cmcp-btn--sm';
 				btn.setAttribute( 'data-cmcp-signin', b[ 0 ] );
 				btn.textContent = b[ 1 ];
-				btn.disabled = b[ 0 ] === 'auto' && signin.override === 'auto';
 				btn.addEventListener( 'click', function() {
 					row.querySelectorAll( 'button' ).forEach( function( x ) { x.disabled = true; } );
 					var body = new URLSearchParams( { action: 'cowboy_mcp_signin_override', _ajax_nonce: signin.nonce, value: b[ 0 ] } );
@@ -394,6 +412,23 @@
 (function () {
 	'use strict';
 
+	/* Each category box reflects its tools: ticked when all are, a dash (indeterminate) when only some are. */
+	function syncCats(root) {
+		if (!root) {
+			return;
+		}
+		root.querySelectorAll('.mcp-scope-cat').forEach(function (det) {
+			var all = det.querySelector('.mcp-scope-cat-all');
+			if (!all) {
+				return;
+			}
+			var boxes = det.querySelectorAll('input[name="allowed_tools[]"]');
+			var on = Array.prototype.filter.call(boxes, function (c) { return c.checked; }).length;
+			all.checked = boxes.length > 0 && on === boxes.length;
+			all.indeterminate = on > 0 && on < boxes.length;
+		});
+	}
+
 	function ensureChecklist(wrap, slot) {
 		if (slot.firstElementChild) {
 			return;
@@ -438,6 +473,7 @@
 			label.append(input, ' ', code);
 			missing.appendChild(label);
 		});
+		syncCats(slot);
 	}
 
 	document.addEventListener('change', function (e) {
@@ -455,6 +491,10 @@
 				ensureChecklist(wrap, slot);
 			}
 		}
+		// A single tool: its category box follows (all / some / none).
+		if (e.target.matches('input[name="allowed_tools[]"]')) {
+			syncCats(e.target.closest('.mcp-scope-custom-slot'));
+		}
 		// Category select-all is handled entirely in the click listener below
 		// (preventDefault() there stops the checkbox's default toggle, so it
 		// never fires a native 'change' event for us to catch here).
@@ -468,6 +508,7 @@
 			var on = bulk.getAttribute('data-cmcp-scope-all') === '1';
 			bulk.closest('.mcp-scope-custom-slot').querySelectorAll('input[name="allowed_tools[]"], .mcp-scope-cat-all').forEach(function (c) {
 				c.checked = on;
+				c.indeterminate = false;
 			});
 			return;
 		}
@@ -495,6 +536,7 @@
 				});
 				setTimeout(function () {
 					cb.checked = desired;
+					cb.indeterminate = false;
 				}, 0);
 			}
 		}
@@ -783,7 +825,7 @@
 	function refresh() {
 		var dirty = snapshot() !== initial;
 		bar.classList.toggle( 'is-dirty', dirty );
-		msg.textContent = dirty ? bar.getAttribute( 'data-dirty' ) : bar.getAttribute( 'data-clean' );
+		msg.textContent = dirty ? bar.getAttribute( 'data-dirty' ) : ''; // nothing to report until something changes
 		discard.hidden = ! dirty;
 	}
 	function closePower() {
@@ -935,9 +977,9 @@ document.addEventListener( 'click', function( e ) {
 				if ( old ) {
 					old.replaceWith( strip );
 				} else {
-					var lede = document.querySelector( '.cmcp-lede' );
-					if ( ! lede ) { return; }
-					lede.parentNode.insertBefore( strip, lede );
+					var slot = document.querySelector( '[data-cmcp-strip-slot]' );
+					if ( ! slot ) { return; }
+					slot.parentNode.insertBefore( strip, slot );
 				}
 				document.dispatchEvent( new CustomEvent( 'cmcp:countdown' ) ); // the strip carries the window countdown
 				startWatch( strip );

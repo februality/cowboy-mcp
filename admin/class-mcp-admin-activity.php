@@ -37,7 +37,8 @@ class Cowboy_MCP_Admin_Activity {
             $query['key_ids'] = $key_options[ $filters['key_id'] ]['ids'] ?? [ $filters['key_id'] ];
         }
 
-        $result    = Cowboy_MCP_Rollback::query( array_merge( $query, [ 'per_page' => self::PER_PAGE, 'page' => $page ] ) );
+        // Batch wrapper rows are left out: their calls are listed with a batch tag and Undo batch.
+        $result    = Cowboy_MCP_Rollback::query( array_merge( $query, [ 'per_page' => self::PER_PAGE, 'page' => $page, 'hide_batch_wrappers' => true ] ) );
         $entries   = $result['entries'];
         $on_page   = array_map( 'intval', array_column( $entries, 'id' ) );
         $undone_by = Cowboy_MCP_Rollback::undone_by_map( $on_page );
@@ -49,7 +50,6 @@ class Cowboy_MCP_Admin_Activity {
         }
         $conflict_inline = $conflict && in_array( (int) $conflict['change_id'], $on_page, true );
         ?>
-        <p class="cmcp-lede"><?php esc_html_e( 'Every change an agent makes is journaled with its before-state. Undo a single change, or roll the whole database back to a checkpoint.', 'cowboy-mcp' ); ?></p>
         <?php
         if ( $conflict && ! $conflict_inline ) {
             ?>
@@ -73,7 +73,6 @@ class Cowboy_MCP_Admin_Activity {
                             <th scope="col"><?php esc_html_e( 'Time', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Tool', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Object', 'cowboy-mcp' ); ?></th>
-                            <th scope="col"><?php esc_html_e( 'Action', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Key', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Status', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Undo', 'cowboy-mcp' ); ?></span></th>
@@ -83,7 +82,7 @@ class Cowboy_MCP_Admin_Activity {
                         foreach ( $entries as $e ) {
                             self::render_row( $e, $undone_by, $on_page, $nonce );
                             if ( $conflict_inline && (int) $conflict['change_id'] === (int) $e['id'] ) {
-                                echo '<tr class="cmcp-panel-row"><td colspan="8">';
+                                echo '<tr class="cmcp-panel-row"><td colspan="7">';
                                 self::render_conflict( $conflict, $nonce );
                                 echo '</td></tr>';
                             }
@@ -104,11 +103,11 @@ class Cowboy_MCP_Admin_Activity {
         $by      = 'undone' === $status ? (int) ( $undone_by[ $id ] ?? 0 ) : 0;
         $pair    = $undo_of ?: $by;
         $object  = (string) ( $e['object_label'] ?: $e['object_id'] );
-        $badge   = [ 'active' => 'cmcp-bdg--ok', 'undone' => '', 'not_undoable' => 'cmcp-bdg--warn' ][ $status ] ?? '';
+        $badge   = [ 'undone' => '', 'not_undoable' => 'cmcp-bdg--warn' ][ $status ] ?? '';
         ?>
         <tr id="cmcp-change-<?php echo esc_attr( (string) $id ); ?>" class="<?php echo esc_attr( 'undone' === $status ? 'is-undone' : '' ); ?>"<?php echo $pair ? ' data-cmcp-pair="' . esc_attr( (string) $pair ) . '"' : ''; ?>>
             <td class="cmcp-mono">#<?php echo esc_html( (string) $id ); ?></td>
-            <td class="cmcp-mono cmcp-nowrap"><?php echo esc_html( (string) $e['timestamp'] ); ?></td>
+            <td class="cmcp-mono cmcp-nowrap" title="<?php echo esc_attr( (string) $e['timestamp'] ); ?>"><?php echo esc_html( Cowboy_MCP_Admin::when( (string) $e['timestamp'] ) ); ?></td>
             <td>
                 <span class="cmcp-tool"><?php echo esc_html( (string) $e['tool'] ); ?></span>
                 <?php if ( $undo_of ) : ?>
@@ -125,10 +124,11 @@ class Cowboy_MCP_Admin_Activity {
                 <?php endif; ?>
             </td>
             <td class="cmcp-obj" title="<?php echo esc_attr( $e['object_type'] . ' ' . $e['object_id'] ); ?>"><?php echo esc_html( $object ); ?></td>
-            <td><?php echo esc_html( (string) $e['action'] ); ?></td>
             <td class="cmcp-mono"><?php echo esc_html( (string) ( $e['key_label'] ?: $e['key_id'] ) ); ?></td>
             <td class="cmcp-st">
-                <span class="cmcp-bdg <?php echo esc_attr( $badge ); ?>"><?php echo esc_html( str_replace( '_', ' ', $status ) ); ?></span>
+                <?php if ( 'active' !== $status ) : // An active change shows its Undo button instead. ?>
+                    <span class="cmcp-bdg <?php echo esc_attr( $badge ); ?>"><?php echo esc_html( str_replace( '_', ' ', $status ) ); ?></span>
+                <?php endif; ?>
                 <?php if ( $by ) : ?>
                     <span class="cmcp-rel"><?php
                         /* translators: %s: link or plain text "#<change id>" */
@@ -329,12 +329,11 @@ class Cowboy_MCP_Admin_Activity {
             </div>
             <?php if ( $cps ) : ?>
                 <div class="cmcp-table-wrap">
-                    <table class="cmcp-t">
+                    <table class="cmcp-t cmcp-cps">
                         <thead><tr>
                             <th scope="col"><?php esc_html_e( 'ID', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Created', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Label', 'cowboy-mcp' ); ?></th>
-                            <th scope="col"><?php esc_html_e( 'Trigger', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Size', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'cowboy-mcp' ); ?></span></th>
                         </tr></thead>
@@ -342,9 +341,12 @@ class Cowboy_MCP_Admin_Activity {
                         <?php foreach ( $cps as $cp ) : ?>
                             <tr>
                                 <td class="cmcp-mono">#<?php echo (int) $cp['id']; ?></td>
-                                <td class="cmcp-mono"><?php echo esc_html( $cp['created'] ); ?></td>
-                                <td><?php echo esc_html( $cp['label'] ); ?></td>
-                                <td><span class="cmcp-bdg cmcp-bdg--outline"><?php echo esc_html( $cp['trigger_type'] ); ?></span></td>
+                                <td class="cmcp-mono" title="<?php echo esc_attr( $cp['created'] ); ?>"><?php echo esc_html( Cowboy_MCP_Admin::when( (string) $cp['created'] ) ); ?></td>
+                                <td><?php echo esc_html( $cp['label'] ); ?>
+                                    <?php if ( 'manual' !== $cp['trigger_type'] ) : // Only checkpoints nobody made by hand carry their trigger. ?>
+                                        <span class="cmcp-bdg cmcp-bdg--outline"><?php echo esc_html( str_replace( '_', ' ', (string) $cp['trigger_type'] ) ); ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?php echo esc_html( size_format( (int) $cp['size_bytes'] ) ); ?></td>
                                 <td class="cmcp-acts-cell"><div class="cmcp-acts">
                                     <form method="post" data-cmcp-confirm="<?php

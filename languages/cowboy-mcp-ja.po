@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-26 15:36-0800\n"
+"POT-Creation-Date: 2026-11-26 19:38-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Japanese\n"
@@ -14,15 +14,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Domain: cowboy-mcp\n"
-
-#: admin/class-mcp-admin-activity.php:52
-msgid ""
-"Every change an agent makes is journaled with its before-state. Undo a "
-"single change, or roll the whole database back to a checkpoint."
-msgstr ""
-"エージェントが行った変更はすべて、変更前の状態とともにジャーナルに記録されま"
-"す。変更を1件だけ取り消すことも、データベース全体をチェックポイントまで戻すこ"
-"ともできます。"
 
 #: admin/class-mcp-admin-activity.php:64
 msgid "Change journal"
@@ -44,8 +35,8 @@ msgstr "ID"
 msgid "Time"
 msgstr "時刻"
 
-#: admin/class-mcp-admin-activity.php:74 admin/class-mcp-admin-logs.php:57
-#: admin/class-mcp-admin-logs.php:88
+#: admin/class-mcp-admin-activity.php:74 admin/class-mcp-admin-logs.php:59
+#: admin/class-mcp-admin-logs.php:89
 msgid "Tool"
 msgstr "ツール"
 
@@ -53,33 +44,29 @@ msgstr "ツール"
 msgid "Object"
 msgstr "オブジェクト"
 
-#: admin/class-mcp-admin-activity.php:76
-msgid "Action"
-msgstr "アクション"
-
-#: admin/class-mcp-admin-activity.php:77 admin/class-mcp-admin-activity.php:288
-#: admin/class-mcp-admin-logs.php:86
+#: admin/class-mcp-admin-activity.php:76 admin/class-mcp-admin-activity.php:288
+#: admin/class-mcp-admin-logs.php:88
 msgid "Key"
 msgstr "キー"
 
-#: admin/class-mcp-admin-activity.php:78 admin/class-mcp-admin-activity.php:281
-#: admin/class-mcp-admin-logs.php:89
+#: admin/class-mcp-admin-activity.php:77 admin/class-mcp-admin-activity.php:281
+#: admin/class-mcp-admin-logs.php:90
 msgid "Status"
 msgstr "ステータス"
 
-#: admin/class-mcp-admin-activity.php:79 admin/class-mcp-admin-activity.php:148
+#: admin/class-mcp-admin-activity.php:78 admin/class-mcp-admin-activity.php:148
 #: admin/class-mcp-admin-activity.php:151
 msgid "Undo"
 msgstr "取り消し"
 
 #. translators: %s: link or plain text "#<change id>"
-#: admin/class-mcp-admin-activity.php:117
+#: admin/class-mcp-admin-activity.php:116
 #, php-format
 msgid "reverts %s"
 msgstr "%s を元に戻す"
 
 #. translators: %s: short batch id
-#: admin/class-mcp-admin-activity.php:123
+#: admin/class-mcp-admin-activity.php:122
 #, php-format
 msgid "batch %s"
 msgstr "バッチ %s"
@@ -144,7 +131,7 @@ msgstr "ツールまたはオブジェクトを検索"
 msgid "All keys"
 msgstr "すべてのキー"
 
-#: admin/class-mcp-admin-activity.php:297 admin/class-mcp-admin-logs.php:73
+#: admin/class-mcp-admin-activity.php:297 admin/class-mcp-admin-logs.php:75
 msgid "Filter"
 msgstr "フィルタ"
 
@@ -191,7 +178,7 @@ msgid "Create checkpoint now"
 msgstr "今すぐチェックポイントを作成"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2409
+#: admin/class-mcp-admin-connections.php:2412
 msgid "Created"
 msgstr "作成日"
 
@@ -200,20 +187,16 @@ msgid "Label"
 msgstr "ラベル"
 
 #: admin/class-mcp-admin-activity.php:337
-msgid "Trigger"
-msgstr "トリガー"
-
-#: admin/class-mcp-admin-activity.php:338
 msgid "Size"
 msgstr "サイズ"
 
-#: admin/class-mcp-admin-activity.php:339
-#: admin/class-mcp-admin-connections.php:2411
+#: admin/class-mcp-admin-activity.php:338
+#: admin/class-mcp-admin-connections.php:2414
 msgid "Actions"
 msgstr "操作"
 
 #. translators: 1: checkpoint ID number, 2: checkpoint creation date/time
-#: admin/class-mcp-admin-activity.php:352
+#: admin/class-mcp-admin-activity.php:354
 #, php-format
 msgid ""
 "Restore the database to checkpoint #%1$s (%2$s)? EVERYTHING changed since "
@@ -224,21 +207,21 @@ msgstr ""
 "れたすべて（MCP 外部で行われた変更を含む）が失われます。復元前に安全のための"
 "チェックポイントが先に作成されます。"
 
-#: admin/class-mcp-admin-activity.php:353
+#: admin/class-mcp-admin-activity.php:355
 msgid "Really sure? This rewrites every site table."
 msgstr "本当によろしいですか？サイトのすべてのテーブルが上書きされます。"
 
-#: admin/class-mcp-admin-activity.php:353
-#: admin/class-mcp-admin-activity.php:356
+#: admin/class-mcp-admin-activity.php:355
+#: admin/class-mcp-admin-activity.php:358
 msgid "Restore"
 msgstr "復元"
 
-#: admin/class-mcp-admin-activity.php:358
-#: admin/class-mcp-admin-activity.php:361
+#: admin/class-mcp-admin-activity.php:360
+#: admin/class-mcp-admin-activity.php:363
 msgid "Delete"
 msgstr "削除"
 
-#: admin/class-mcp-admin-activity.php:358
+#: admin/class-mcp-admin-activity.php:360
 msgid "Delete this checkpoint?"
 msgstr "このチェックポイントを削除しますか？"
 
@@ -561,7 +544,7 @@ msgstr "手動で追加する"
 #: admin/class-mcp-admin-connections.php:568
 #: admin/class-mcp-admin-connections.php:626
 #: admin/class-mcp-admin-connections.php:765
-#: admin/class-mcp-admin-connections.php:1466
+#: admin/class-mcp-admin-connections.php:1477
 msgid "Approve access"
 msgstr "アクセスを承認"
 
@@ -891,51 +874,51 @@ msgstr "%s のどのプランで使えますか？"
 
 #. translators: %s: AI app name
 #: admin/class-mcp-admin-connections.php:807
-#: admin/class-mcp-admin-connections.php:1152
-#: admin/class-mcp-admin-connections.php:1178
-#: admin/class-mcp-admin-connections.php:1570
-#: admin/class-mcp-admin-connections.php:1580
+#: admin/class-mcp-admin-connections.php:1153
+#: admin/class-mcp-admin-connections.php:1179
+#: admin/class-mcp-admin-connections.php:1581
+#: admin/class-mcp-admin-connections.php:1591
 #, php-format
 msgid "Message for %s"
 msgstr "%s 用のメッセージ"
 
 #: admin/class-mcp-admin-connections.php:810
-#: admin/class-mcp-admin-connections.php:1159
-#: admin/class-mcp-admin-connections.php:1181
-#: admin/class-mcp-admin-connections.php:1573
+#: admin/class-mcp-admin-connections.php:1160
+#: admin/class-mcp-admin-connections.php:1182
+#: admin/class-mcp-admin-connections.php:1584
 msgid "Copy message"
 msgstr "メッセージをコピー"
 
-#: admin/class-mcp-admin-connections.php:815
+#: admin/class-mcp-admin-connections.php:816
 msgid "Connection link"
 msgstr "接続リンク"
 
-#: admin/class-mcp-admin-connections.php:815
+#: admin/class-mcp-admin-connections.php:816
 msgid "Copy connector URL"
 msgstr "コネクタ URL をコピー"
 
 #. translators: %s: AI app name
-#: admin/class-mcp-admin-connections.php:828
+#: admin/class-mcp-admin-connections.php:829
 #, php-format
 msgid "Open %s"
 msgstr "%s を開く"
 
-#: admin/class-mcp-admin-connections.php:830
-#: admin/class-mcp-admin-connections.php:883
+#: admin/class-mcp-admin-connections.php:831
+#: admin/class-mcp-admin-connections.php:884
 #: admin/class-mcp-admin-connections.php:2536
 msgid "(opens in a new tab)"
 msgstr "（新しいタブで開きます）"
 
-#: admin/class-mcp-admin-connections.php:840
+#: admin/class-mcp-admin-connections.php:841
 msgid "Turn on sign-in first:"
 msgstr "まずサインインをオンにしてください:"
 
-#: admin/class-mcp-admin-connections.php:841
-#: admin/class-mcp-admin-connections.php:2250
+#: admin/class-mcp-admin-connections.php:842
+#: admin/class-mcp-admin-connections.php:2255
 msgid "Turn on browser sign-in"
 msgstr "ブラウザーサインインをオンにする"
 
-#: admin/class-mcp-admin-connections.php:855
+#: admin/class-mcp-admin-connections.php:856
 msgid ""
 "In the <strong>Claude</strong> desktop app, open <code>Plugins</code> (or "
 "<code>Customize → Connectors</code>)."
@@ -943,7 +926,7 @@ msgstr ""
 "<strong>Claude</strong> デスクトップアプリで <code>プラグイン</code>（または "
 "<code>カスタマイズ → コネクター</code>）を開きます。"
 
-#: admin/class-mcp-admin-connections.php:856
+#: admin/class-mcp-admin-connections.php:857
 msgid ""
 "On <code>claude.ai</code>, open <code>Plugins</code> (or <code>Customize → "
 "Connectors</code>)."
@@ -951,14 +934,14 @@ msgstr ""
 "<code>claude.ai</code> で <code>プラグイン</code>（または <code>カスタマイズ "
 "→ コネクター</code>）を開きます。"
 
-#: admin/class-mcp-admin-connections.php:859
+#: admin/class-mcp-admin-connections.php:860
 msgid ""
 "Click <strong>+ Add</strong>, then <strong>Add custom connector</strong>."
 msgstr ""
 "<strong>+ Add</strong> をクリックし、続けて <strong>Add custom connector</"
 "strong> をクリックします。"
 
-#: admin/class-mcp-admin-connections.php:865
+#: admin/class-mcp-admin-connections.php:866
 msgid ""
 "Name it, paste the link above and click <strong>Continue</strong>. Keep the "
 "sign-in settings Claude detects (either OAuth client option works) and "
@@ -968,7 +951,7 @@ msgstr ""
 "Claude が検出したサインイン設定はそのままにし（OAuth クライアントはどちらの選"
 "択肢でも動作します）、最後に<strong>追加</strong>をクリックします。"
 
-#: admin/class-mcp-admin-connections.php:866
+#: admin/class-mcp-admin-connections.php:867
 msgid ""
 "Name it, paste the link from step 1 and click <strong>Continue</strong>. "
 "Keep the sign-in settings Claude detects (either OAuth client option works) "
@@ -978,7 +961,7 @@ msgstr ""
 "す。Claude が検出したサインイン設定はそのままにし（OAuth クライアントはどちら"
 "の選択肢でも動作します）、最後に<strong>追加</strong>をクリックします。"
 
-#: admin/class-mcp-admin-connections.php:929
+#: admin/class-mcp-admin-connections.php:930
 msgid ""
 "This site runs on your computer, so the cloud connector cannot reach it. "
 "Claude Desktop connects through a <strong>local bridge</strong> instead: the "
@@ -992,13 +975,13 @@ msgstr ""
 "<code>npx</code> で起動します（Node.js が必要）。サインインはブラウザーで行わ"
 "れ、インターネットには何も公開されません。"
 
-#: admin/class-mcp-admin-connections.php:931
-#: admin/class-mcp-admin-connections.php:979
+#: admin/class-mcp-admin-connections.php:932
+#: admin/class-mcp-admin-connections.php:980
 msgid "Add the bridge to Claude Desktop"
 msgstr "Claude Desktop にブリッジを追加"
 
-#: admin/class-mcp-admin-connections.php:932
-#: admin/class-mcp-admin-connections.php:980
+#: admin/class-mcp-admin-connections.php:933
+#: admin/class-mcp-admin-connections.php:981
 msgid ""
 "Run this in Terminal (macOS) or PowerShell (Windows), then fully quit and "
 "reopen the Claude app."
@@ -1006,50 +989,50 @@ msgstr ""
 "ターミナル（macOS）または PowerShell（Windows）で実行し、Claude アプリを完全"
 "に終了してから開き直してください。"
 
-#: admin/class-mcp-admin-connections.php:933
-#: admin/class-mcp-admin-connections.php:944
-#: admin/class-mcp-admin-connections.php:957
-#: admin/class-mcp-admin-connections.php:981
-#: admin/class-mcp-admin-connections.php:987
-#: admin/class-mcp-admin-connections.php:1064
-#: admin/class-mcp-admin-connections.php:1132
-#: admin/class-mcp-admin-connections.php:1138
+#: admin/class-mcp-admin-connections.php:934
+#: admin/class-mcp-admin-connections.php:945
+#: admin/class-mcp-admin-connections.php:958
+#: admin/class-mcp-admin-connections.php:982
+#: admin/class-mcp-admin-connections.php:988
+#: admin/class-mcp-admin-connections.php:1065
+#: admin/class-mcp-admin-connections.php:1133
 #: admin/class-mcp-admin-connections.php:1139
-#: admin/class-mcp-admin-connections.php:1172
-#: admin/class-mcp-admin-connections.php:1184
-#: admin/class-mcp-admin-connections.php:1298
-#: admin/class-mcp-admin-connections.php:1374
-#: admin/class-mcp-admin-connections.php:1405
-#: admin/class-mcp-admin-connections.php:1494
-#: admin/class-mcp-admin-connections.php:1501
-#: admin/class-mcp-admin-connections.php:1504
-#: admin/class-mcp-admin-connections.php:1563
+#: admin/class-mcp-admin-connections.php:1140
+#: admin/class-mcp-admin-connections.php:1173
+#: admin/class-mcp-admin-connections.php:1185
+#: admin/class-mcp-admin-connections.php:1309
+#: admin/class-mcp-admin-connections.php:1385
+#: admin/class-mcp-admin-connections.php:1416
+#: admin/class-mcp-admin-connections.php:1505
+#: admin/class-mcp-admin-connections.php:1512
+#: admin/class-mcp-admin-connections.php:1515
+#: admin/class-mcp-admin-connections.php:1574
 msgid "Copy setup command"
 msgstr "セットアップコマンドをコピー"
 
-#: admin/class-mcp-admin-connections.php:933
-#: admin/class-mcp-admin-connections.php:936
-#: admin/class-mcp-admin-connections.php:957
-#: admin/class-mcp-admin-connections.php:961
-#: admin/class-mcp-admin-connections.php:981
-#: admin/class-mcp-admin-connections.php:1172
-#: admin/class-mcp-admin-connections.php:1184
-#: admin/class-mcp-admin-connections.php:1298
-#: admin/class-mcp-admin-connections.php:1374
-#: admin/class-mcp-admin-connections.php:1501
-#: admin/class-mcp-admin-connections.php:1504
-#: admin/class-mcp-admin-connections.php:1598
+#: admin/class-mcp-admin-connections.php:934
+#: admin/class-mcp-admin-connections.php:937
+#: admin/class-mcp-admin-connections.php:958
+#: admin/class-mcp-admin-connections.php:962
+#: admin/class-mcp-admin-connections.php:982
+#: admin/class-mcp-admin-connections.php:1173
+#: admin/class-mcp-admin-connections.php:1185
+#: admin/class-mcp-admin-connections.php:1309
+#: admin/class-mcp-admin-connections.php:1385
+#: admin/class-mcp-admin-connections.php:1512
+#: admin/class-mcp-admin-connections.php:1515
+#: admin/class-mcp-admin-connections.php:1609
 msgid "terminal"
 msgstr "ターミナル"
 
-#: admin/class-mcp-admin-connections.php:941
-#: admin/class-mcp-admin-connections.php:984
-#: admin/class-mcp-admin-connections.php:1402
+#: admin/class-mcp-admin-connections.php:942
+#: admin/class-mcp-admin-connections.php:985
+#: admin/class-mcp-admin-connections.php:1413
 msgid "Edit the config file instead"
 msgstr "代わりに設定ファイルを編集する"
 
-#: admin/class-mcp-admin-connections.php:943
-#: admin/class-mcp-admin-connections.php:986
+#: admin/class-mcp-admin-connections.php:944
+#: admin/class-mcp-admin-connections.php:987
 msgid ""
 "Add this to <code>claude_desktop_config.json</code>, then fully quit and "
 "reopen the Claude app."
@@ -1057,8 +1040,8 @@ msgstr ""
 "これを <code>claude_desktop_config.json</code> に追加し、Claude アプリを完全"
 "に終了してから開き直してください。"
 
-#: admin/class-mcp-admin-connections.php:946
-#: admin/class-mcp-admin-connections.php:989
+#: admin/class-mcp-admin-connections.php:947
+#: admin/class-mcp-admin-connections.php:990
 msgid ""
 "macOS: <code>~/Library/Application Support/Claude/"
 "claude_desktop_config.json</code>"
@@ -1066,28 +1049,28 @@ msgstr ""
 "macOS: <code>~/Library/Application Support/Claude/"
 "claude_desktop_config.json</code>"
 
-#: admin/class-mcp-admin-connections.php:947
-#: admin/class-mcp-admin-connections.php:990
+#: admin/class-mcp-admin-connections.php:948
+#: admin/class-mcp-admin-connections.php:991
 msgid "Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>"
 msgstr "Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>"
 
-#: admin/class-mcp-admin-connections.php:952
-#: admin/class-mcp-admin-connections.php:1437
-#: admin/class-mcp-admin-connections.php:1489
+#: admin/class-mcp-admin-connections.php:953
+#: admin/class-mcp-admin-connections.php:1448
+#: admin/class-mcp-admin-connections.php:1500
 msgid "Use an API key instead"
 msgstr "代わりに API キーを使う"
 
-#: admin/class-mcp-admin-connections.php:954
-#: admin/class-mcp-admin-connections.php:1491
+#: admin/class-mcp-admin-connections.php:955
+#: admin/class-mcp-admin-connections.php:1502
 msgid "For headless setups, CI, or a tool that cannot open a browser."
 msgstr "ヘッドレス環境、CI、ブラウザーを開けないツール向けです。"
 
-#: admin/class-mcp-admin-connections.php:956
+#: admin/class-mcp-admin-connections.php:957
 msgid "Then run this instead, with the key in a header:"
 msgstr "次に、代わりにヘッダーにキーを入れたこのコマンドを実行します:"
 
-#: admin/class-mcp-admin-connections.php:958
-#: admin/class-mcp-admin-connections.php:982
+#: admin/class-mcp-admin-connections.php:959
+#: admin/class-mcp-admin-connections.php:983
 msgid ""
 "The key is stored in plain text in that file, so prefer a <strong>read-only</"
 "strong> key unless this connection needs to make changes, and revoke it here "
@@ -1097,7 +1080,7 @@ msgstr ""
 "<strong>読み取り専用</strong>キーを選び、使わなくなったらここで失効させてくだ"
 "さい。"
 
-#: admin/class-mcp-admin-connections.php:977
+#: admin/class-mcp-admin-connections.php:978
 msgid ""
 "Claude Desktop connects to this site through a <strong>local bridge</"
 "strong>: the open-source <code>mcp-remote</code> package, started with "
@@ -1107,15 +1090,15 @@ msgstr ""
 "す。<code>npx</code> で起動するオープンソースの <code>mcp-remote</code> パッ"
 "ケージです（Node.js が必要）。インターネットには何も公開されません。"
 
-#: admin/class-mcp-admin-connections.php:1002
-#: admin/class-mcp-admin-connections.php:1268
-#: admin/class-mcp-admin-connections.php:1453
-#: admin/class-mcp-admin-connections.php:1902
+#: admin/class-mcp-admin-connections.php:1003
+#: admin/class-mcp-admin-connections.php:1279
+#: admin/class-mcp-admin-connections.php:1464
+#: admin/class-mcp-admin-connections.php:1913
 msgid "Check it worked"
 msgstr "動作を確認"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1005
+#: admin/class-mcp-admin-connections.php:1006
 #, php-format
 msgid ""
 "Open a new chat in Claude Desktop, click <strong>+</strong> and open "
@@ -1127,16 +1110,16 @@ msgstr ""
 "<code>%s</code> が一覧に表示されるはずです。初回起動はブリッジのダウンロード"
 "のため少し時間がかかります。"
 
-#: admin/class-mcp-admin-connections.php:1006
-#: admin/class-mcp-admin-connections.php:1903
+#: admin/class-mcp-admin-connections.php:1007
+#: admin/class-mcp-admin-connections.php:1914
 msgid "Then try:"
 msgstr "次に試してみてください:"
 
-#: admin/class-mcp-admin-connections.php:1061
+#: admin/class-mcp-admin-connections.php:1062
 msgid "Getting a certificate error?"
 msgstr "証明書エラーが出ますか？"
 
-#: admin/class-mcp-admin-connections.php:1063
+#: admin/class-mcp-admin-connections.php:1064
 msgid ""
 "Local sites usually use a self-signed certificate that AI tools reject. "
 "Since this site runs on this computer, use the plain <code>http://</code> "
@@ -1151,7 +1134,7 @@ msgstr ""
 "い。そのツールが接続するすべての相手で証明書チェックが無効になります。"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1100
+#: admin/class-mcp-admin-connections.php:1101
 #, php-format
 msgid ""
 "Run this in your terminal. Then start <code>claude</code>, run <code>/mcp</"
@@ -1162,21 +1145,21 @@ msgstr ""
 "code> を実行して <code>%s</code> を選び、<strong>Authenticate</strong> を選択"
 "します。ブラウザが開き、サインインできます。"
 
-#: admin/class-mcp-admin-connections.php:1101
-#: admin/class-mcp-admin-connections.php:1105
+#: admin/class-mcp-admin-connections.php:1102
+#: admin/class-mcp-admin-connections.php:1106
 msgid ""
 "Run these in your terminal. The second line opens your browser to sign in."
 msgstr ""
 "ターミナルで次のコマンドを実行します。2 行目でブラウザが開き、サインインでき"
 "ます。"
 
-#: admin/class-mcp-admin-connections.php:1102
+#: admin/class-mcp-admin-connections.php:1103
 msgid "Run this in your terminal. Codex opens your browser to sign in."
 msgstr ""
 "ターミナルで次を実行します。Codex がブラウザを開き、サインインできます。"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1104
+#: admin/class-mcp-admin-connections.php:1105
 #, php-format
 msgid ""
 "Run this in your terminal, then start <code>gemini</code>: it opens your "
@@ -1186,7 +1169,7 @@ msgstr ""
 "が開いてサインインできます（開かない場合は <code>/mcp auth %s</code> を実"
 "行）。"
 
-#: admin/class-mcp-admin-connections.php:1106
+#: admin/class-mcp-admin-connections.php:1107
 msgid ""
 "Start <code>muse</code> and paste this message. Muse adds the server to its "
 "settings; approve the change when it asks."
@@ -1194,14 +1177,14 @@ msgstr ""
 "<code>muse</code> を起動してこのメッセージを貼り付けます。Muse が設定にサー"
 "バーを追加するので、確認を求められたら承認してください。"
 
-#: admin/class-mcp-admin-connections.php:1107
+#: admin/class-mcp-admin-connections.php:1108
 msgid ""
 "Paste this into a MiniMax Code chat. It adds the server to its MCP config."
 msgstr ""
 "これを MiniMax Code のチャットに貼り付けます。サーバーが MCP 設定に追加されま"
 "す。"
 
-#: admin/class-mcp-admin-connections.php:1109
+#: admin/class-mcp-admin-connections.php:1110
 msgid ""
 "Start <code>mcode</code> and paste this message. It adds the server to its "
 "MCP config; approve the edit when it asks."
@@ -1209,7 +1192,7 @@ msgstr ""
 "<code>mcode</code> を起動してこのメッセージを貼り付けます。サーバーが MCP 設"
 "定に追加されるので、確認を求められたら編集を承認してください。"
 
-#: admin/class-mcp-admin-connections.php:1110
+#: admin/class-mcp-admin-connections.php:1111
 msgid ""
 "Run these in Kimi Code (type <code>kimi</code> to start it). Each line is "
 "its own message."
@@ -1217,7 +1200,7 @@ msgstr ""
 "Kimi Code でこれらを実行します（<code>kimi</code> と入力して起動）。1 行ずつ"
 "別のメッセージとして送ります。"
 
-#: admin/class-mcp-admin-connections.php:1113
+#: admin/class-mcp-admin-connections.php:1114
 msgid ""
 "Paste this message into your OpenClaw chat. OpenClaw asks you to approve the "
 "config change, then sends you the sign-in link."
@@ -1225,7 +1208,7 @@ msgstr ""
 "このメッセージを OpenClaw のチャットに貼り付けてください。OpenClaw は設定変更"
 "の承認を求めたうえで、サインイン用リンクを送ってきます。"
 
-#: admin/class-mcp-admin-connections.php:1114
+#: admin/class-mcp-admin-connections.php:1115
 msgid ""
 "Paste this message into your Hermes chat. Hermes adds the server and sends "
 "you a sign-in link; open it in your browser."
@@ -1233,7 +1216,7 @@ msgstr ""
 "このメッセージを Hermes のチャットに貼り付けてください。Hermes がサーバーを追"
 "加し、サインイン用リンクを送ってくるので、ブラウザーで開きます。"
 
-#: admin/class-mcp-admin-connections.php:1119
+#: admin/class-mcp-admin-connections.php:1120
 msgid ""
 "Already connected in the Kimi Code desktop app? You're done: both apps share "
 "the same connection."
@@ -1241,7 +1224,7 @@ msgstr ""
 "Kimi Code のデスクトップアプリですでに接続済みですか？それで完了です。両方の"
 "アプリが同じ接続を使います。"
 
-#: admin/class-mcp-admin-connections.php:1121
+#: admin/class-mcp-admin-connections.php:1122
 msgid ""
 "Already connected in the MiniMax Code desktop app? You're done: both apps "
 "share the same connection."
@@ -1249,7 +1232,7 @@ msgstr ""
 "MiniMax Code のデスクトップアプリですでに接続済みですか？それで完了です。両方"
 "のアプリが同じ接続を使います。"
 
-#: admin/class-mcp-admin-connections.php:1123
+#: admin/class-mcp-admin-connections.php:1124
 msgid ""
 "Already connected in <code>mcode</code>, the MiniMax Code terminal app? "
 "You're done: both apps share the same connection."
@@ -1257,22 +1240,22 @@ msgstr ""
 "MiniMax Code のターミナルアプリ <code>mcode</code> ですでに接続済みですか？そ"
 "れで完了です。両方のアプリが同じ接続を使います。"
 
-#: admin/class-mcp-admin-connections.php:1125
+#: admin/class-mcp-admin-connections.php:1126
 msgid "Add the server"
 msgstr "サーバーを追加"
 
 #. translators: "Trust and install" is Kimi Code's own button label (Kimi's UI is English/Chinese only); keep it in English.
-#: admin/class-mcp-admin-connections.php:1136
+#: admin/class-mcp-admin-connections.php:1137
 msgid "Choose <strong>Trust and install</strong> when Kimi asks."
 msgstr "Kimi に聞かれたら <strong>Trust and install</strong> を選びます。"
 
 #. translators: "Approve once" is Kimi Code's own menu choice (Kimi's UI is English/Chinese only); keep it in English.
-#: admin/class-mcp-admin-connections.php:1142
+#: admin/class-mcp-admin-connections.php:1143
 msgid "Choose <strong>Approve once</strong>: your browser opens to sign in."
 msgstr ""
 "<strong>Approve once</strong> を選ぶと、ブラウザが開いてサインインします。"
 
-#: admin/class-mcp-admin-connections.php:1146
+#: admin/class-mcp-admin-connections.php:1147
 msgid ""
 "If Kimi answers that there is nothing to log in to, run <code>/new</code> "
 "once more and repeat this line."
@@ -1281,7 +1264,7 @@ msgstr ""
 "てこの行を繰り返します。"
 
 #. translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1164
+#: admin/class-mcp-admin-connections.php:1165
 #, php-format
 msgid ""
 "Then sign in: in MiniMax Code open <strong>Plugins · Skills</strong> → "
@@ -1294,7 +1277,7 @@ msgstr ""
 "の <strong>⋯</strong> をクリックして <strong>Test connection</strong> を選び"
 "ます。ブラウザーが開くので、そこで承認してください。"
 
-#: admin/class-mcp-admin-connections.php:1169
+#: admin/class-mcp-admin-connections.php:1170
 msgid ""
 "Then run this in your terminal to sign in (or run <code>/mcp</code> in mcode "
 "and press Enter on the server). Your browser opens; approve there."
@@ -1303,48 +1286,47 @@ msgstr ""
 "code> を実行し、サーバー上で Enter を押します）。ブラウザーが開くので、そこで"
 "承認してください。"
 
-#: admin/class-mcp-admin-connections.php:1170
+#: admin/class-mcp-admin-connections.php:1171
 msgid "Then quit Muse and run this. It opens your browser to sign in:"
 msgstr ""
 "その後 Muse を終了して次を実行します。ブラウザが開いてサインインできます:"
 
-#: admin/class-mcp-admin-connections.php:1187
+#: admin/class-mcp-admin-connections.php:1192
 msgid ""
-"Over SSH? Add <code>--no-browser</code> to the second line, open the printed "
-"URL in a local browser, then paste the address your browser ends on back "
-"into the terminal."
+"Add <code>--no-browser</code> to the second line, open the printed URL in a "
+"local browser, then paste the address your browser ends on back into the "
+"terminal."
 msgstr ""
-"SSH 経由ですか？ 2 行目に <code>--no-browser</code> を追加し、表示された URL "
-"をローカルのブラウザーで開いてから、ブラウザーが最後に表示したアドレスをター"
-"ミナルに貼り付けてください。"
+"2 行目に <code>--no-browser</code> を追加し、表示された URL をローカルのブラ"
+"ウザーで開いてから、ブラウザーが最後に表示したアドレスをターミナルに貼り付け"
+"てください。"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1191
+#: admin/class-mcp-admin-connections.php:1196
 #, php-format
 msgid ""
-"Over SSH? Run <code>codex mcp login %s --no-browser</code>, open the printed "
-"URL in a local browser, then paste the address your browser ends on back "
-"into the terminal."
+"Run <code>codex mcp login %s --no-browser</code>, open the printed URL in a "
+"local browser, then paste the address your browser ends on back into the "
+"terminal."
 msgstr ""
-"SSH 経由の場合は、<code>codex mcp login %s --no-browser</code> を実行し、表示"
-"された URL をローカルのブラウザーで開いてから、ブラウザーが最後に表示したアド"
-"レスをターミナルに貼り付けてください。"
+"<code>codex mcp login %s --no-browser</code> を実行し、表示された URL をロー"
+"カルのブラウザーで開いてから、ブラウザーが最後に表示したアドレスをターミナル"
+"に貼り付けてください。"
 
-#: admin/class-mcp-admin-connections.php:1194
-#: admin/class-mcp-admin-connections.php:1498
+#: admin/class-mcp-admin-connections.php:1199
+#: admin/class-mcp-admin-connections.php:1509
 msgid "Opencode 1.x: leave out <code>--global</code>."
 msgstr "Opencode 1.x では <code>--global</code> を省いてください。"
 
-#: admin/class-mcp-admin-connections.php:1196
+#: admin/class-mcp-admin-connections.php:1201
 msgid ""
-"Over SSH? Add <code>--headless</code> and paste back the address your "
-"browser ends on."
+"Add <code>--headless</code> and paste back the address your browser ends on."
 msgstr ""
-"SSH 経由の場合は <code>--headless</code> を付け、ブラウザが最後に表示したアド"
-"レスを貼り付けてください。"
+" <code>--headless</code> を付け、ブラウザが最後に表示したアドレスを貼り付けて"
+"ください。"
 
 #. translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1198
+#: admin/class-mcp-admin-connections.php:1203
 msgid ""
 "Prefer a form? Add it under <strong>Plugins · Skills</strong> → "
 "<strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> "
@@ -1354,15 +1336,14 @@ msgstr ""
 "strong> → <strong>MCP</strong> → <strong>Add server</strong> で追加できます"
 "（Streamable HTTP、この URL）。"
 
-#: admin/class-mcp-admin-connections.php:1200
+#: admin/class-mcp-admin-connections.php:1205
 msgid ""
-"Over SSH? Add <code>--no-browser</code> and open the printed link in a local "
-"browser."
+"Add <code>--no-browser</code> and open the printed link in a local browser."
 msgstr ""
-"SSH 経由の場合は <code>--no-browser</code> を付け、表示されたリンクを手元のブ"
-"ラウザで開いてください。"
+" <code>--no-browser</code> を付け、表示されたリンクを手元のブラウザで開いてく"
+"ださい。"
 
-#: admin/class-mcp-admin-connections.php:1202
+#: admin/class-mcp-admin-connections.php:1207
 msgid ""
 "Using the Kimi Code extension in VS Code? Add the server from its MCP "
 "settings, then choose <strong>Auth</strong>."
@@ -1370,7 +1351,7 @@ msgstr ""
 "VS Code の Kimi Code 拡張機能をお使いですか？ その MCP 設定からサーバーを追加"
 "し、<strong>Auth</strong> を選んでください。"
 
-#: admin/class-mcp-admin-connections.php:1204
+#: admin/class-mcp-admin-connections.php:1209
 msgid ""
 "OpenClaw on another machine? If the sign-in cannot reach it, send OpenClaw "
 "the <code>code</code> from the address your browser ends on."
@@ -1379,7 +1360,7 @@ msgstr ""
 "ラウザーが最後に表示したアドレスの <code>code</code> を OpenClaw に送ってくだ"
 "さい。"
 
-#: admin/class-mcp-admin-connections.php:1206
+#: admin/class-mcp-admin-connections.php:1211
 msgid ""
 "If your browser ends on a <code>127.0.0.1</code> address that will not load, "
 "paste that address back into the chat; Hermes completes the sign-in from "
@@ -1388,8 +1369,8 @@ msgstr ""
 "ブラウザーが開けない <code>127.0.0.1</code> のアドレスで止まったら、そのアド"
 "レスをチャットに貼り返してください。Hermes がそこからサインインを完了します。"
 
-#: admin/class-mcp-admin-connections.php:1209
-#: admin/class-mcp-admin-connections.php:1265
+#: admin/class-mcp-admin-connections.php:1214
+#: admin/class-mcp-admin-connections.php:1276
 msgid ""
 "Local https sites usually use a self-signed certificate that these tools "
 "reject: trust it in your tool."
@@ -1397,8 +1378,12 @@ msgstr ""
 "ローカルの https サイトは通常、これらのツールが拒否する自己署名証明書を使って"
 "います。ツール側で証明書を信頼してください。"
 
+#: admin/class-mcp-admin-connections.php:1219
+msgid "Over SSH?"
+msgstr "SSH 経由の場合"
+
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1218
+#: admin/class-mcp-admin-connections.php:1229
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code> (merge it if the file exists), then run "
@@ -1408,7 +1393,7 @@ msgstr ""
 "mcp login %2$s</code> を実行してください。"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1220
+#: admin/class-mcp-admin-connections.php:1231
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code> (merge it if the file exists), then run "
@@ -1418,7 +1403,7 @@ msgstr ""
 "mcp login %2$s</code> を実行してください。"
 
 #. translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接).
-#: admin/class-mcp-admin-connections.php:1222
+#: admin/class-mcp-admin-connections.php:1233
 #, php-format
 msgid ""
 "Add this to <code>%s</code> (merge it if the file exists), then sign in with "
@@ -1428,7 +1413,7 @@ msgstr ""
 "<strong>Test connection</strong> でサインインします。"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1224
+#: admin/class-mcp-admin-connections.php:1235
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code> (merge it if the file exists), then run "
@@ -1438,7 +1423,7 @@ msgstr ""
 "<code>mcode mcp login %2$s</code> を実行します。"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1226
+#: admin/class-mcp-admin-connections.php:1237
 #, php-format
 msgid ""
 "Or, instead of the plugin, add this to <code>%1$s</code> (merge it if the "
@@ -1450,7 +1435,7 @@ msgstr ""
 "code> を実行します。"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1228
+#: admin/class-mcp-admin-connections.php:1239
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code>, then run <code>hermes mcp login %2$s</code>."
@@ -1458,7 +1443,7 @@ msgstr ""
 "これを <code>%1$s</code> に追加し、<code>hermes mcp login %2$s</code> を実行"
 "してください。"
 
-#: admin/class-mcp-admin-connections.php:1248
+#: admin/class-mcp-admin-connections.php:1259
 msgid ""
 "Already connected in the Kimi Code terminal app? You're done: both apps "
 "share the same connection (restart Kimi Code if the plugin is not listed "
@@ -1468,11 +1453,11 @@ msgstr ""
 "プリが同じ接続を使います（プラグインがまだ一覧にない場合は Kimi Code を再起動"
 "してください）。"
 
-#: admin/class-mcp-admin-connections.php:1249
+#: admin/class-mcp-admin-connections.php:1260
 msgid "Copy the plugin link"
 msgstr "プラグインのリンクをコピー"
 
-#: admin/class-mcp-admin-connections.php:1250
+#: admin/class-mcp-admin-connections.php:1261
 msgid ""
 "This link downloads a small Kimi plugin made for this site. It contains only "
 "this site's address."
@@ -1480,16 +1465,16 @@ msgstr ""
 "このリンクから、このサイト用の小さな Kimi プラグインをダウンロードします。中"
 "身はこのサイトのアドレスだけです。"
 
-#: admin/class-mcp-admin-connections.php:1251
+#: admin/class-mcp-admin-connections.php:1262
 msgid "Copy link"
 msgstr "リンクをコピー"
 
-#: admin/class-mcp-admin-connections.php:1253
+#: admin/class-mcp-admin-connections.php:1264
 msgid "Install it in Kimi Code"
 msgstr "Kimi Code にインストール"
 
 #. translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置 → 插件 → 安装自定义插件, 安装), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1256
+#: admin/class-mcp-admin-connections.php:1267
 msgid ""
 "In Kimi Code, open <strong>Settings → Plugins → Install custom plugin</"
 "strong> (Settings is the gear next to your name), paste the link and click "
@@ -1499,12 +1484,12 @@ msgstr ""
 "き（Settings は名前の横の歯車）、リンクを貼り付けて <strong>Install</strong> "
 "をクリックします。"
 
-#: admin/class-mcp-admin-connections.php:1259
+#: admin/class-mcp-admin-connections.php:1270
 msgid "Connect and approve"
 msgstr "接続して承認"
 
 #. translators: %s: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)". "Connect" is Kimi Code's own button label: Kimi shows it in English or Simplified Chinese (授权), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1262
+#: admin/class-mcp-admin-connections.php:1273
 #, php-format
 msgid ""
 "Open the new plugin (%s) and click <strong>Connect</strong> next to your "
@@ -1516,13 +1501,13 @@ msgstr ""
 "選んで<strong>承認</strong>をクリックします。"
 
 #. translators: "Connected" is Kimi Code's own status label: Kimi shows it in English or Simplified Chinese (已授权), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1271
+#: admin/class-mcp-admin-connections.php:1282
 msgid "The plugin shows <strong>Connected</strong>. Then try:"
 msgstr ""
 "プラグインに <strong>Connected</strong> と表示されます。次に試してみてくださ"
 "い："
 
-#: admin/class-mcp-admin-connections.php:1274
+#: admin/class-mcp-admin-connections.php:1285
 msgid ""
 "Using the tools needs a Kimi Code membership or another model provider set "
 "up in Kimi; connecting works on any plan."
@@ -1530,11 +1515,11 @@ msgstr ""
 "ツールを使うには、Kimi Code のメンバーシップか、Kimi に設定した別のモデルプロ"
 "バイダーが必要です。接続はどのプランでもできます。"
 
-#: admin/class-mcp-admin-connections.php:1289
+#: admin/class-mcp-admin-connections.php:1300
 msgid "Use the terminal instead"
 msgstr "代わりにターミナルを使う"
 
-#: admin/class-mcp-admin-connections.php:1292
+#: admin/class-mcp-admin-connections.php:1303
 msgid ""
 "Run these in your terminal where OpenClaw is installed. The second line "
 "prints a sign-in link; open it in your browser."
@@ -1542,7 +1527,7 @@ msgstr ""
 "OpenClaw がインストールされているマシンのターミナルでこれらを実行します。2 行"
 "目がサインイン用リンクを表示するので、ブラウザーで開いてください。"
 
-#: admin/class-mcp-admin-connections.php:1296
+#: admin/class-mcp-admin-connections.php:1307
 msgid ""
 "Run this in your terminal. Hermes opens your browser to sign in, then asks "
 "which tools to enable — answer <code>Y</code> (press Enter again if nothing "
@@ -1553,7 +1538,7 @@ msgstr ""
 "なければもう一度 Enter を押してください）。"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1302
+#: admin/class-mcp-admin-connections.php:1313
 #, php-format
 msgid ""
 "OpenClaw running on another machine? Open the printed link in a local "
@@ -1564,7 +1549,7 @@ msgstr ""
 "ザーで開き、最後に表示されたアドレスから <code>code</code> をコピーして "
 "<code>openclaw mcp login %s --code &lt;code&gt;</code> を実行してください。"
 
-#: admin/class-mcp-admin-connections.php:1305
+#: admin/class-mcp-admin-connections.php:1316
 msgid ""
 "Over SSH? Open the printed link in a local browser and paste the address "
 "your browser ends on back into the terminal."
@@ -1572,26 +1557,26 @@ msgstr ""
 "SSH 経由ですか？ 表示されたリンクをローカルのブラウザーで開き、ブラウザーが最"
 "後に表示したアドレスをターミナルに貼り返してください。"
 
-#: admin/class-mcp-admin-connections.php:1351
+#: admin/class-mcp-admin-connections.php:1362
 msgid "Add to Cursor"
 msgstr "Cursor に追加"
 
-#: admin/class-mcp-admin-connections.php:1351
+#: admin/class-mcp-admin-connections.php:1362
 msgid "Install in VS Code"
 msgstr "VS Code にインストール"
 
-#: admin/class-mcp-admin-connections.php:1353
+#: admin/class-mcp-admin-connections.php:1364
 msgid "Accept in Cursor. It opens your browser to sign in."
 msgstr "Cursor で承認します。サインインのためにブラウザーが開きます。"
 
-#: admin/class-mcp-admin-connections.php:1354
+#: admin/class-mcp-admin-connections.php:1365
 msgid ""
 "Confirm in VS Code and trust the server. It opens your browser to sign in."
 msgstr ""
 "VS Code で確認し、サーバーを信頼します。サインインのためにブラウザーが開きま"
 "す。"
 
-#: admin/class-mcp-admin-connections.php:1357
+#: admin/class-mcp-admin-connections.php:1368
 msgid ""
 "Approve there within about two minutes. If it takes longer, click "
 "Authenticate again in Cursor."
@@ -1599,16 +1584,16 @@ msgstr ""
 "2 分ほど以内にそこで承認してください。それより時間がかかった場合は、Cursor で"
 "もう一度 Authenticate をクリックします。"
 
-#: admin/class-mcp-admin-connections.php:1361
+#: admin/class-mcp-admin-connections.php:1372
 msgid "You need GitHub Copilot in VS Code for this (the free plan works)."
 msgstr ""
 "これには VS Code の GitHub Copilot が必要です（無料プランで使えます）。"
 
-#: admin/class-mcp-admin-connections.php:1371
+#: admin/class-mcp-admin-connections.php:1382
 msgid "Use a command instead"
 msgstr "代わりにコマンドを使う"
 
-#: admin/class-mcp-admin-connections.php:1373
+#: admin/class-mcp-admin-connections.php:1384
 msgid ""
 "Run this in your terminal (the <code>code</code> command ships with VS "
 "Code), then open Copilot Chat. It signs in on first use."
@@ -1617,7 +1602,7 @@ msgstr ""
 "Copilot Chat を開いてください。初回使用時にサインインします。"
 
 #. translators: %s: path of the client's config file.
-#: admin/class-mcp-admin-connections.php:1380
+#: admin/class-mcp-admin-connections.php:1391
 #, php-format
 msgid ""
 "Add this to <code>%s</code>, then restart Cursor. It signs in on first use."
@@ -1626,7 +1611,7 @@ msgstr ""
 "インインします。"
 
 #. translators: %s: config file path
-#: admin/class-mcp-admin-connections.php:1398
+#: admin/class-mcp-admin-connections.php:1409
 #, php-format
 msgid ""
 "Add this to <code>%s</code>, then restart the app. It signs in on first use."
@@ -1634,7 +1619,7 @@ msgstr ""
 "これを <code>%s</code> に追加し、アプリを再起動してください。初回使用時にサイ"
 "ンインします。"
 
-#: admin/class-mcp-admin-connections.php:1422
+#: admin/class-mcp-admin-connections.php:1433
 msgid ""
 "n8n cloud connects from n8n's servers and cannot reach a local site; a self-"
 "hosted n8n on this machine works."
@@ -1642,11 +1627,11 @@ msgstr ""
 "n8n cloud は n8n のサーバーから接続するため、ローカルサイトには到達できませ"
 "ん。このマシン上のセルフホスト n8n なら使えます。"
 
-#: admin/class-mcp-admin-connections.php:1424
+#: admin/class-mcp-admin-connections.php:1435
 msgid "Add an MCP Client Tool node"
 msgstr "MCP Client Tool ノードを追加する"
 
-#: admin/class-mcp-admin-connections.php:1425
+#: admin/class-mcp-admin-connections.php:1436
 msgid ""
 "In your workflow, add the <strong>MCP Client Tool</strong> node to your "
 "agent and fill in:"
@@ -1654,19 +1639,19 @@ msgstr ""
 "ワークフローで、エージェントに <strong>MCP Client Tool</strong> ノードを追加"
 "し、次を入力します。"
 
-#: admin/class-mcp-admin-connections.php:1427
+#: admin/class-mcp-admin-connections.php:1438
 msgid "Copy endpoint URL"
 msgstr "エンドポイント URL をコピー"
 
-#: admin/class-mcp-admin-connections.php:1427
+#: admin/class-mcp-admin-connections.php:1438
 msgid "Endpoint"
 msgstr "Endpoint"
 
-#: admin/class-mcp-admin-connections.php:1428
+#: admin/class-mcp-admin-connections.php:1439
 msgid "Server Transport"
 msgstr "Server Transport"
 
-#: admin/class-mcp-admin-connections.php:1429
+#: admin/class-mcp-admin-connections.php:1440
 msgid ""
 "<strong>MCP OAuth2</strong> — create a new MCP OAuth2 API credential, keep "
 "<strong>Use Dynamic Client Registration</strong> on and click Connect. n8n "
@@ -1676,12 +1661,12 @@ msgstr ""
 "<strong>Use Dynamic Client Registration</strong> をオンのまま Connect をク"
 "リックします。n8n がこのサイトに自身を登録し、サインインを開きます。"
 
-#: admin/class-mcp-admin-connections.php:1429
+#: admin/class-mcp-admin-connections.php:1440
 msgid "Authentication"
 msgstr "Authentication"
 
 #. translators: %s: URL of the Settings tab
-#: admin/class-mcp-admin-connections.php:1433
+#: admin/class-mcp-admin-connections.php:1444
 #, php-format
 msgid ""
 "First add your n8n host under <a href=\"%s\">Settings → Additional allowed "
@@ -1690,7 +1675,7 @@ msgid ""
 msgstr ""
 
 #. translators: %s: header name, X-Cowboy-MCP-Key
-#: admin/class-mcp-admin-connections.php:1442
+#: admin/class-mcp-admin-connections.php:1453
 #, php-format
 msgid ""
 "Set Authentication to <strong>Header Auth</strong> instead and create a new "
@@ -1699,7 +1684,7 @@ msgstr ""
 "代わりに Authentication を <strong>Header Auth</strong> にして、新しい "
 "Header Auth 認証情報を作成します: Name は <code>%s</code>、Value はキーです。"
 
-#: admin/class-mcp-admin-connections.php:1445
+#: admin/class-mcp-admin-connections.php:1456
 msgid ""
 "Set Authentication to <strong>Bearer Auth</strong> instead and paste the key "
 "into a new Bearer Auth credential."
@@ -1707,7 +1692,7 @@ msgstr ""
 "代わりに Authentication を <strong>Bearer Auth</strong> にして、新しい "
 "Bearer Auth 認証情報にキーを貼り付けます。"
 
-#: admin/class-mcp-admin-connections.php:1454
+#: admin/class-mcp-admin-connections.php:1465
 msgid ""
 "Execute the node once — its Tools output lists <code>cowboy_discover</code> "
 "and <code>cowboy_run</code>."
@@ -1715,11 +1700,11 @@ msgstr ""
 "ノードを一度実行します。Tools の出力に <code>cowboy_discover</code> と "
 "<code>cowboy_run</code> が表示されます。"
 
-#: admin/class-mcp-admin-connections.php:1454
+#: admin/class-mcp-admin-connections.php:1465
 msgid "Then ask your agent:"
 msgstr "次にエージェントに聞きます:"
 
-#: admin/class-mcp-admin-connections.php:1467
+#: admin/class-mcp-admin-connections.php:1478
 msgid ""
 "A sign-in page opens on <strong>your site</strong>. Pick the access level "
 "and click <strong>Approve</strong>."
@@ -1727,15 +1712,15 @@ msgstr ""
 "<strong>あなたのサイト</strong>上でサインインページが開きます。アクセスレベル"
 "を選び、<strong>承認</strong>をクリックしてください。"
 
-#: admin/class-mcp-admin-connections.php:1489
+#: admin/class-mcp-admin-connections.php:1500
 msgid "Use an API key instead of the plugin"
 msgstr "プラグインの代わりに API キーを使う"
 
-#: admin/class-mcp-admin-connections.php:1493
+#: admin/class-mcp-admin-connections.php:1504
 msgid "Then add the server with the key in a header:"
 msgstr "次に、キーをヘッダーに指定してサーバーを追加します:"
 
-#: admin/class-mcp-admin-connections.php:1496
+#: admin/class-mcp-admin-connections.php:1507
 msgid ""
 "Codex reads the key each time it starts, so also add the <code>export</code> "
 "line to your shell profile (e.g. <code>~/.zshrc</code>)."
@@ -1743,7 +1728,7 @@ msgstr ""
 "Codex は起動のたびにキーを読み込むため、<code>export</code> の行をシェルのプ"
 "ロファイル（例: <code>~/.zshrc</code>）にも追加してください。"
 
-#: admin/class-mcp-admin-connections.php:1500
+#: admin/class-mcp-admin-connections.php:1511
 msgid ""
 "Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts: "
 "put this line in your shell profile (e.g. <code>~/.zshrc</code>), then quit "
@@ -1753,7 +1738,7 @@ msgstr ""
 "この行をシェルのプロファイル（例: <code>~/.zshrc</code>）に追加してから、"
 "Kimi Code を終了して開き直してください。"
 
-#: admin/class-mcp-admin-connections.php:1503
+#: admin/class-mcp-admin-connections.php:1514
 msgid ""
 "Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts, "
 "so run this before starting <code>kimi</code> and also add it to your shell "
@@ -1763,7 +1748,7 @@ msgstr ""
 "<code>kimi</code> を起動する前にこれを実行し、シェルのプロファイル（例: "
 "<code>~/.zshrc</code>）にも追加してください："
 
-#: admin/class-mcp-admin-connections.php:1506
+#: admin/class-mcp-admin-connections.php:1517
 msgid ""
 "Add this to <code>~/.hermes/config.yaml</code> (if the file already has an "
 "<code>mcp_servers:</code> line, put the entry under it), then restart Hermes."
@@ -1772,7 +1757,7 @@ msgstr ""
 "<code>mcp_servers:</code> の行がある場合は、その下にエントリーを置きます）、"
 "Hermes を再起動します。"
 
-#: admin/class-mcp-admin-connections.php:1508
+#: admin/class-mcp-admin-connections.php:1519
 msgid ""
 "Hermes asks for the key when you run this and stores it in "
 "<code>~/.hermes/.env</code>; the config file only references it."
@@ -1780,53 +1765,52 @@ msgstr ""
 "実行時に Hermes がキーを尋ね、<code>~/.hermes/.env</code> に保存します。設定"
 "ファイルには参照だけが残ります。"
 
-#: admin/class-mcp-admin-connections.php:1522
+#: admin/class-mcp-admin-connections.php:1533
 msgid "Create an API key"
 msgstr "API キーを作成"
 
-#: admin/class-mcp-admin-connections.php:1525
+#: admin/class-mcp-admin-connections.php:1536
 msgid ""
 "<strong>Copy your key now</strong> — for security it will not be shown again."
 msgstr ""
 "<strong>今すぐキーをコピーしてください</strong> — セキュリティのため、二度と"
 "表示されません。"
 
-#: admin/class-mcp-admin-connections.php:1526
-#: admin/class-mcp-admin-connections.php:2422
+#: admin/class-mcp-admin-connections.php:1537
 msgid "API key"
 msgstr "APIキー"
 
-#: admin/class-mcp-admin-connections.php:1526
+#: admin/class-mcp-admin-connections.php:1537
 msgid "Copy API key"
 msgstr "API キーをコピー"
 
-#: admin/class-mcp-admin-connections.php:1527
+#: admin/class-mcp-admin-connections.php:1538
 msgid "I've saved my key"
 msgstr "キーを保存しました"
 
-#: admin/class-mcp-admin-connections.php:1530
+#: admin/class-mcp-admin-connections.php:1541
 msgid "Give it a name so you can recognize it later, then generate."
 msgstr "後で識別できるように名前を付けてから生成します。"
 
 #. translators: %s: client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:1535
+#: admin/class-mcp-admin-connections.php:1546
 #, php-format
 msgid "e.g. %s on my laptop"
 msgstr "例: ノートパソコンの %s"
 
-#: admin/class-mcp-admin-connections.php:1538
+#: admin/class-mcp-admin-connections.php:1549
 msgid "Generate API key"
 msgstr "API キーを生成"
 
-#: admin/class-mcp-admin-connections.php:1538
+#: admin/class-mcp-admin-connections.php:1549
 msgid "Generate another key"
 msgstr "別のキーを生成"
 
-#: admin/class-mcp-admin-connections.php:1551
+#: admin/class-mcp-admin-connections.php:1562
 msgid "Run this in your terminal:"
 msgstr "ターミナルで次を実行します:"
 
-#: admin/class-mcp-admin-connections.php:1552
+#: admin/class-mcp-admin-connections.php:1563
 msgid ""
 "Run these in your terminal. Codex reads the key each time it starts, so also "
 "add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</"
@@ -1836,7 +1820,7 @@ msgstr ""
 "め、<code>export</code> の行をシェルのプロファイル（例: <code>~/.zshrc</"
 "code>）にも追加してください:"
 
-#: admin/class-mcp-admin-connections.php:1553
+#: admin/class-mcp-admin-connections.php:1564
 msgid ""
 "Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not "
 "exist), then restart Cursor:"
@@ -1844,7 +1828,7 @@ msgstr ""
 "これを <code>~/.cursor/mcp.json</code> に追加し（ファイルがなければ作成）、"
 "Cursor を再起動します:"
 
-#: admin/class-mcp-admin-connections.php:1554
+#: admin/class-mcp-admin-connections.php:1565
 msgid ""
 "Save the key where DeepSeek Harness reads it. Run this in your terminal:"
 msgstr ""
@@ -1852,7 +1836,7 @@ msgstr ""
 "ください："
 
 #. translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1556
+#: admin/class-mcp-admin-connections.php:1567
 msgid ""
 "Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), "
 "or enter the same URL and header under <strong>Plugins · Skills</strong> → "
@@ -1864,7 +1848,7 @@ msgstr ""
 "strong> → <strong>MCP</strong> → <strong>Add server</strong> で同じ URL と"
 "ヘッダーを入力します："
 
-#: admin/class-mcp-admin-connections.php:1557
+#: admin/class-mcp-admin-connections.php:1568
 msgid ""
 "Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), "
 "then restart <code>mcode</code>:"
@@ -1872,11 +1856,11 @@ msgstr ""
 "これを <code>~/.minimax/mcp.json</code> に追加し（ファイルがあれば統合）、"
 "<code>mcode</code> を再起動します:"
 
-#: admin/class-mcp-admin-connections.php:1561
+#: admin/class-mcp-admin-connections.php:1572
 msgid "Add the server to your tool"
 msgstr "サーバーをツールに追加"
 
-#: admin/class-mcp-admin-connections.php:1565
+#: admin/class-mcp-admin-connections.php:1576
 msgid ""
 "Then restart DeepSeek Harness so it reads the key. On Windows the file is "
 "<code>%USERPROFILE%\\.dsh\\.env</code>."
@@ -1884,7 +1868,7 @@ msgstr ""
 "その後、キーを読み込ませるために DeepSeek Harness を再起動します。Windows で"
 "はファイルは <code>%USERPROFILE%\\.dsh\\.env</code> です。"
 
-#: admin/class-mcp-admin-connections.php:1566
+#: admin/class-mcp-admin-connections.php:1577
 msgid ""
 "Then paste this into DeepSeek Harness (Standard or Creator mode) and approve "
 "the install when it asks:"
@@ -1893,7 +1877,7 @@ msgstr ""
 "められたらインストールを承認します："
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1872
+#: admin/class-mcp-admin-connections.php:1883
 #, php-format
 msgid ""
 "Run <code>/mcp</code> in a new Claude Code session — <code>%s</code> should "
@@ -1903,7 +1887,7 @@ msgstr ""
 "code> が接続済みとして表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1874
+#: admin/class-mcp-admin-connections.php:1885
 #, php-format
 msgid ""
 "Start Codex and run <code>/mcp</code> — <code>%s</code> should be listed "
@@ -1913,7 +1897,7 @@ msgstr ""
 "一緒に表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1876
+#: admin/class-mcp-admin-connections.php:1887
 #, php-format
 msgid ""
 "Run <code>opencode mcp list</code> — <code>%s</code> should be listed as "
@@ -1923,7 +1907,7 @@ msgstr ""
 "て表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1878
+#: admin/class-mcp-admin-connections.php:1889
 #, php-format
 msgid ""
 "Open <code>Customize</code> in the Cursor sidebar — <code>%s</code> should "
@@ -1934,7 +1918,7 @@ msgstr ""
 "code> に表示されます。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1880
+#: admin/class-mcp-admin-connections.php:1891
 #, php-format
 msgid ""
 "Run <code>gemini mcp list</code> — <code>%s</code> should show as connected."
@@ -1943,7 +1927,7 @@ msgstr ""
 "表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1882
+#: admin/class-mcp-admin-connections.php:1893
 #, php-format
 msgid ""
 "Run <code>Chat: Open Customizations</code> from the Command Palette and open "
@@ -1955,7 +1939,7 @@ msgstr ""
 "は <code>MCP: List Servers → Show Output</code> に表示されます。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1884
+#: admin/class-mcp-admin-connections.php:1895
 #, php-format
 msgid ""
 "Start <code>muse</code> and run <code>/mcp</code> — <code>%s</code> should "
@@ -1965,7 +1949,7 @@ msgstr ""
 "がツールとともに表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1886
+#: admin/class-mcp-admin-connections.php:1897
 #, php-format
 msgid ""
 "Ask DeepSeek Harness to list its tools — <code>%s</code> should be there."
@@ -1975,7 +1959,7 @@ msgstr ""
 
 #. translators: %s: the MCP server name shown in the client.
 #. translators: %s: the MCP server name. "Authorized", "Plugins · Skills", "Manage" and "MCP" are MiniMax Code's own labels (zh: 已授权, 插件 · 技能, 管理, MCP), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1889
+#: admin/class-mcp-admin-connections.php:1900
 #, php-format
 msgid ""
 "In MiniMax Code, <code>%s</code> should read <strong>Authorized</strong> "
@@ -1987,7 +1971,7 @@ msgstr ""
 "表示されているはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1891
+#: admin/class-mcp-admin-connections.php:1902
 #, php-format
 msgid ""
 "Start <code>mcode</code> and run <code>/mcp</code> — <code>%s</code> should "
@@ -1997,7 +1981,7 @@ msgstr ""
 "code> が一覧に表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1894
+#: admin/class-mcp-admin-connections.php:1905
 #, php-format
 msgid ""
 "In Kimi Code, run <code>/new</code>, then <code>/mcp</code> — <code>%s</"
@@ -2007,7 +1991,7 @@ msgstr ""
 "す。<code>%s</code> が接続済みとして表示されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1896
+#: admin/class-mcp-admin-connections.php:1907
 #, php-format
 msgid ""
 "Ask OpenClaw what the server can do, or run <code>openclaw mcp probe %s</"
@@ -2017,7 +2001,7 @@ msgstr ""
 "code> を実行してください。ツールが 2 つ報告されるはずです。"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1898
+#: admin/class-mcp-admin-connections.php:1909
 #, php-format
 msgid ""
 "Hermes replies with the tools it found; to check later, run <code>hermes mcp "
@@ -2027,7 +2011,7 @@ msgstr ""
 "test %s</code> を実行してください。"
 
 #. translators: %s: the MCP server name or the site's address.
-#: admin/class-mcp-admin-connections.php:1916
+#: admin/class-mcp-admin-connections.php:1927
 #, php-format
 msgid ""
 "Using %s, tell me this site's name and WordPress version. Don't change "
@@ -2036,38 +2020,38 @@ msgstr ""
 "%s を使って、このサイトの名前と WordPress のバージョンを教えて。何も変更しな"
 "いで。"
 
-#: admin/class-mcp-admin-connections.php:1917
+#: admin/class-mcp-admin-connections.php:1928
 msgid "Copy prompt"
 msgstr "プロンプトをコピー"
 
-#: admin/class-mcp-admin-connections.php:1922
+#: admin/class-mcp-admin-connections.php:1933
 msgid "Try it"
 msgstr "試してみる"
 
-#: admin/class-mcp-admin-connections.php:1924
+#: admin/class-mcp-admin-connections.php:1935
 msgid "In a new chat, ask:"
 msgstr "新しいチャットで次のように聞きます:"
 
-#: admin/class-mcp-admin-connections.php:1945
-#: admin/class-mcp-admin-connections.php:2380
+#: admin/class-mcp-admin-connections.php:1957
+#: admin/class-mcp-admin-connections.php:2384
 msgid "Copy"
 msgstr "コピー"
 
-#: admin/class-mcp-admin-connections.php:1966
+#: admin/class-mcp-admin-connections.php:1978
 msgid "Select all"
 msgstr "すべて選択"
 
-#: admin/class-mcp-admin-connections.php:1968
+#: admin/class-mcp-admin-connections.php:1980
 msgid "Deselect all"
 msgstr "すべて選択解除"
 
 #. translators: %s: tool category name
-#: admin/class-mcp-admin-connections.php:1976
+#: admin/class-mcp-admin-connections.php:1988
 #, php-format
 msgid "Select all %s tools"
 msgstr "%s のすべてのツールを選択"
 
-#: admin/class-mcp-admin-connections.php:1990
+#: admin/class-mcp-admin-connections.php:2002
 msgid ""
 "Note: read-only MCP resources (site info, user list, recent posts, etc.) are "
 "always available to every credential regardless of tool scope."
@@ -2075,31 +2059,31 @@ msgstr ""
 "注: 読み取り専用のMCPリソース（サイト情報、ユーザー一覧、最近の投稿など）は、"
 "ツールのスコープに関係なく、すべてのキーおよび接続で常に利用できます。"
 
-#: admin/class-mcp-admin-connections.php:2001
+#: admin/class-mcp-admin-connections.php:2013
 msgid "Custom…"
 msgstr "カスタム…"
 
-#: admin/class-mcp-admin-connections.php:2001
-#: admin/class-mcp-admin-connections.php:2025
+#: admin/class-mcp-admin-connections.php:2013
+#: admin/class-mcp-admin-connections.php:2037
 msgid "Drafts only"
 msgstr "下書きのみ"
 
-#: admin/class-mcp-admin-connections.php:2001
-#: admin/class-mcp-admin-connections.php:2018
-#: admin/class-mcp-admin-connections.php:2032
+#: admin/class-mcp-admin-connections.php:2013
+#: admin/class-mcp-admin-connections.php:2030
+#: admin/class-mcp-admin-connections.php:2044
 msgid "Full access"
 msgstr "フルアクセス"
 
-#: admin/class-mcp-admin-connections.php:2001
-#: admin/class-mcp-admin-connections.php:2022
+#: admin/class-mcp-admin-connections.php:2013
+#: admin/class-mcp-admin-connections.php:2034
 msgid "Read-only"
 msgstr "読み取り専用"
 
-#: admin/class-mcp-admin-connections.php:2004 includes/class-mcp-oauth.php:2439
+#: admin/class-mcp-admin-connections.php:2016 includes/class-mcp-oauth.php:2439
 msgid "Access level"
 msgstr "アクセスレベル"
 
-#: admin/class-mcp-admin-connections.php:2010
+#: admin/class-mcp-admin-connections.php:2022
 msgid ""
 "Can create drafts and propose changes to live posts as draft copies. Never "
 "publishes or changes the live site."
@@ -2108,34 +2092,34 @@ msgstr ""
 "したり、公開中のサイトを変更したりすることは一切ありません。"
 
 #. translators: %d: number of tools this credential may call
-#: admin/class-mcp-admin-connections.php:2029
+#: admin/class-mcp-admin-connections.php:2041
 #, php-format
 msgid "Custom (%d tools)"
 msgstr "カスタム（%d ツール）"
 
-#: admin/class-mcp-admin-connections.php:2036
+#: admin/class-mcp-admin-connections.php:2048
 msgid "Unknown (blocked)"
 msgstr "不明(ブロック済み)"
 
-#: admin/class-mcp-admin-connections.php:2052
+#: admin/class-mcp-admin-connections.php:2064
 msgid "Dismiss"
 msgstr "閉じる"
 
 #. translators: 1: app name such as ChatGPT, 2: relative time such as "4 minutes"
-#: admin/class-mcp-admin-connections.php:2056
+#: admin/class-mcp-admin-connections.php:2068
 #, php-format
 msgid "%1$s tried to connect %2$s ago, but new connections were off."
 msgstr "%1$s が %2$s前に接続を試みましたが、新規接続がオフになっていました。"
 
 #. translators: %d: number of attempts
-#: admin/class-mcp-admin-connections.php:2059
+#: admin/class-mcp-admin-connections.php:2071
 #, php-format
 msgid "(%d attempt)"
 msgid_plural "(%d attempts)"
 msgstr[0] "（%d 回の試行）"
 
 #. translators: %s: host name
-#: admin/class-mcp-admin-connections.php:2064
+#: admin/class-mcp-admin-connections.php:2076
 #, php-format
 msgid ""
 "Its sign-in address (%s) is not on the allowed list either — add it to the "
@@ -2145,32 +2129,32 @@ msgstr ""
 "ストに追加してください。"
 
 #. translators: %s: app name such as ChatGPT
-#: admin/class-mcp-admin-connections.php:2071
+#: admin/class-mcp-admin-connections.php:2083
 #, php-format
 msgid "New connections are on — try again in %s now."
 msgstr "新規接続がオンになりました — 今すぐ %s でもう一度お試しください。"
 
 #. translators: %s: countdown such as 29:59
-#: admin/class-mcp-admin-connections.php:2075
+#: admin/class-mcp-admin-connections.php:2087
 #, php-format
 msgid "%s left"
 msgstr "残り %s"
 
-#: admin/class-mcp-admin-connections.php:2082
+#: admin/class-mcp-admin-connections.php:2094
 msgid "Enable for 30 minutes"
 msgstr "30 分間有効にする"
 
 #. translators: %s: app name such as ChatGPT
-#: admin/class-mcp-admin-connections.php:2085
+#: admin/class-mcp-admin-connections.php:2097
 #, php-format
 msgid "Then add the app again in %s."
 msgstr "その後、%s でアプリをもう一度追加してください。"
 
-#: admin/class-mcp-admin-connections.php:2129
+#: admin/class-mcp-admin-connections.php:2141
 msgid "Browser sign-in can't be reached on this host."
 msgstr "このホストではブラウザーサインインに到達できません。"
 
-#: admin/class-mcp-admin-connections.php:2129
+#: admin/class-mcp-admin-connections.php:2141
 msgid ""
 "Something in front of WordPress (the web server, a firewall or a CDN) "
 "refuses the requests apps make to start signing in, so apps that sign in "
@@ -2180,16 +2164,16 @@ msgstr ""
 "サインインを始めるためのリクエストを拒否しているため、ブラウザーでサインイン"
 "するアプリは接続できません。"
 
-#: admin/class-mcp-admin-connections.php:2130
-#: admin/class-mcp-admin-connections.php:2155
+#: admin/class-mcp-admin-connections.php:2142
+#: admin/class-mcp-admin-connections.php:2167
 msgid "What to change on the server (or send this to your host):"
 msgstr "サーバーで変更する内容（またはホスティング会社に送ってください）："
 
-#: admin/class-mcp-admin-connections.php:2132
+#: admin/class-mcp-admin-connections.php:2144
 msgid "Until then, apps that accept an API key can connect with a key instead."
 msgstr "それまでは、API キーに対応したアプリならキーで接続できます。"
 
-#: admin/class-mcp-admin-connections.php:2154
+#: admin/class-mcp-admin-connections.php:2166
 msgid ""
 "Apps can sign in, but every call they make then reaches WordPress without "
 "its key or sign-in token, so WordPress refuses it."
@@ -2197,11 +2181,11 @@ msgstr ""
 "アプリはサインインできますが、その後のすべての呼び出しがキーやサインイントー"
 "クンなしで WordPress に届くため、WordPress が拒否します。"
 
-#: admin/class-mcp-admin-connections.php:2154
+#: admin/class-mcp-admin-connections.php:2166
 msgid "Your server removes the Authorization header."
 msgstr "サーバーが Authorization ヘッダーを削除しています。"
 
-#: admin/class-mcp-admin-connections.php:2158
+#: admin/class-mcp-admin-connections.php:2170
 msgid ""
 "Or, for apps connected with an API key: copy their setup command from this "
 "page again. It now sends the key in a header your server keeps."
@@ -2210,15 +2194,15 @@ msgstr ""
 "もう一度コピーしてください。キーをサーバーが削除しないヘッダーで送るようにな"
 "りました。"
 
-#: admin/class-mcp-admin-connections.php:2160
+#: admin/class-mcp-admin-connections.php:2172
 msgid "Check again"
 msgstr "再確認"
 
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2178
 msgid "The Authorization header now reaches WordPress."
 msgstr "Authorization ヘッダーが WordPress に届くようになりました。"
 
-#: admin/class-mcp-admin-connections.php:2172
+#: admin/class-mcp-admin-connections.php:2184
 msgid ""
 "The check could not reach this site from its own server, so it cannot tell "
 "whether the header gets through. The Connection Doctor below shows what "
@@ -2227,18 +2211,8 @@ msgstr ""
 "このサイト自身のサーバーからサイトに接続できなかったため、ヘッダーが届いてい"
 "るかどうか判断できません。下の接続診断で失敗した内容を確認できます。"
 
-#: admin/class-mcp-admin-connections.php:2210
-msgid ""
-"Connect AI agents like <strong>Claude</strong>, <strong>ChatGPT</strong>, or "
-"<strong>Codex</strong> to this WordPress site over the Model Context "
-"Protocol."
-msgstr ""
-"<strong>Claude</strong>、<strong>ChatGPT</strong>、<strong>Codex</strong> な"
-"どの AI エージェントを、Model Context Protocol 経由でこの WordPress サイトに"
-"接続します。"
-
 #. translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name
-#: admin/class-mcp-admin-connections.php:2243
+#: admin/class-mcp-admin-connections.php:2248
 #, php-format
 msgid ""
 "%1$s also answers AI-app sign-in on this site. While browser sign-in is off "
@@ -2250,7 +2224,7 @@ msgstr ""
 "ンインに失敗します。アプリを接続する前にブラウザーサインインをオンにしてくだ"
 "さい。"
 
-#: admin/class-mcp-admin-connections.php:2244
+#: admin/class-mcp-admin-connections.php:2249
 msgid ""
 "Another plugin also answers AI-app sign-in on this site. While browser sign-"
 "in is off here, an app that opens a sign-in page reaches that plugin instead "
@@ -2261,119 +2235,103 @@ msgstr ""
 "インに送られ、サインインに失敗します。アプリを接続する前にブラウザーサインイ"
 "ンをオンにしてください。"
 
-#: admin/class-mcp-admin-connections.php:2268
-#: admin/class-mcp-admin-connections.php:2398
+#: admin/class-mcp-admin-connections.php:2273
+#: admin/class-mcp-admin-connections.php:2402
 msgid "Connect another app"
 msgstr "別のアプリを接続"
 
-#: admin/class-mcp-admin-connections.php:2268
+#: admin/class-mcp-admin-connections.php:2273
 msgid "Connect your first app"
 msgstr "最初のアプリを接続"
 
-#: admin/class-mcp-admin-connections.php:2269
+#: admin/class-mcp-admin-connections.php:2274
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr ""
 "AIアプリまたはコーディングツールを選択してください。設定は1分ほどで完了しま"
 "す。"
 
-#: admin/class-mcp-admin-connections.php:2271
+#: admin/class-mcp-admin-connections.php:2276
 msgid "Close"
 msgstr "閉じる"
 
-#: admin/class-mcp-admin-connections.php:2279
+#: admin/class-mcp-admin-connections.php:2284
 msgid "Which app do you want to connect?"
 msgstr "どのアプリを接続しますか？"
 
-#: admin/class-mcp-admin-connections.php:2280
-msgid ""
-"Pick your AI app or coding tool from the list to see step-by-step setup "
-"instructions."
-msgstr ""
-"リストから AI アプリまたはコーディングツールを選択すると、手順ごとの設定方法"
-"が表示されます。"
-
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:2291
+#: admin/class-mcp-admin-connections.php:2295
 #, php-format
 msgid "Connect %s"
 msgstr "%s を接続"
 
-#: admin/class-mcp-admin-connections.php:2315
+#: admin/class-mcp-admin-connections.php:2319
 msgid "No terminal needed"
 msgstr "ターミナル不要"
 
-#: admin/class-mcp-admin-connections.php:2316
+#: admin/class-mcp-admin-connections.php:2320
 msgid "Terminal & IDE tools"
 msgstr "ターミナル・IDE ツール"
 
-#: admin/class-mcp-admin-connections.php:2317
+#: admin/class-mcp-admin-connections.php:2321
 msgid "Automation & developers"
 msgstr "自動化と開発者"
 
-#: admin/class-mcp-admin-connections.php:2322
+#: admin/class-mcp-admin-connections.php:2326
 msgid "AI clients"
 msgstr "AI クライアント"
 
-#: admin/class-mcp-admin-connections.php:2339
+#: admin/class-mcp-admin-connections.php:2343
 msgid "Beta"
 msgstr "ベータ"
 
-#: admin/class-mcp-admin-connections.php:2342
+#: admin/class-mcp-admin-connections.php:2346
 msgid "Needs public URL"
 msgstr "公開URLが必要"
 
-#: admin/class-mcp-admin-connections.php:2344
+#: admin/class-mcp-admin-connections.php:2348
 msgid "Works locally"
 msgstr "ローカルで動作"
 
-#: admin/class-mcp-admin-connections.php:2393
+#: admin/class-mcp-admin-connections.php:2397
 msgid "Connected apps"
 msgstr "接続済みアプリ"
 
-#: admin/class-mcp-admin-connections.php:2406
+#: admin/class-mcp-admin-connections.php:2410
 msgid "Name"
 msgstr "名前"
 
-#: admin/class-mcp-admin-connections.php:2407
-msgid "Type"
-msgstr "種類"
-
-#: admin/class-mcp-admin-connections.php:2408
+#: admin/class-mcp-admin-connections.php:2411
 msgid "Access"
 msgstr "アクセス"
 
-#: admin/class-mcp-admin-connections.php:2410
+#: admin/class-mcp-admin-connections.php:2413
 msgid "Last used"
 msgstr "最終使用"
 
-#: admin/class-mcp-admin-connections.php:2430
+#: admin/class-mcp-admin-connections.php:2432
 msgid "Revoke this key? Any client using it will lose access."
 msgstr ""
 "このキーを無効化しますか？これを使用しているクライアントはアクセスできなくな"
 "ります。"
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2440
+#: admin/class-mcp-admin-connections.php:2442
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · %2$s が承認"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2443
+#: admin/class-mcp-admin-connections.php:2445
 #, php-format
 msgid "approved by %s"
 msgstr "%s が承認"
 
-#: admin/class-mcp-admin-connections.php:2449
-msgid "OAuth"
-msgstr "OAuth"
-
-#: admin/class-mcp-admin-connections.php:2457
+#: admin/class-mcp-admin-connections.php:2458
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "この接続を無効化しますか？アプリは直ちにアクセスできなくなります。"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2483
+#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:725
 #, php-format
 msgid "%s ago"
 msgstr "%s前"
@@ -2407,7 +2365,7 @@ msgid "Access for <strong>%s</strong>"
 msgstr "<strong>%s</strong> のアクセス"
 
 #: admin/class-mcp-admin-connections.php:2516
-#: admin/class-mcp-admin-settings.php:152 admin/class-mcp-admin.php:305
+#: admin/class-mcp-admin-settings.php:151 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -2510,107 +2468,97 @@ msgid ""
 msgstr ""
 "監査ログを利用できません。プラグインを無効化してから再度有効化してください。"
 
-#: admin/class-mcp-admin-logs.php:35
-msgid ""
-"Structured log of all MCP tool calls, errors, and auth events. Auto-pruned "
-"after 30 days."
-msgstr ""
-"すべての MCP ツール呼び出し、エラー、認証イベントの構造化ログです。30 日後に"
-"自動的に削除されます。"
+#: admin/class-mcp-admin-logs.php:37
+msgid "Auto-pruned after 30 days."
+msgstr "30 日後に自動的に削除されます。"
 
-#: admin/class-mcp-admin-logs.php:36
+#: admin/class-mcp-admin-logs.php:38
 msgid "Clear all audit log entries? This cannot be undone."
 msgstr "すべての監査ログエントリを消去しますか？この操作は取り消せません。"
 
-#: admin/class-mcp-admin-logs.php:36
+#: admin/class-mcp-admin-logs.php:38
 msgid "Really sure? Every audit log entry will be deleted."
 msgstr "本当によろしいですか？監査ログのすべてのエントリが削除されます。"
 
 #. translators: %s: total number of log entries
-#: admin/class-mcp-admin-logs.php:39
+#: admin/class-mcp-admin-logs.php:41
 #, php-format
 msgid "%s entries total"
 msgstr "合計 %s 件"
 
-#: admin/class-mcp-admin-logs.php:42
+#: admin/class-mcp-admin-logs.php:44
 msgid "Clear All Logs"
 msgstr "すべてのログを消去"
 
-#: admin/class-mcp-admin-logs.php:49 admin/class-mcp-admin-logs.php:87
+#: admin/class-mcp-admin-logs.php:51
 msgid "Event"
 msgstr "イベント"
 
-#: admin/class-mcp-admin-logs.php:51
+#: admin/class-mcp-admin-logs.php:53
 msgid "All events"
 msgstr "すべてのイベント"
 
-#: admin/class-mcp-admin-logs.php:58
+#: admin/class-mcp-admin-logs.php:60
 msgid "e.g. wp_list_posts"
 msgstr "例: wp_list_posts"
 
-#: admin/class-mcp-admin-logs.php:60
+#: admin/class-mcp-admin-logs.php:62
 msgid "From"
 msgstr "開始日"
 
-#: admin/class-mcp-admin-logs.php:63
+#: admin/class-mcp-admin-logs.php:65
 msgid "To"
 msgstr "終了日"
 
-#: admin/class-mcp-admin-logs.php:66
+#: admin/class-mcp-admin-logs.php:68
 msgid "Per page"
 msgstr "ページあたり"
 
-#: admin/class-mcp-admin-logs.php:75
+#: admin/class-mcp-admin-logs.php:77
 msgid "Reset"
 msgstr "リセット"
 
-#: admin/class-mcp-admin-logs.php:80
+#: admin/class-mcp-admin-logs.php:82
 msgid "No log entries found."
 msgstr "ログエントリが見つかりません。"
 
-#: admin/class-mcp-admin-logs.php:85
+#: admin/class-mcp-admin-logs.php:87
 msgid "Timestamp"
 msgstr "タイムスタンプ"
 
-#: admin/class-mcp-admin-logs.php:90
+#: admin/class-mcp-admin-logs.php:91
 msgid "IP"
 msgstr "IP"
 
-#: admin/class-mcp-admin-logs.php:105
+#: admin/class-mcp-admin-logs.php:106
 msgid "Show details"
 msgstr "詳細を表示"
 
-#: admin/class-mcp-admin-settings.php:18
-msgid ""
-"How the server behaves, how much it remembers, and how far an agent may "
-"reach."
-msgstr "サーバーの動作、記憶する内容、エージェントが及ぶ範囲を設定します。"
-
-#: admin/class-mcp-admin-settings.php:23
+#: admin/class-mcp-admin-settings.php:22
 msgid "General"
 msgstr "一般"
 
-#: admin/class-mcp-admin-settings.php:24
+#: admin/class-mcp-admin-settings.php:23
 msgid "Server switch, safety gate and request limits."
 msgstr "サーバーのスイッチ、安全ゲート、リクエスト制限。"
 
-#: admin/class-mcp-admin-settings.php:27
+#: admin/class-mcp-admin-settings.php:26
 msgid "MCP Server"
 msgstr "MCP サーバー"
 
-#: admin/class-mcp-admin-settings.php:27
+#: admin/class-mcp-admin-settings.php:26
 msgid "When off, every MCP request is rejected."
 msgstr "オフの場合、すべての MCP リクエストが拒否されます。"
 
-#: admin/class-mcp-admin-settings.php:28
+#: admin/class-mcp-admin-settings.php:27
 msgid "Recommended"
 msgstr "推奨"
 
-#: admin/class-mcp-admin-settings.php:28
+#: admin/class-mcp-admin-settings.php:27
 msgid "Safe Mode"
 msgstr "セーフモード"
 
-#: admin/class-mcp-admin-settings.php:28
+#: admin/class-mcp-admin-settings.php:27
 msgid ""
 "Tools marked as destructive (delete, drop, WP-CLI write commands, etc.) "
 "require <code>confirm: true</code> in the request."
@@ -2618,35 +2566,35 @@ msgstr ""
 "破壊的とマークされたツール（削除、drop、WP-CLI の書き込みコマンドなど）は、リ"
 "クエストに <code>confirm: true</code> が必要です。"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:28
 msgid "Rate Limit"
 msgstr "レート制限"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:28
 msgid "requests per minute, per key"
 msgstr "キーごとの 1 分あたりのリクエスト数"
 
-#: admin/class-mcp-admin-settings.php:30
-msgid "Log all tool calls to <code>debug.log</code>"
-msgstr "すべてのツール呼び出しを <code>debug.log</code> に記録する"
+#: admin/class-mcp-admin-settings.php:29
+msgid "Log all tool calls to <code>debug.log</code>."
+msgstr "すべてのツール呼び出しを <code>debug.log</code> に記録する。"
 
-#: admin/class-mcp-admin-settings.php:30
+#: admin/class-mcp-admin-settings.php:29
 msgid "Request Logging"
 msgstr "リクエストのログ記録"
 
-#: admin/class-mcp-admin-settings.php:30
+#: admin/class-mcp-admin-settings.php:29
 msgid "The audit log in Logs is always on."
 msgstr "ログ画面の監査ログは常に有効です。"
 
-#: admin/class-mcp-admin-settings.php:36
+#: admin/class-mcp-admin-settings.php:35
 msgid "Browser sign-in"
 msgstr "ブラウザーサインイン"
 
-#: admin/class-mcp-admin-settings.php:39
+#: admin/class-mcp-admin-settings.php:38
 msgid "Let apps sign in through the browser (OAuth)"
 msgstr "アプリにブラウザー経由のサインインを許可する（OAuth）"
 
-#: admin/class-mcp-admin-settings.php:39
+#: admin/class-mcp-admin-settings.php:38
 msgid ""
 "Used by every app that connects without an API key: Claude Code, Codex, "
 "Cursor, VS Code, claude.ai, ChatGPT and more. Exposes public OAuth "
@@ -2659,27 +2607,29 @@ msgstr ""
 "の公開エンドポイントを公開しますが、管理者がブラウザーで承認するまで何も付与"
 "されません。アプリを接続すると「接続」タブがこれをオンにします。"
 
-#. translators: %s: comma-separated list of host names
-#: admin/class-mcp-admin-settings.php:42
-#, php-format
+#: admin/class-mcp-admin-settings.php:39
 msgid ""
 "Anyone can start a connection request, so the site only sends approval back "
-"to %s, and to localhost for command-line tools. Turning this off accepts any "
-"https address."
+"to known AI apps, and to localhost for command-line tools. Turning this off "
+"accepts any https address."
 msgstr ""
-"接続リクエストは誰でも開始できるため、このサイトは承認結果を %s と、コマンド"
-"ラインツール用の localhost にのみ返します。オフにすると任意の https アドレス"
-"を受け付けます。"
+"接続リクエストは誰でも開始できるため、このサイトは承認結果を既知の AI アプリ"
+"と、コマンドラインツール用の localhost にのみ返します。オフにすると任意の "
+"https アドレスを受け付けます。"
 
-#: admin/class-mcp-admin-settings.php:45
+#: admin/class-mcp-admin-settings.php:40
 msgid "Only allow connections from known AI apps (recommended)"
 msgstr "既知の AI アプリからの接続のみ許可する（推奨）"
 
-#: admin/class-mcp-admin-settings.php:48
+#: admin/class-mcp-admin-settings.php:44
+msgid "Allowed AI app hosts"
+msgstr "許可されている AI アプリのホスト"
+
+#: admin/class-mcp-admin-settings.php:47
 msgid "Additional allowed hosts"
 msgstr "追加で許可するホスト"
 
-#: admin/class-mcp-admin-settings.php:50
+#: admin/class-mcp-admin-settings.php:49
 msgid ""
 "One host name per line, for tools such as n8n or a self-hosted client. "
 "Subdomains are included."
@@ -2687,15 +2637,15 @@ msgstr ""
 "1 行に 1 つのホスト名を入力します（n8n や自己ホスト型クライアントなど）。サブ"
 "ドメインも含まれます。"
 
-#: admin/class-mcp-admin-settings.php:59
+#: admin/class-mcp-admin-settings.php:58
 msgid "Undo & Checkpoints"
 msgstr "取り消しとチェックポイント"
 
-#: admin/class-mcp-admin-settings.php:60
+#: admin/class-mcp-admin-settings.php:59
 msgid "What gets remembered so any change can be rolled back."
 msgstr "あらゆる変更を元に戻せるよう、何を記憶するかを設定します。"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:62
 msgid ""
 "Lets changes made through MCP be undone from the Activity tab. Disabling "
 "stops new entries from being captured; existing history is kept until it "
@@ -2705,31 +2655,31 @@ msgstr ""
 "無効にすると新しいエントリの記録は停止しますが、既存の履歴は期限が切れるまで"
 "保持されます。"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:62
 msgid "Undo Journal"
 msgstr "取り消しジャーナル"
 
-#: admin/class-mcp-admin-settings.php:64
+#: admin/class-mcp-admin-settings.php:63
 msgid "Undo Retention"
 msgstr "取り消し履歴の保持"
 
-#: admin/class-mcp-admin-settings.php:64
+#: admin/class-mcp-admin-settings.php:63
 msgid "days to keep undo history"
 msgstr "取り消し履歴を保持する日数"
 
-#: admin/class-mcp-admin-settings.php:65
+#: admin/class-mcp-admin-settings.php:64
 msgid "Checkpoint Limit"
 msgstr "チェックポイントの上限"
 
-#: admin/class-mcp-admin-settings.php:65
+#: admin/class-mcp-admin-settings.php:64
 msgid "checkpoints to keep"
 msgstr "保持するチェックポイント数"
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:65
 msgid "Auto-checkpoint before mutating WP-CLI commands"
 msgstr "変更を伴う WP-CLI コマンドの前に自動でチェックポイントを作成する"
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:65
 msgid ""
 "Takes a full-database checkpoint before running a WP-CLI command that is not "
 "read-only, so it can be rolled back even if the command itself cannot be "
@@ -2739,11 +2689,11 @@ msgstr ""
 "ポイントを作成するため、コマンド自体が取り消せない場合でもロールバックできま"
 "す。"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:66
 msgid "Auto-checkpoint before plugin & theme updates"
 msgstr "プラグイン・テーマ更新前の自動チェックポイント"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:66
 msgid ""
 "Takes a full-database checkpoint before plugin or theme updates, so database "
 "migrations run by an update can be rolled back. The old files are separately "
@@ -2753,19 +2703,19 @@ msgstr ""
 "によるデータベース移行をロールバックできるようにします。旧ファイルは取り消し"
 "用に更新ごとに別途バックアップされます。"
 
-#: admin/class-mcp-admin-settings.php:73
+#: admin/class-mcp-admin-settings.php:72
 msgid "WordPress Abilities API"
 msgstr "WordPress Abilities API"
 
-#: admin/class-mcp-admin-settings.php:75
+#: admin/class-mcp-admin-settings.php:74
 msgid "Share tools with WordPress' own Abilities API, in both directions."
 msgstr "WordPress 標準の Abilities API と双方向でツールを共有します。"
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:77
 msgid "Expose tools as WordPress Abilities"
 msgstr "ツールを WordPress Abilities として公開"
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:77
 msgid ""
 "Registers every allowed tool as a cowboy-mcp/* ability so WP-CLI, the REST "
 "API, MCP adapters and AI agents can call it — with Cowboy's safe mode, audit "
@@ -2775,7 +2725,7 @@ msgstr ""
 "API、MCP アダプター、AI エージェントから呼び出せるようにします。Cowboy のセー"
 "フモード、監査ログ、取り消しはそのまま適用されます。"
 
-#: admin/class-mcp-admin-settings.php:79
+#: admin/class-mcp-admin-settings.php:78
 msgid ""
 "Shows abilities registered by other plugins as tools in the abilities "
 "category. They run their own permission checks and are not undoable."
@@ -2783,27 +2733,27 @@ msgstr ""
 "他のプラグインが登録した abilities を abilities カテゴリーのツールとして表示"
 "します。各 ability は独自の権限チェックを行い、取り消しはできません。"
 
-#: admin/class-mcp-admin-settings.php:79
+#: admin/class-mcp-admin-settings.php:78
 msgid "Use abilities from other plugins"
 msgstr "他のプラグインの abilities を利用"
 
-#: admin/class-mcp-admin-settings.php:83
+#: admin/class-mcp-admin-settings.php:82
 msgid "WordPress Abilities API requires WordPress 6.9 or newer."
 msgstr "WordPress Abilities API には WordPress 6.9 以降が必要です。"
 
-#: admin/class-mcp-admin-settings.php:90
+#: admin/class-mcp-admin-settings.php:89
 msgid "Power Mode"
 msgstr "パワーモード"
 
-#: admin/class-mcp-admin-settings.php:91
+#: admin/class-mcp-admin-settings.php:90
 msgid "advanced · off by default"
 msgstr "上級者向け · デフォルトはオフ"
 
-#: admin/class-mcp-admin-settings.php:95
+#: admin/class-mcp-admin-settings.php:94
 msgid "Unlock advanced operations"
 msgstr "高度な操作を解放する"
 
-#: admin/class-mcp-admin-settings.php:98
+#: admin/class-mcp-admin-settings.php:97
 msgid ""
 "Power mode gives your AI agent the reach of a senior developer with server "
 "access: WP-CLI <code>eval</code> and <code>shell</code>, schema-changing "
@@ -2819,7 +2769,7 @@ msgstr ""
 "す。監査ログ、取り消しジャーナル、WP-CLI 書き込み前の自動チェックポイントはす"
 "べて有効のままです。"
 
-#: admin/class-mcp-admin-settings.php:104
+#: admin/class-mcp-admin-settings.php:103
 msgid ""
 "<strong>Potential risk:</strong> with these limits lifted, anyone holding an "
 "API key can run code on this server. Turn it on for sites you control, with "
@@ -2829,118 +2779,113 @@ msgstr ""
 "もがこのサーバーでコードを実行できます。自分が管理するサイトで、信頼できる認"
 "証情報とともにオンにし、作業が終わったら再びオフにしてください。"
 
-#: admin/class-mcp-admin-settings.php:110
+#: admin/class-mcp-admin-settings.php:109
 msgid "What you gain"
 msgstr "できるようになること"
 
-#: admin/class-mcp-admin-settings.php:112
+#: admin/class-mcp-admin-settings.php:111
 msgid "Fix a fatal or run a one-off migration from the agent"
 msgstr ""
 "エージェントから致命的エラーを修正したり、単発のマイグレーションを実行する"
 
-#: admin/class-mcp-admin-settings.php:113
+#: admin/class-mcp-admin-settings.php:112
 msgid "Alter tables and clean up orphaned data"
 msgstr "テーブルを変更し、孤立したデータを整理する"
 
-#: admin/class-mcp-admin-settings.php:114
+#: admin/class-mcp-admin-settings.php:113
 msgid "Ship must-use plugins and edit any install file"
 msgstr "must-use プラグインを配置し、インストール内の任意のファイルを編集する"
 
-#: admin/class-mcp-admin-settings.php:115
+#: admin/class-mcp-admin-settings.php:114
 msgid "Reach local, staging, and Docker-sibling services"
 msgstr "ローカル、ステージング、Docker の隣接サービスにアクセスする"
 
-#: admin/class-mcp-admin-settings.php:116
+#: admin/class-mcp-admin-settings.php:115
 msgid "Create administrators and reset passwords"
 msgstr "管理者を作成し、パスワードをリセットする"
 
-#: admin/class-mcp-admin-settings.php:120
+#: admin/class-mcp-admin-settings.php:119
 msgid "Potential risks"
 msgstr "潜在的なリスク"
 
-#: admin/class-mcp-admin-settings.php:122
+#: admin/class-mcp-admin-settings.php:121
 msgid "<code>eval</code> / <code>shell</code> via WP-CLI"
 msgstr "WP-CLI 経由の <code>eval</code> / <code>shell</code>"
 
-#: admin/class-mcp-admin-settings.php:123
+#: admin/class-mcp-admin-settings.php:122
 msgid "Schema-changing and destructive SQL"
 msgstr "スキーマを変更する SQL や破壊的な SQL"
 
-#: admin/class-mcp-admin-settings.php:124
+#: admin/class-mcp-admin-settings.php:123
 msgid "Writing files anywhere"
 msgstr "任意の場所へのファイル書き込み"
 
-#: admin/class-mcp-admin-settings.php:125
+#: admin/class-mcp-admin-settings.php:124
 msgid "Requests to internal addresses"
 msgstr "内部アドレスへのリクエスト"
 
-#: admin/class-mcp-admin-settings.php:126
+#: admin/class-mcp-admin-settings.php:125
 msgid "Granting admin roles and setting passwords"
 msgstr "管理者権限の付与とパスワードの設定"
 
-#: admin/class-mcp-admin-settings.php:130
+#: admin/class-mcp-admin-settings.php:129
 msgid "Always stays protected"
 msgstr "常に保護されるもの"
 
-#: admin/class-mcp-admin-settings.php:132
+#: admin/class-mcp-admin-settings.php:131
 msgid "Your MCP API keys"
 msgstr "MCP の API キー"
 
-#: admin/class-mcp-admin-settings.php:133
+#: admin/class-mcp-admin-settings.php:132
 msgid "The plugin's own settings"
 msgstr "プラグイン自体の設定"
 
-#: admin/class-mcp-admin-settings.php:134
+#: admin/class-mcp-admin-settings.php:133
 msgid "Self-delete and last-admin guards"
 msgstr "自己削除と最後の管理者に対する保護"
 
-#: admin/class-mcp-admin-settings.php:135
+#: admin/class-mcp-admin-settings.php:134
 msgid "Secret redaction in results"
 msgstr "結果内の機密情報のマスク"
 
-#: admin/class-mcp-admin-settings.php:142
-#: admin/class-mcp-admin-settings.php:181
+#: admin/class-mcp-admin-settings.php:141
+#: admin/class-mcp-admin-settings.php:180
 msgid "Off"
 msgstr "オフ"
 
-#: admin/class-mcp-admin-settings.php:142
-#: admin/class-mcp-admin-settings.php:181
+#: admin/class-mcp-admin-settings.php:141
+#: admin/class-mcp-admin-settings.php:180
 msgid "On"
 msgstr "オン"
 
 #. translators: %s: this site's host name, e.g. example.com
-#: admin/class-mcp-admin-settings.php:147
+#: admin/class-mcp-admin-settings.php:146
 #, php-format
 msgid "Type %s to turn on Power mode."
 msgstr "パワーモードを有効にするには %s と入力してください。"
 
-#: admin/class-mcp-admin-settings.php:151
+#: admin/class-mcp-admin-settings.php:150
 msgid "Turn on"
 msgstr "オンにする"
 
-#: admin/class-mcp-admin-settings.php:154
+#: admin/class-mcp-admin-settings.php:153
 msgid "It takes effect when you save."
 msgstr "保存すると反映されます。"
 
-#: admin/class-mcp-admin-settings.php:159
-#: admin/class-mcp-admin-settings.php:160
-msgid "No unsaved changes"
-msgstr "未保存の変更はありません"
-
-#: admin/class-mcp-admin-settings.php:159
+#: admin/class-mcp-admin-settings.php:158
 msgid "You have unsaved changes"
 msgstr "未保存の変更があります"
 
-#: admin/class-mcp-admin-settings.php:161
+#: admin/class-mcp-admin-settings.php:160
 msgid "Discard"
 msgstr "破棄"
 
-#: admin/class-mcp-admin-settings.php:162
+#: admin/class-mcp-admin-settings.php:161
 msgid "Save Settings"
 msgstr "設定を保存"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:727
+#: admin/class-mcp-admin.php:748
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3226,97 +3171,97 @@ msgstr ""
 msgid "Checkpoint deleted."
 msgstr "チェックポイントを削除しました。"
 
-#: admin/class-mcp-admin.php:716
+#: admin/class-mcp-admin.php:737
 msgid "Connections"
 msgstr "接続"
 
-#: admin/class-mcp-admin.php:717
+#: admin/class-mcp-admin.php:738
 msgid "Activity"
 msgstr "アクティビティ"
 
-#: admin/class-mcp-admin.php:718
+#: admin/class-mcp-admin.php:739
 msgid "Logs"
 msgstr "ログ"
 
-#: admin/class-mcp-admin.php:719
+#: admin/class-mcp-admin.php:740
 msgid "Settings"
 msgstr "設定"
 
-#: admin/class-mcp-admin.php:720
+#: admin/class-mcp-admin.php:741
 msgid "About"
 msgstr "概要"
 
-#: admin/class-mcp-admin.php:732
+#: admin/class-mcp-admin.php:753
 msgid "Cowboy MCP sections"
 msgstr "Cowboy MCP のセクション"
 
-#: admin/class-mcp-admin.php:777
+#: admin/class-mcp-admin.php:798
 msgid "Power mode is on. Open Power mode settings."
 msgstr "パワーモードはオンです。パワーモードの設定を開きます。"
 
-#: admin/class-mcp-admin.php:777
+#: admin/class-mcp-admin.php:798
 msgid "Power mode on"
 msgstr "パワーモード オン"
 
-#: admin/class-mcp-admin.php:779
+#: admin/class-mcp-admin.php:800
 msgid "Power mode is off. Open Power mode settings."
 msgstr "パワーモードはオフです。パワーモードの設定を開きます。"
 
-#: admin/class-mcp-admin.php:779
+#: admin/class-mcp-admin.php:800
 msgid "Power mode off"
 msgstr "パワーモード オフ"
 
-#: admin/class-mcp-admin.php:782
+#: admin/class-mcp-admin.php:803
 msgid "Safe mode off"
 msgstr "セーフモード オフ"
 
-#: admin/class-mcp-admin.php:805
+#: admin/class-mcp-admin.php:826
 msgid "Every request from AI apps is rejected."
 msgstr "AIアプリからのリクエストはすべて拒否されます。"
 
-#: admin/class-mcp-admin.php:805
+#: admin/class-mcp-admin.php:826
 msgid "MCP server is off."
 msgstr "MCP サーバーはオフです。"
 
-#: admin/class-mcp-admin.php:806
+#: admin/class-mcp-admin.php:827
 msgid "Turn on in Settings"
 msgstr "設定でオンにする"
 
-#: admin/class-mcp-admin.php:834
+#: admin/class-mcp-admin.php:855
 msgid "Pagination"
 msgstr "ページ送り"
 
-#: admin/class-mcp-admin.php:835
+#: admin/class-mcp-admin.php:856
 msgid "Previous"
 msgstr "前へ"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:838
+#: admin/class-mcp-admin.php:859
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "%2$d ページ中 %1$d ページ目"
 
-#: admin/class-mcp-admin.php:840
+#: admin/class-mcp-admin.php:861
 msgid "Next"
 msgstr "次へ"
 
-#: admin/class-mcp-admin.php:849
+#: admin/class-mcp-admin.php:870
 msgid "Project home, guides, and news."
 msgstr "プロジェクトのホーム、ガイド、ニュース。"
 
-#: admin/class-mcp-admin.php:849
+#: admin/class-mcp-admin.php:870
 msgid "Website"
 msgstr "ウェブサイト"
 
-#: admin/class-mcp-admin.php:850
+#: admin/class-mcp-admin.php:871
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:850
+#: admin/class-mcp-admin.php:871
 msgid "Source, issues & releases."
 msgstr "ソースコード、課題、リリース。"
 
-#: admin/class-mcp-admin.php:851
+#: admin/class-mcp-admin.php:872
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3324,11 +3269,11 @@ msgstr ""
 "WordPress.org のサポートフォーラムで質問してください。接続診断のレポートを貼"
 "り付けると、より早く回答が得られます。"
 
-#: admin/class-mcp-admin.php:851
+#: admin/class-mcp-admin.php:872
 msgid "Get help"
 msgstr "サポートを受ける"
 
-#: admin/class-mcp-admin.php:852
+#: admin/class-mcp-admin.php:873
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3336,12 +3281,12 @@ msgstr ""
 "Cowboy MCP は便利ですか？WordPress.org にレビューを投稿すると、他のサイト所有"
 "者がこのプラグインを見つけやすくなります。"
 
-#: admin/class-mcp-admin.php:852 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:873 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "レビューを書く"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:860
+#: admin/class-mcp-admin.php:881
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "

@@ -15,7 +15,6 @@ class Cowboy_MCP_Admin_Settings {
             $host .= ':' . $port;
         }
         ?>
-        <p class="cmcp-lede"><?php esc_html_e( 'How the server behaves, how much it remembers, and how far an agent may reach.', 'cowboy-mcp' ); ?></p>
         <form method="post" class="cmcp-settings cmcp-settings-form">
             <?php wp_nonce_field( 'cowboy_mcp_save_settings' ); ?>
 
@@ -27,7 +26,7 @@ class Cowboy_MCP_Admin_Settings {
                     self::switch_row( 'cmcp-enabled', 'cowboy_mcp_enabled', $on( 'enabled', true ), __( 'MCP Server', 'cowboy-mcp' ), esc_html__( 'When off, every MCP request is rejected.', 'cowboy-mcp' ) );
                     self::switch_row( 'cmcp-safe-mode', 'cowboy_mcp_safe_mode', $on( 'safe_mode', true ), __( 'Safe Mode', 'cowboy-mcp' ), __( 'Tools marked as destructive (delete, drop, WP-CLI write commands, etc.) require <code>confirm: true</code> in the request.', 'cowboy-mcp' ), __( 'Recommended', 'cowboy-mcp' ) );
                     self::number_row( 'cmcp-rate-limit', 'cowboy_mcp_rate_limit', (int) ( $s['rate_limit'] ?? 120 ), 10, 1000, __( 'Rate Limit', 'cowboy-mcp' ), __( 'requests per minute, per key', 'cowboy-mcp' ) );
-                    self::switch_row( 'cmcp-log-requests', 'cowboy_mcp_log_requests', $on( 'log_requests', false ), __( 'Request Logging', 'cowboy-mcp' ), __( 'Log all tool calls to <code>debug.log</code>', 'cowboy-mcp' ) . ' ' . esc_html__( 'The audit log in Logs is always on.', 'cowboy-mcp' ) );
+                    self::switch_row( 'cmcp-log-requests', 'cowboy_mcp_log_requests', $on( 'log_requests', false ), __( 'Request Logging', 'cowboy-mcp' ), __( 'Log all tool calls to <code>debug.log</code>.', 'cowboy-mcp' ) . ' ' . esc_html__( 'The audit log in Logs is always on.', 'cowboy-mcp' ) );
                     ?>
                 </div>
             </section>
@@ -37,14 +36,14 @@ class Cowboy_MCP_Admin_Settings {
                 <div class="cmcp-card">
                     <?php
                     self::switch_row( 'cmcp-oauth', 'cowboy_mcp_oauth_enabled', $on( 'oauth_enabled', false ), __( 'Let apps sign in through the browser (OAuth)', 'cowboy-mcp' ), __( 'Used by every app that connects without an API key: Claude Code, Codex, Cursor, VS Code, claude.ai, ChatGPT and more. Exposes public OAuth discovery, registration and token endpoints; nothing is granted until an administrator approves in the browser. The Connections tab turns this on when you connect an app.', 'cowboy-mcp' ) );
-                    $hosts_desc = sprintf(
-                        /* translators: %s: comma-separated list of host names */
-                        esc_html__( 'Anyone can start a connection request, so the site only sends approval back to %s, and to localhost for command-line tools. Turning this off accepts any https address.', 'cowboy-mcp' ),
-                        esc_html( implode( ', ', Cowboy_MCP_OAuth::DEFAULT_REDIRECT_HOSTS ) )
-                    );
+                    $hosts_desc = esc_html__( 'Anyone can start a connection request, so the site only sends approval back to known AI apps, and to localhost for command-line tools. Turning this off accepts any https address.', 'cowboy-mcp' );
                     self::switch_row( 'cmcp-allowlist', 'cowboy_mcp_oauth_redirect_allowlist', $on( 'oauth_redirect_allowlist', true ), __( 'Only allow connections from known AI apps (recommended)', 'cowboy-mcp' ), $hosts_desc, '', static function () {
                         ?>
                         <div class="cmcp-nested">
+                            <details class="cmcp-hosts">
+                                <summary><?php esc_html_e( 'Allowed AI app hosts', 'cowboy-mcp' ); ?></summary>
+                                <p class="cmcp-desc"><?php echo esc_html( implode( ', ', Cowboy_MCP_OAuth::DEFAULT_REDIRECT_HOSTS ) ); ?></p>
+                            </details>
                             <label for="cowboy_mcp_oauth_extra_redirect_hosts"><?php esc_html_e( 'Additional allowed hosts', 'cowboy-mcp' ); ?></label>
                             <textarea id="cowboy_mcp_oauth_extra_redirect_hosts" name="cowboy_mcp_oauth_extra_redirect_hosts" rows="2" class="cmcp-input" placeholder="n8n.example.com"><?php echo esc_textarea( implode( "\n", Cowboy_MCP_OAuth::extra_redirect_hosts() ) ); ?></textarea>
                             <p class="cmcp-desc"><?php esc_html_e( 'One host name per line, for tools such as n8n or a self-hosted client. Subdomains are included.', 'cowboy-mcp' ); ?></p>
@@ -156,8 +155,8 @@ class Cowboy_MCP_Admin_Settings {
                 </div>
             </section>
 
-            <div class="cmcp-savebar" data-clean="<?php esc_attr_e( 'No unsaved changes', 'cowboy-mcp' ); ?>" data-dirty="<?php esc_attr_e( 'You have unsaved changes', 'cowboy-mcp' ); ?>">
-                <span class="cmcp-savebar-msg" aria-live="polite"><?php esc_html_e( 'No unsaved changes', 'cowboy-mcp' ); ?></span>
+            <div class="cmcp-savebar" data-dirty="<?php esc_attr_e( 'You have unsaved changes', 'cowboy-mcp' ); ?>">
+                <span class="cmcp-savebar-msg" aria-live="polite"></span>
                 <button type="button" class="cmcp-btn cmcp-btn--ghost" data-cmcp-discard hidden><?php esc_html_e( 'Discard', 'cowboy-mcp' ); ?></button>
                 <button type="submit" name="cowboy_mcp_save_settings" value="1" class="cmcp-btn cmcp-btn--primary"><?php esc_html_e( 'Save Settings', 'cowboy-mcp' ); ?></button>
             </div>

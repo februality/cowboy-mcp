@@ -296,6 +296,10 @@ class Cowboy_MCP_Tools {
                 'arguments' => $inner_args,
             ] );
             Cowboy_MCP_Audit_Log::set_result( $log_id, self::result_status( $result ) );
+            if ( is_wp_error( $result ) ) {
+                // Refused before the inner tool logged a row of its own (unknown tool, bad arguments): say why here.
+                Cowboy_MCP_Audit_Log::add_detail( $log_id, [ 'error' => $result->get_error_message() ] );
+            }
             return $result;
         }
 
@@ -306,6 +310,7 @@ class Cowboy_MCP_Tools {
             if ( is_wp_error( $result ) ) {
                 self::mcp_log( 'tool_error', [ 'tool' => 'cowboy_discover', 'error' => $result->get_error_message() ] );
                 Cowboy_MCP_Audit_Log::set_result( $log_id, 'error' );
+                Cowboy_MCP_Audit_Log::add_detail( $log_id, [ 'error' => $result->get_error_message() ] );
                 return $result;
             }
             Cowboy_MCP_Audit_Log::set_result( $log_id, 'success' );
@@ -516,6 +521,7 @@ class Cowboy_MCP_Tools {
             }
             self::mcp_log( 'tool_exception', [ 'tool' => $name, 'exception' => $e->getMessage() ] );
             Cowboy_MCP_Audit_Log::set_result( $log_id, 'exception' );
+            Cowboy_MCP_Audit_Log::add_detail( $log_id, [ 'exception' => $e->getMessage() ] );
             return [
                 'content' => [
                     [ 'type' => 'text', 'text' => 'Exception: ' . $e->getMessage() ],
@@ -814,6 +820,7 @@ class Cowboy_MCP_Tools {
     private static function tool_error_result( string $name, WP_Error $error, ?int $log_id ): array {
         self::mcp_log( 'tool_error', [ 'tool' => $name, 'error' => $error->get_error_message() ] );
         Cowboy_MCP_Audit_Log::set_result( $log_id, 'error' );
+        Cowboy_MCP_Audit_Log::add_detail( $log_id, [ 'error' => $error->get_error_message() ] ); // the row the Logs tab shows
 
         // Enhanced error response with suggestions.
         $suggestion = $error->get_error_data()['suggestion']

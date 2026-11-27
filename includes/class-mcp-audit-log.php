@@ -77,12 +77,18 @@ class Cowboy_MCP_Audit_Log {
 	 * Log an event to the audit table.
 	 *
 	 * @param string $event  Event name (e.g. 'tool_call', 'auth_invalid_key').
-	 * @param array  $context Contextual data — supports keys: key_id, key_label, tool, args, result_status, session_id, ip.
+	 * @param array  $context Contextual data — supports keys: key_id, key_label, tool, args, result_status, session_id, ip,
+	 *                        plus the detail keys in DETAIL_KEYS, which are stored inside args (the gateway's inner tool,
+	 *                        an error or exception message) so the Logs tab can show them.
 	 */
 	public static function log( string $event, array $context = [] ): ?int {
 		global $wpdb;
 
-		$args = $context['args'] ?? null;
+		$args   = $context['args'] ?? null;
+		$detail = array_filter( array_intersect_key( $context, array_flip( self::DETAIL_KEYS ) ), static fn( $v ) => is_scalar( $v ) && '' !== (string) $v );
+		if ( $detail ) {
+			$args = is_array( $args ) ? $args + $detail : ( null === $args ? $detail : $args );
+		}
 		if ( is_array( $args ) ) {
 			$args = self::redact_sensitive( $args );
 			$args = wp_json_encode( $args, JSON_UNESCAPED_SLASHES );
@@ -111,6 +117,29 @@ class Cowboy_MCP_Audit_Log {
 		}
 
 		return (int) $wpdb->insert_id;
+	}
+
+	/** Context keys log() keeps in args: they say which tool a gateway call ran and why a call failed. */
+	const DETAIL_KEYS = [ 'inner_tool', 'error', 'exception' ];
+
+	/**
+	 * Add detail keys (DETAIL_KEYS only) to an existing row's args, e.g. the error message on the
+	 * tool_call row of a call that failed. Redacted like log(); existing keys are kept.
+	 */
+	public static function add_detail( ?int $id, array $detail ): void {
+		global $wpdb;
+		$detail = array_filter( array_intersect_key( $detail, array_flip( self::DETAIL_KEYS ) ), static fn( $v ) => is_scalar( $v ) && '' !== (string) $v );
+		if ( ! $id || ! $detail ) {
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$raw  = $wpdb->get_var( $wpdb->prepare( 'SELECT args FROM %i WHERE id = %d', self::table(), $id ) );
+		$args = is_string( $raw ) && '' !== $raw ? json_decode( $raw, true ) : [];
+		if ( ! is_array( $args ) ) {
+			$args = [ 'args' => (string) $raw ];
+		}
+		$args = self::redact_sensitive( $args + $detail );
+		$wpdb->update( self::table(), [ 'args' => wp_json_encode( $args, JSON_UNESCAPED_SLASHES ) ], [ 'id' => $id ], [ '%s' ], [ '%d' ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
 	}
 
 	/**
@@ -156,6 +185,18 @@ class Cowboy_MCP_Audit_Log {
 			$conditions[] = $wpdb->prepare( 'timestamp <= %s', $filters['date_to'] . ' 23:59:59' );
 		}
 
+		if ( ! empty( $filters['hide_duplicates'] ) ) {
+			// The Logs tab's default view. A failed call writes a tool_call row marked error plus a
+			// tool_error row; every cowboy_run call also writes the inner tool's own row; Doctor runs
+			// write bookkeeping rows. Each stays reachable through the Event / Tool filters.
+			if ( empty( $filters['event'] ) ) {
+				$conditions[] = $wpdb->prepare( 'event <> %s', 'tool_error' );
+				$conditions[] = $wpdb->prepare( 'event NOT LIKE %s', $wpdb->esc_like( 'doctor_' ) . '%' );
+			}
+			if ( empty( $filters['tool'] ) ) {
+				$conditions[] = $wpdb->prepare( 'NOT (tool <=> %s AND result_status <=> %s)', 'cowboy_run', 'success' );
+			}
+		}
 		$where_sql = ! empty( $conditions ) ? 'WHERE ' . implode( ' AND ', $conditions ) : '';
 
 		// Count total.

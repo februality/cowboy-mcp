@@ -923,9 +923,10 @@ class Cowboy_MCP_Doctor {
 					? [ $site . '/.well-known/openid-configuration' ]
 					: [ home_url( '/.well-known/oauth-protected-resource' ), home_url( '/.well-known/oauth-authorization-server' ) ] ),
 				'expect'     => null !== $site ? [ $site . '/.well-known/openid-configuration' => [ 'issuer', $site ] ] : (object) [],
-				// The probes' credential-less POST and root fetches must not look like an app's.
-				'header'     => $oauth_on ? Cowboy_MCP_OAuth_Address::SELF_CHECK_HEADER : '',
-				'marker'     => $oauth_on ? Cowboy_MCP_OAuth_Address::browser_marker() : '',
+				// The probes' credential-less POST and root fetches must not look like an app's: marked
+				// with sign-in off too, or each run logged two auth_missing_header rows (key-only sites).
+				'header'     => Cowboy_MCP_OAuth_Address::SELF_CHECK_HEADER,
+				'marker'     => Cowboy_MCP_OAuth_Address::browser_marker(),
 			],
 			'signin'       => $oauth_on ? self::signin_controls() : null,
 		] );
