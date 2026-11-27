@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 return [
     'tools' => [
-        Cowboy_MCP_Tools::tool( 'wp_batch_execute', '[System] Execute multiple tools sequentially in a single request. Each call runs in order; errors do not stop subsequent calls. Recursive batch calls are not allowed. Max 50 calls per batch.', [
+        Cowboy_MCP_Tools::tool( 'wp_batch_execute', '[System] Execute multiple tools sequentially in a single request. Each call runs in order; errors do not stop subsequent calls. Recursive batch calls are not allowed. Max 50 calls per batch. dry_run: false on the batch reaches each call that does not set its own dry_run.', [
             'calls' => [
                 'type'        => 'array',
                 'description' => 'Array of tool calls to execute sequentially',
@@ -93,6 +93,16 @@ return [
                     if ( $name === 'wp_batch_execute' ) {
                         $results[] = [ 'index' => $i, 'tool' => $name, 'error' => 'Recursive batch not allowed.' ];
                         continue;
+                    }
+
+                    // An explicit false comes only from a caller who means it. A step's own
+                    // value wins, and cowboy_run's step is the tool it carries.
+                    if ( false === ( $a['dry_run'] ?? null ) && is_array( $args ) ) {
+                        if ( 'cowboy_run' !== $name ) {
+                            $args += [ 'dry_run' => false ];
+                        } elseif ( is_array( $args['arguments'] ?? [] ) ) {
+                            $args['arguments'] = (array) ( $args['arguments'] ?? [] ) + [ 'dry_run' => false ];
+                        }
                     }
 
                     $result = Cowboy_MCP_Tools::call_tool([

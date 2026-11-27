@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-26 19:38-0800\n"
+"POT-Creation-Date: 2026-11-26 23:53-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Korean\n"
@@ -180,7 +180,7 @@ msgid "Create checkpoint now"
 msgstr "지금 체크포인트 생성"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2412
+#: admin/class-mcp-admin-connections.php:2416
 msgid "Created"
 msgstr "생성일"
 
@@ -193,7 +193,7 @@ msgid "Size"
 msgstr "크기"
 
 #: admin/class-mcp-admin-activity.php:338
-#: admin/class-mcp-admin-connections.php:2414
+#: admin/class-mcp-admin-connections.php:2418
 msgid "Actions"
 msgstr "작업"
 
@@ -892,7 +892,7 @@ msgstr "%s 열기"
 
 #: admin/class-mcp-admin-connections.php:831
 #: admin/class-mcp-admin-connections.php:884
-#: admin/class-mcp-admin-connections.php:2536
+#: admin/class-mcp-admin-connections.php:2550
 msgid "(opens in a new tab)"
 msgstr "(새 탭에서 열림)"
 
@@ -2005,7 +2005,7 @@ msgid "In a new chat, ask:"
 msgstr "새 채팅에서 물어보세요:"
 
 #: admin/class-mcp-admin-connections.php:1957
-#: admin/class-mcp-admin-connections.php:2384
+#: admin/class-mcp-admin-connections.php:2388
 msgid "Copy"
 msgstr "복사"
 
@@ -2042,7 +2042,7 @@ msgstr "초안만"
 
 #: admin/class-mcp-admin-connections.php:2013
 #: admin/class-mcp-admin-connections.php:2030
-#: admin/class-mcp-admin-connections.php:2044
+#: admin/class-mcp-admin-connections.php:2044 includes/class-mcp-hub.php:224
 msgid "Full access"
 msgstr "전체 액세스"
 
@@ -2051,7 +2051,7 @@ msgstr "전체 액세스"
 msgid "Read-only"
 msgstr "읽기 전용"
 
-#: admin/class-mcp-admin-connections.php:2016 includes/class-mcp-oauth.php:2439
+#: admin/class-mcp-admin-connections.php:2016 includes/class-mcp-oauth.php:2780
 msgid "Access level"
 msgstr "액세스 수준"
 
@@ -2064,7 +2064,8 @@ msgstr ""
 "하거나 라이브 사이트를 변경하지 않습니다."
 
 #. translators: %d: number of tools this credential may call
-#: admin/class-mcp-admin-connections.php:2041
+#. translators: %d: number of tools the connection may use
+#: admin/class-mcp-admin-connections.php:2041 includes/class-mcp-hub.php:228
 #, php-format
 msgid "Custom (%d tools)"
 msgstr "사용자 지정(%d개 도구)"
@@ -2203,147 +2204,157 @@ msgstr ""
 "인이 꺼져 있는 동안 로그인 페이지를 연 앱은 그 플러그인으로 이동해 로그인에 "
 "실패합니다. 앱을 연결하기 전에 브라우저 로그인을 켜세요."
 
-#: admin/class-mcp-admin-connections.php:2273
-#: admin/class-mcp-admin-connections.php:2402
+#: admin/class-mcp-admin-connections.php:2277
+#: admin/class-mcp-admin-connections.php:2406
 msgid "Connect another app"
 msgstr "다른 앱 연결"
 
-#: admin/class-mcp-admin-connections.php:2273
+#: admin/class-mcp-admin-connections.php:2277
 msgid "Connect your first app"
 msgstr "첫 번째 앱 연결"
 
-#: admin/class-mcp-admin-connections.php:2274
+#: admin/class-mcp-admin-connections.php:2278
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr "AI 앱 또는 코딩 도구를 선택하세요 — 설정에는 약 1분이 걸립니다."
 
-#: admin/class-mcp-admin-connections.php:2276
+#: admin/class-mcp-admin-connections.php:2280
 msgid "Close"
 msgstr "닫기"
 
-#: admin/class-mcp-admin-connections.php:2284
+#: admin/class-mcp-admin-connections.php:2288
 msgid "Which app do you want to connect?"
 msgstr "어떤 앱을 연결하시겠습니까?"
 
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:2295
+#: admin/class-mcp-admin-connections.php:2299
 #, php-format
 msgid "Connect %s"
 msgstr "%s 연결"
 
-#: admin/class-mcp-admin-connections.php:2319
+#: admin/class-mcp-admin-connections.php:2323
 msgid "No terminal needed"
 msgstr "터미널 불필요"
 
-#: admin/class-mcp-admin-connections.php:2320
+#: admin/class-mcp-admin-connections.php:2324
 msgid "Terminal & IDE tools"
 msgstr "터미널 및 IDE 도구"
 
-#: admin/class-mcp-admin-connections.php:2321
+#: admin/class-mcp-admin-connections.php:2325
 msgid "Automation & developers"
 msgstr "자동화 및 개발자"
 
-#: admin/class-mcp-admin-connections.php:2326
+#: admin/class-mcp-admin-connections.php:2330
 msgid "AI clients"
 msgstr "AI 클라이언트"
 
-#: admin/class-mcp-admin-connections.php:2343
+#: admin/class-mcp-admin-connections.php:2347
 msgid "Beta"
 msgstr "베타"
 
-#: admin/class-mcp-admin-connections.php:2346
+#: admin/class-mcp-admin-connections.php:2350
 msgid "Needs public URL"
 msgstr "공개 URL 필요"
 
-#: admin/class-mcp-admin-connections.php:2348
+#: admin/class-mcp-admin-connections.php:2352
 msgid "Works locally"
 msgstr "로컬에서 작동"
 
-#: admin/class-mcp-admin-connections.php:2397
+#: admin/class-mcp-admin-connections.php:2401
 msgid "Connected apps"
 msgstr "연결된 앱"
 
-#: admin/class-mcp-admin-connections.php:2410
+#: admin/class-mcp-admin-connections.php:2414
 msgid "Name"
 msgstr "이름"
 
-#: admin/class-mcp-admin-connections.php:2411
+#: admin/class-mcp-admin-connections.php:2415
 msgid "Access"
 msgstr "접근 권한"
 
-#: admin/class-mcp-admin-connections.php:2413
+#: admin/class-mcp-admin-connections.php:2417
 msgid "Last used"
 msgstr "마지막 사용"
 
-#: admin/class-mcp-admin-connections.php:2432
+#: admin/class-mcp-admin-connections.php:2436
 msgid "Revoke this key? Any client using it will lose access."
 msgstr ""
 "이 키를 취소하시겠습니까? 이 키를 사용하는 모든 클라이언트가 접근 권한을 잃습"
 "니다."
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2442
+#: admin/class-mcp-admin-connections.php:2446
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · %2$s 님이 승인"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2445
+#: admin/class-mcp-admin-connections.php:2449
 #, php-format
 msgid "approved by %s"
 msgstr "%s이(가) 승인함"
 
-#: admin/class-mcp-admin-connections.php:2458
+#: admin/class-mcp-admin-connections.php:2463
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "이 연결을 취소하시겠습니까? 앱이 즉시 접근 권한을 잃습니다."
 
+#. translators: shown after the access level when a Hub connection may also manage Cowboy MCP settings
+#: admin/class-mcp-admin-connections.php:2487
+msgctxt "access badge suffix"
+msgid " + settings"
+msgstr " + 설정"
+
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:725
+#: admin/class-mcp-admin-connections.php:2494 admin/class-mcp-admin.php:729
 #, php-format
 msgid "%s ago"
 msgstr "%s 전"
 
-#: admin/class-mcp-admin-connections.php:2485
+#: admin/class-mcp-admin-connections.php:2496
 msgid "Never"
 msgstr "없음"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2492
+#: admin/class-mcp-admin-connections.php:2503
 #, php-format
 msgid "Actions for %s"
 msgstr "%s 작업"
 
-#: admin/class-mcp-admin-connections.php:2495
+#: admin/class-mcp-admin-connections.php:2506
 msgid "Edit access…"
 msgstr "접근 권한 편집…"
 
-#: admin/class-mcp-admin-connections.php:2496
+#: admin/class-mcp-admin-connections.php:2507
 msgid "Revoke"
 msgstr "해지"
 
-#: admin/class-mcp-admin-connections.php:2499
+#: admin/class-mcp-admin-connections.php:2510
 msgid "Revoke…"
 msgstr "해지…"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2512
+#: admin/class-mcp-admin-connections.php:2523
 #, php-format
 msgid "Access for <strong>%s</strong>"
 msgstr "<strong>%s</strong>의 접근 권한"
 
-#: admin/class-mcp-admin-connections.php:2516
-#: admin/class-mcp-admin-settings.php:151 admin/class-mcp-admin.php:305
+#: admin/class-mcp-admin-connections.php:2527
+msgid "Can manage Cowboy MCP settings"
+msgstr "Cowboy MCP 설정 관리 가능"
+
+#: admin/class-mcp-admin-connections.php:2530
+#: admin/class-mcp-admin-settings.php:155 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "취소"
 
-#: admin/class-mcp-admin-connections.php:2517
+#: admin/class-mcp-admin-connections.php:2531
 msgid "Save access"
 msgstr "접근 권한 저장"
 
-#: admin/class-mcp-admin-connections.php:2530
+#: admin/class-mcp-admin-connections.php:2544
 msgid "Connection Doctor"
 msgstr "연결 진단"
 
-#: admin/class-mcp-admin-connections.php:2532
+#: admin/class-mcp-admin-connections.php:2546
 msgid ""
 "Test whether AI clients can reach this site and get a copy-pasteable "
 "diagnosis for anything broken."
@@ -2351,7 +2362,7 @@ msgstr ""
 "AI 클라이언트가 이 사이트에 연결할 수 있는지 테스트하고, 문제가 있으면 복사해"
 "서 붙여넣을 수 있는 진단 결과를 확인하세요."
 
-#: admin/class-mcp-admin-connections.php:2535
+#: admin/class-mcp-admin-connections.php:2549
 msgid ""
 "<strong>This site is behind Cloudflare.</strong> Some Cloudflare security "
 "settings, such as Browser Integrity Check and Bot Fight Mode, can block AI "
@@ -2361,19 +2372,19 @@ msgstr ""
 "Check, Bot Fight Mode 등 일부 Cloudflare 보안 설정은 요청이 WordPress에 도달"
 "하기 전에 AI 앱을 차단할 수 있습니다. 검사를 실행해 확인하세요."
 
-#: admin/class-mcp-admin-connections.php:2536
+#: admin/class-mcp-admin-connections.php:2550
 msgid "How to let AI apps through Cloudflare"
 msgstr "Cloudflare에서 AI 앱을 허용하는 방법"
 
-#: admin/class-mcp-admin-connections.php:2539
+#: admin/class-mcp-admin-connections.php:2553
 msgid "Run checks"
 msgstr "검사 실행"
 
-#: admin/class-mcp-admin-connections.php:2540
+#: admin/class-mcp-admin-connections.php:2554
 msgid "Copy report"
 msgstr "보고서 복사"
 
-#: admin/class-mcp-admin-connections.php:2541
+#: admin/class-mcp-admin-connections.php:2555
 msgid "Get help on WordPress.org"
 msgstr "WordPress.org에서 도움 받기"
 
@@ -2551,28 +2562,40 @@ msgstr "요청 로깅"
 msgid "The audit log in Logs is always on."
 msgstr "로그의 감사 로그는 항상 켜져 있습니다."
 
-#: admin/class-mcp-admin-settings.php:35
-msgid "Browser sign-in"
-msgstr "브라우저 로그인"
+#: admin/class-mcp-admin-settings.php:35 admin/class-mcp-admin.php:741
+msgid "Connections"
+msgstr "연결"
 
 #: admin/class-mcp-admin-settings.php:38
-msgid "Let apps sign in through the browser (OAuth)"
-msgstr "앱이 브라우저로 로그인하도록 허용(OAuth)"
+msgid "Cowboy Hub connections"
+msgstr "Cowboy Hub 연결"
 
 #: admin/class-mcp-admin-settings.php:38
 msgid ""
-"Used by every app that connects without an API key: Claude Code, Codex, "
-"Cursor, VS Code, claude.ai, ChatGPT and more. Exposes public OAuth "
-"discovery, registration and token endpoints; nothing is granted until an "
-"administrator approves in the browser. The Connections tab turns this on "
-"when you connect an app."
+"Lets Cowboy Hub connect to this site after you approve it. Turning this off "
+"ends every Hub connection. They do not come back when you turn it on again."
+msgstr ""
+"승인 후 Cowboy Hub가 이 사이트에 연결할 수 있게 합니다. 끄면 모든 Hub 연결이 "
+"종료되며, 다시 켜도 복원되지 않습니다."
+
+#: admin/class-mcp-admin-settings.php:42
+msgid "Browser sign-in for other AI apps (OAuth)"
+msgstr "다른 AI 앱용 브라우저 로그인(OAuth)"
+
+#: admin/class-mcp-admin-settings.php:42
+msgid ""
+"Used by apps that connect without an API key: Claude Code, Codex, Cursor, VS "
+"Code, claude.ai, ChatGPT and more. Cowboy Hub does not need this. Exposes "
+"public OAuth discovery, registration and token endpoints; nothing is granted "
+"until an administrator approves in the browser. The Connections tab turns "
+"this on when you connect an app."
 msgstr ""
 "API 키 없이 연결하는 모든 앱(Claude Code, Codex, Cursor, VS Code, claude.ai, "
-"ChatGPT 등)이 사용합니다. 공개 OAuth 검색, 등록, 토큰 엔드포인트를 노출하지"
-"만 관리자가 브라우저에서 승인하기 전에는 아무것도 부여되지 않습니다. 앱을 연"
-"결하면 연결 탭이 이를 자동으로 켭니다."
+"ChatGPT 등)이 사용합니다. Cowboy Hub에는 필요하지 않습니다. 공개 OAuth 검색, "
+"등록, 토큰 엔드포인트를 노출하지만 관리자가 브라우저에서 승인하기 전에는 아무"
+"것도 부여되지 않습니다. 앱을 연결하면 연결 탭이 이를 자동으로 켭니다."
 
-#: admin/class-mcp-admin-settings.php:39
+#: admin/class-mcp-admin-settings.php:43
 msgid ""
 "Anyone can start a connection request, so the site only sends approval back "
 "to known AI apps, and to localhost for command-line tools. Turning this off "
@@ -2581,19 +2604,19 @@ msgstr ""
 "누구나 연결 요청을 시작할 수 있으므로, 이 사이트는 알려진 AI 앱 및 명령줄 도"
 "구용 localhost로만 승인 결과를 보냅니다. 끄면 모든 https 주소를 허용합니다."
 
-#: admin/class-mcp-admin-settings.php:40
+#: admin/class-mcp-admin-settings.php:44
 msgid "Only allow connections from known AI apps (recommended)"
 msgstr "알려진 AI 앱의 연결만 허용 (권장)"
 
-#: admin/class-mcp-admin-settings.php:44
+#: admin/class-mcp-admin-settings.php:48
 msgid "Allowed AI app hosts"
 msgstr "허용된 AI 앱 호스트"
 
-#: admin/class-mcp-admin-settings.php:47
+#: admin/class-mcp-admin-settings.php:51
 msgid "Additional allowed hosts"
 msgstr "추가 허용 호스트"
 
-#: admin/class-mcp-admin-settings.php:49
+#: admin/class-mcp-admin-settings.php:53
 msgid ""
 "One host name per line, for tools such as n8n or a self-hosted client. "
 "Subdomains are included."
@@ -2601,15 +2624,15 @@ msgstr ""
 "한 줄에 호스트 이름 하나씩 입력하세요. n8n이나 자체 호스팅 클라이언트 같은 도"
 "구용입니다. 하위 도메인도 포함됩니다."
 
-#: admin/class-mcp-admin-settings.php:58
+#: admin/class-mcp-admin-settings.php:62
 msgid "Undo & Checkpoints"
 msgstr "실행 취소 및 체크포인트"
 
-#: admin/class-mcp-admin-settings.php:59
+#: admin/class-mcp-admin-settings.php:63
 msgid "What gets remembered so any change can be rolled back."
 msgstr "모든 변경을 되돌릴 수 있도록 기억할 내용입니다."
 
-#: admin/class-mcp-admin-settings.php:62
+#: admin/class-mcp-admin-settings.php:66
 msgid ""
 "Lets changes made through MCP be undone from the Activity tab. Disabling "
 "stops new entries from being captured; existing history is kept until it "
@@ -2618,31 +2641,31 @@ msgstr ""
 "MCP를 통해 이루어진 변경을 활동 탭에서 실행 취소할 수 있게 합니다. 비활성화하"
 "면 새 항목 기록이 중지되지만, 기존 기록은 만료될 때까지 유지됩니다."
 
-#: admin/class-mcp-admin-settings.php:62
+#: admin/class-mcp-admin-settings.php:66
 msgid "Undo Journal"
 msgstr "실행 취소 저널"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:67
 msgid "Undo Retention"
 msgstr "실행 취소 보존"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:67
 msgid "days to keep undo history"
 msgstr "실행 취소 기록 보존 일수"
 
-#: admin/class-mcp-admin-settings.php:64
+#: admin/class-mcp-admin-settings.php:68
 msgid "Checkpoint Limit"
 msgstr "체크포인트 한도"
 
-#: admin/class-mcp-admin-settings.php:64
+#: admin/class-mcp-admin-settings.php:68
 msgid "checkpoints to keep"
 msgstr "보존할 체크포인트 수"
 
-#: admin/class-mcp-admin-settings.php:65
+#: admin/class-mcp-admin-settings.php:69
 msgid "Auto-checkpoint before mutating WP-CLI commands"
 msgstr "변경을 가하는 WP-CLI 명령 전에 자동으로 체크포인트 생성"
 
-#: admin/class-mcp-admin-settings.php:65
+#: admin/class-mcp-admin-settings.php:69
 msgid ""
 "Takes a full-database checkpoint before running a WP-CLI command that is not "
 "read-only, so it can be rolled back even if the command itself cannot be "
@@ -2651,11 +2674,11 @@ msgstr ""
 "읽기 전용이 아닌 WP-CLI 명령을 실행하기 전에 전체 데이터베이스 체크포인트를 "
 "생성하므로, 명령 자체를 실행 취소할 수 없더라도 롤백할 수 있습니다."
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:70
 msgid "Auto-checkpoint before plugin & theme updates"
 msgstr "플러그인 및 테마 업데이트 전 자동 체크포인트"
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:70
 msgid ""
 "Takes a full-database checkpoint before plugin or theme updates, so database "
 "migrations run by an update can be rolled back. The old files are separately "
@@ -2665,19 +2688,19 @@ msgstr ""
 "이트로 실행된 데이터베이스 마이그레이션을 롤백할 수 있습니다. 이전 파일은 실"
 "행 취소를 위해 업데이트마다 별도로 백업됩니다."
 
-#: admin/class-mcp-admin-settings.php:72
+#: admin/class-mcp-admin-settings.php:76
 msgid "WordPress Abilities API"
 msgstr "WordPress Abilities API"
 
-#: admin/class-mcp-admin-settings.php:74
+#: admin/class-mcp-admin-settings.php:78
 msgid "Share tools with WordPress' own Abilities API, in both directions."
 msgstr "WordPress 자체 Abilities API와 양방향으로 도구를 공유합니다."
 
-#: admin/class-mcp-admin-settings.php:77
+#: admin/class-mcp-admin-settings.php:81
 msgid "Expose tools as WordPress Abilities"
 msgstr "도구를 WordPress Abilities로 공개"
 
-#: admin/class-mcp-admin-settings.php:77
+#: admin/class-mcp-admin-settings.php:81
 msgid ""
 "Registers every allowed tool as a cowboy-mcp/* ability so WP-CLI, the REST "
 "API, MCP adapters and AI agents can call it — with Cowboy's safe mode, audit "
@@ -2687,7 +2710,7 @@ msgstr ""
 "터, AI 에이전트가 호출할 수 있게 합니다. Cowboy의 안전 모드, 감사 로그, 실행 "
 "취소가 그대로 적용됩니다."
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:82
 msgid ""
 "Shows abilities registered by other plugins as tools in the abilities "
 "category. They run their own permission checks and are not undoable."
@@ -2695,27 +2718,27 @@ msgstr ""
 "다른 플러그인이 등록한 abilities를 abilities 카테고리의 도구로 표시합니다. "
 "각 ability는 자체 권한 검사를 수행하며 실행 취소할 수 없습니다."
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:82
 msgid "Use abilities from other plugins"
 msgstr "다른 플러그인의 abilities 사용"
 
-#: admin/class-mcp-admin-settings.php:82
+#: admin/class-mcp-admin-settings.php:86
 msgid "WordPress Abilities API requires WordPress 6.9 or newer."
 msgstr "WordPress Abilities API는 WordPress 6.9 이상이 필요합니다."
 
-#: admin/class-mcp-admin-settings.php:89
+#: admin/class-mcp-admin-settings.php:93
 msgid "Power Mode"
 msgstr "파워 모드"
 
-#: admin/class-mcp-admin-settings.php:90
+#: admin/class-mcp-admin-settings.php:94
 msgid "advanced · off by default"
 msgstr "고급 · 기본값 꺼짐"
 
-#: admin/class-mcp-admin-settings.php:94
+#: admin/class-mcp-admin-settings.php:98
 msgid "Unlock advanced operations"
 msgstr "고급 작업 잠금 해제"
 
-#: admin/class-mcp-admin-settings.php:97
+#: admin/class-mcp-admin-settings.php:101
 msgid ""
 "Power mode gives your AI agent the reach of a senior developer with server "
 "access: WP-CLI <code>eval</code> and <code>shell</code>, schema-changing "
@@ -2730,7 +2753,7 @@ msgstr ""
 "가능합니다. 실제 작업 중 상당수가 바로 이것을 필요로 합니다. 감사 로그, 실행 "
 "취소 저널, WP-CLI 쓰기 전 자동 체크포인트는 모두 계속 켜져 있습니다."
 
-#: admin/class-mcp-admin-settings.php:103
+#: admin/class-mcp-admin-settings.php:107
 msgid ""
 "<strong>Potential risk:</strong> with these limits lifted, anyone holding an "
 "API key can run code on this server. Turn it on for sites you control, with "
@@ -2740,112 +2763,112 @@ msgstr ""
 "서버에서 코드를 실행할 수 있습니다. 직접 관리하는 사이트에서 신뢰하는 자격 증"
 "명으로만 켜고, 작업이 끝나면 다시 끄세요."
 
-#: admin/class-mcp-admin-settings.php:109
+#: admin/class-mcp-admin-settings.php:113
 msgid "What you gain"
 msgstr "얻을 수 있는 것"
 
-#: admin/class-mcp-admin-settings.php:111
+#: admin/class-mcp-admin-settings.php:115
 msgid "Fix a fatal or run a one-off migration from the agent"
 msgstr "에이전트에서 치명적 오류를 수정하거나 일회성 마이그레이션 실행"
 
-#: admin/class-mcp-admin-settings.php:112
+#: admin/class-mcp-admin-settings.php:116
 msgid "Alter tables and clean up orphaned data"
 msgstr "테이블 변경 및 고아 데이터 정리"
 
-#: admin/class-mcp-admin-settings.php:113
+#: admin/class-mcp-admin-settings.php:117
 msgid "Ship must-use plugins and edit any install file"
 msgstr "must-use 플러그인 배포 및 설치 내 모든 파일 편집"
 
-#: admin/class-mcp-admin-settings.php:114
+#: admin/class-mcp-admin-settings.php:118
 msgid "Reach local, staging, and Docker-sibling services"
 msgstr "로컬, 스테이징, Docker 인접 서비스 접근"
 
-#: admin/class-mcp-admin-settings.php:115
+#: admin/class-mcp-admin-settings.php:119
 msgid "Create administrators and reset passwords"
 msgstr "관리자 생성 및 비밀번호 재설정"
 
-#: admin/class-mcp-admin-settings.php:119
+#: admin/class-mcp-admin-settings.php:123
 msgid "Potential risks"
 msgstr "잠재적 위험"
 
-#: admin/class-mcp-admin-settings.php:121
+#: admin/class-mcp-admin-settings.php:125
 msgid "<code>eval</code> / <code>shell</code> via WP-CLI"
 msgstr "WP-CLI를 통한 <code>eval</code> / <code>shell</code>"
 
-#: admin/class-mcp-admin-settings.php:122
+#: admin/class-mcp-admin-settings.php:126
 msgid "Schema-changing and destructive SQL"
 msgstr "스키마를 변경하거나 파괴적인 SQL"
 
-#: admin/class-mcp-admin-settings.php:123
+#: admin/class-mcp-admin-settings.php:127
 msgid "Writing files anywhere"
 msgstr "어디에나 파일 쓰기"
 
-#: admin/class-mcp-admin-settings.php:124
+#: admin/class-mcp-admin-settings.php:128
 msgid "Requests to internal addresses"
 msgstr "내부 주소로의 요청"
 
-#: admin/class-mcp-admin-settings.php:125
+#: admin/class-mcp-admin-settings.php:129
 msgid "Granting admin roles and setting passwords"
 msgstr "관리자 역할 부여 및 비밀번호 설정"
 
-#: admin/class-mcp-admin-settings.php:129
+#: admin/class-mcp-admin-settings.php:133
 msgid "Always stays protected"
 msgstr "항상 보호되는 항목"
 
-#: admin/class-mcp-admin-settings.php:131
+#: admin/class-mcp-admin-settings.php:135
 msgid "Your MCP API keys"
 msgstr "MCP API 키"
 
-#: admin/class-mcp-admin-settings.php:132
+#: admin/class-mcp-admin-settings.php:136
 msgid "The plugin's own settings"
 msgstr "플러그인 자체 설정"
 
-#: admin/class-mcp-admin-settings.php:133
+#: admin/class-mcp-admin-settings.php:137
 msgid "Self-delete and last-admin guards"
 msgstr "자기 삭제 및 마지막 관리자 보호"
 
-#: admin/class-mcp-admin-settings.php:134
+#: admin/class-mcp-admin-settings.php:138
 msgid "Secret redaction in results"
 msgstr "결과의 비밀 정보 가림 처리"
 
-#: admin/class-mcp-admin-settings.php:141
-#: admin/class-mcp-admin-settings.php:180
+#: admin/class-mcp-admin-settings.php:145
+#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
 msgid "Off"
 msgstr "꺼짐"
 
-#: admin/class-mcp-admin-settings.php:141
-#: admin/class-mcp-admin-settings.php:180
+#: admin/class-mcp-admin-settings.php:145
+#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
 msgid "On"
 msgstr "켜짐"
 
 #. translators: %s: this site's host name, e.g. example.com
-#: admin/class-mcp-admin-settings.php:146
+#: admin/class-mcp-admin-settings.php:150
 #, php-format
 msgid "Type %s to turn on Power mode."
 msgstr "파워 모드를 켜려면 %s을(를) 입력하세요."
 
-#: admin/class-mcp-admin-settings.php:150
+#: admin/class-mcp-admin-settings.php:154
 msgid "Turn on"
 msgstr "켜기"
 
-#: admin/class-mcp-admin-settings.php:153
+#: admin/class-mcp-admin-settings.php:157
 msgid "It takes effect when you save."
 msgstr "저장하면 적용됩니다."
 
-#: admin/class-mcp-admin-settings.php:158
+#: admin/class-mcp-admin-settings.php:162
 msgid "You have unsaved changes"
 msgstr "저장되지 않은 변경 사항이 있습니다"
 
-#: admin/class-mcp-admin-settings.php:160
+#: admin/class-mcp-admin-settings.php:164
 msgid "Discard"
 msgstr "되돌리기"
 
-#: admin/class-mcp-admin-settings.php:161
+#: admin/class-mcp-admin-settings.php:165
 msgid "Save Settings"
 msgstr "설정 저장"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:748
+#: admin/class-mcp-admin.php:752
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3073,34 +3096,34 @@ msgstr "연결 범위를 업데이트할 수 없습니다."
 msgid "Browser sign-in enabled."
 msgstr "브라우저 로그인이 켜졌습니다."
 
-#: admin/class-mcp-admin.php:551
+#: admin/class-mcp-admin.php:555
 msgid "Settings saved."
 msgstr "설정이 저장되었습니다."
 
-#: admin/class-mcp-admin.php:558
+#: admin/class-mcp-admin.php:562
 msgid "Audit log cleared."
 msgstr "감사 로그를 지웠습니다."
 
 #. translators: 1: change ID number, 2: optional note appended after the message
-#: admin/class-mcp-admin.php:576
+#: admin/class-mcp-admin.php:580
 #, php-format
 msgid "Change #%1$d undone.%2$s"
 msgstr "변경 #%1$d을(를) 실행 취소했습니다.%2$s"
 
 #. translators: 1: number of entries undone, 2: total number of entries in the batch
-#: admin/class-mcp-admin.php:591
+#: admin/class-mcp-admin.php:595
 #, php-format
 msgid "%1$d of %2$d batch entries undone."
 msgstr "배치 항목 %2$d개 중 %1$d개를 실행 취소했습니다."
 
 #. translators: 1: checkpoint ID number, 2: human-readable file size
-#: admin/class-mcp-admin.php:607
+#: admin/class-mcp-admin.php:611
 #, php-format
 msgid "Checkpoint #%1$d created (%2$s)."
 msgstr "체크포인트 #%1$d을(를) 생성했습니다(%2$s)."
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:620
+#: admin/class-mcp-admin.php:624
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows, verified. "
@@ -3110,7 +3133,7 @@ msgstr ""
 "검증됨. 복원 전 안전 체크포인트: #%4$d."
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:623
+#: admin/class-mcp-admin.php:627
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows checked. "
@@ -3119,101 +3142,97 @@ msgstr ""
 "체크포인트 #%1$d에서 데이터베이스를 복원했습니다 — 테이블 %2$d개, 행 %3$s개 "
 "확인됨. 복원 전 안전 체크포인트: #%4$d."
 
-#: admin/class-mcp-admin.php:636
+#: admin/class-mcp-admin.php:640
 msgid "Checkpoint deleted."
 msgstr "체크포인트를 삭제했습니다."
 
-#: admin/class-mcp-admin.php:737
-msgid "Connections"
-msgstr "연결"
-
-#: admin/class-mcp-admin.php:738
+#: admin/class-mcp-admin.php:742
 msgid "Activity"
 msgstr "활동"
 
-#: admin/class-mcp-admin.php:739
+#: admin/class-mcp-admin.php:743
 msgid "Logs"
 msgstr "로그"
 
-#: admin/class-mcp-admin.php:740
+#: admin/class-mcp-admin.php:744
 msgid "Settings"
 msgstr "설정"
 
-#: admin/class-mcp-admin.php:741
+#: admin/class-mcp-admin.php:745
 msgid "About"
 msgstr "정보"
 
-#: admin/class-mcp-admin.php:753
+#: admin/class-mcp-admin.php:757
 msgid "Cowboy MCP sections"
 msgstr "Cowboy MCP 섹션"
 
-#: admin/class-mcp-admin.php:798
+#: admin/class-mcp-admin.php:802
 msgid "Power mode is on. Open Power mode settings."
 msgstr "파워 모드가 켜져 있습니다. 파워 모드 설정을 엽니다."
 
-#: admin/class-mcp-admin.php:798
+#: admin/class-mcp-admin.php:802
 msgid "Power mode on"
 msgstr "파워 모드 켜짐"
 
-#: admin/class-mcp-admin.php:800
+#: admin/class-mcp-admin.php:804
 msgid "Power mode is off. Open Power mode settings."
 msgstr "파워 모드가 꺼져 있습니다. 파워 모드 설정을 엽니다."
 
-#: admin/class-mcp-admin.php:800
+#: admin/class-mcp-admin.php:804
 msgid "Power mode off"
 msgstr "파워 모드 꺼짐"
 
-#: admin/class-mcp-admin.php:803
+#: admin/class-mcp-admin.php:807
 msgid "Safe mode off"
 msgstr "안전 모드 꺼짐"
 
-#: admin/class-mcp-admin.php:826
+#: admin/class-mcp-admin.php:830
 msgid "Every request from AI apps is rejected."
 msgstr "AI 앱의 모든 요청이 거부됩니다."
 
-#: admin/class-mcp-admin.php:826
+#: admin/class-mcp-admin.php:830
 msgid "MCP server is off."
 msgstr "MCP 서버가 꺼져 있습니다."
 
-#: admin/class-mcp-admin.php:827
+#: admin/class-mcp-admin.php:831
 msgid "Turn on in Settings"
 msgstr "설정에서 켜기"
 
-#: admin/class-mcp-admin.php:855
+#: admin/class-mcp-admin.php:859
 msgid "Pagination"
 msgstr "페이지 이동"
 
-#: admin/class-mcp-admin.php:856
+#: admin/class-mcp-admin.php:860
 msgid "Previous"
 msgstr "이전"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:859
+#: admin/class-mcp-admin.php:863
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "%2$d페이지 중 %1$d페이지"
 
-#: admin/class-mcp-admin.php:861
+#: admin/class-mcp-admin.php:865
 msgid "Next"
 msgstr "다음"
 
-#: admin/class-mcp-admin.php:870
+#: admin/class-mcp-admin.php:874
 msgid "Project home, guides, and news."
 msgstr "프로젝트 홈, 가이드 및 소식."
 
-#: admin/class-mcp-admin.php:870
+#: admin/class-mcp-admin.php:874
 msgid "Website"
 msgstr "웹사이트"
 
-#: admin/class-mcp-admin.php:871
+#: admin/class-mcp-admin.php:875
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:871
+#: admin/class-mcp-admin.php:875
 msgid "Source, issues & releases."
 msgstr "소스, 이슈 및 릴리스."
 
-#: admin/class-mcp-admin.php:872
+#: admin/class-mcp-admin.php:876
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3221,11 +3240,11 @@ msgstr ""
 "WordPress.org 지원 포럼에 질문하세요. 연결 진단 보고서를 붙여넣으면 더 빠르"
 "게 답변을 받을 수 있습니다."
 
-#: admin/class-mcp-admin.php:872
+#: admin/class-mcp-admin.php:876
 msgid "Get help"
 msgstr "도움 받기"
 
-#: admin/class-mcp-admin.php:873
+#: admin/class-mcp-admin.php:877
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3233,12 +3252,12 @@ msgstr ""
 "Cowboy MCP가 마음에 드시나요? WordPress.org에 리뷰를 남기면 다른 사이트 소유"
 "자가 이 플러그인을 찾는 데 도움이 됩니다."
 
-#: admin/class-mcp-admin.php:873 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:877 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "리뷰 남기기"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:881
+#: admin/class-mcp-admin.php:885
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "
@@ -3422,15 +3441,97 @@ msgstr ""
 msgid "Sorry, you are not allowed to do that."
 msgstr "죄송합니다. 이 작업을 수행할 권한이 없습니다."
 
-#: includes/class-mcp-oauth.php:1402
+#: includes/class-mcp-hub.php:150
+msgid "(no name)"
+msgstr "(이름 없음)"
+
+#: includes/class-mcp-hub.php:231
+msgid "Read only"
+msgstr "읽기 전용"
+
+#. translators: %s: site name
+#: includes/class-mcp-hub.php:236
+#, php-format
+msgid "A Cowboy Hub workspace now has access to %s."
+msgstr "Cowboy Hub 워크스페이스가 이제 %s에 액세스할 수 있습니다."
+
+#. translators: %s: workspace name, chosen by the workspace
+#: includes/class-mcp-hub.php:239
+#, php-format
+msgid "Workspace: \"%s\""
+msgstr "워크스페이스: \"%s\""
+
+#. translators: %s: access level
+#: includes/class-mcp-hub.php:241
+#, php-format
+msgid "Access: %s"
+msgstr "액세스: %s"
+
+#. translators: %s: Yes or No
+#: includes/class-mcp-hub.php:243
+#, php-format
+msgid "Can manage Cowboy MCP settings: %s"
+msgstr "Cowboy MCP 설정 관리 가능: %s"
+
+#: includes/class-mcp-hub.php:243
+msgid "No"
+msgstr "아니요"
+
+#: includes/class-mcp-hub.php:243
+msgid "Yes"
+msgstr "예"
+
+#. translators: %s: On or Off
+#: includes/class-mcp-hub.php:245
+#, php-format
+msgid "Power mode on this site: %s"
+msgstr "이 사이트의 파워 모드: %s"
+
+#. translators: %s: WordPress username
+#: includes/class-mcp-hub.php:247
+#, php-format
+msgid "Approved by: %s"
+msgstr "승인한 사람: %s"
+
+#. translators: %s: date and time
+#: includes/class-mcp-hub.php:249
+#, php-format
+msgid "Time: %s"
+msgstr "시간: %s"
+
+#: includes/class-mcp-hub.php:251
+msgid "The workspace chose its own name. Cowboy Hub has not checked it."
+msgstr ""
+"워크스페이스 이름은 워크스페이스가 직접 정했으며 Cowboy Hub가 확인하지 않았습"
+"니다."
+
+#: includes/class-mcp-hub.php:252
+msgid "To remove this access, open this page and click Revoke:"
+msgstr "이 액세스를 제거하려면 이 페이지를 열고 해지를 클릭하세요:"
+
+#. translators: %s: site name
+#: includes/class-mcp-hub.php:256
+#, php-format
+msgid "Cowboy Hub connected to %s"
+msgstr "Cowboy Hub가 %s에 연결됨"
+
+#: includes/class-mcp-oauth.php:1470
 msgid "Unknown client"
 msgstr "알 수 없는 클라이언트"
 
-#: includes/class-mcp-oauth.php:2104
+#: includes/class-mcp-oauth.php:2375
 msgid "The OAuth connector is not enabled on this site."
 msgstr "이 사이트에서는 OAuth 커넥터가 활성화되어 있지 않습니다."
 
-#: includes/class-mcp-oauth.php:2153
+#: includes/class-mcp-oauth.php:2379 includes/class-mcp-oauth.php:2475
+msgid ""
+"This connection request is for a different address than this site's MCP "
+"endpoint. Check the server URL in your AI app."
+msgstr ""
+"이 연결 요청은 이 사이트의 MCP 엔드포인트가 아닌 다른 주소를 대상으로 합니"
+"다. AI 앱의 서버 URL을 확인하세요."
+
+#: includes/class-mcp-oauth.php:2410
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3443,15 +3544,15 @@ msgstr ""
 "에서 설정 > Cowboy MCP > 연결을 열고 이 앱에 대한 알림에서 \"30분 동안 활성화"
 "\"를 클릭한 다음, 앱에서 다시 연결하고 여기에서 승인하세요."
 
-#: includes/class-mcp-oauth.php:2173 includes/class-mcp-oauth.php:2198
+#: includes/class-mcp-oauth.php:2430 includes/class-mcp-oauth.php:2455
 msgid "Invalid redirect_uri for this client."
 msgstr "이 클라이언트의 redirect_uri가 유효하지 않습니다."
 
-#: includes/class-mcp-oauth.php:2182
+#: includes/class-mcp-oauth.php:2439
 msgid "You must be an administrator to authorize this connection."
 msgstr "이 연결을 승인하려면 관리자여야 합니다."
 
-#: includes/class-mcp-oauth.php:2211
+#: includes/class-mcp-oauth.php:2471
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3459,44 +3560,36 @@ msgstr ""
 "이 연결 요청에 필수 보안 매개변수(PKCE S256)가 없습니다. AI 앱에서 연결을 다"
 "시 시작하세요."
 
-#: includes/class-mcp-oauth.php:2215
-msgid ""
-"This connection request is for a different address than this site's MCP "
-"endpoint. Check the server URL in your AI app."
-msgstr ""
-"이 연결 요청은 이 사이트의 MCP 엔드포인트가 아닌 다른 주소를 대상으로 합니"
-"다. AI 앱의 서버 URL을 확인하세요."
-
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2224
+#: includes/class-mcp-oauth.php:2484
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
 "this site. If you trust that app, an administrator can add its host under "
-"Settings > Cowboy MCP > Settings > Browser sign-in."
+"Settings > Cowboy MCP > Settings > Connections."
 msgstr ""
 "이 연결은 %s로 이동시키지만, 이 주소는 이 사이트에서 허용된 대상이 아닙니다. "
-"이 앱을 신뢰한다면 관리자가 설정 > Cowboy MCP > 설정 > 브라우저 로그인에서 호"
-"스트를 추가할 수 있습니다."
+"이 앱을 신뢰한다면 관리자가 설정 > Cowboy MCP > 설정 > 연결에서 호스트를 추가"
+"할 수 있습니다."
 
-#: includes/class-mcp-oauth.php:2236
+#: includes/class-mcp-oauth.php:2501
 msgid "Security check failed. Please try again."
 msgstr "보안 검사에 실패했습니다. 다시 시도하세요."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2327
+#: includes/class-mcp-oauth.php:2646
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
 "known AI-app host on this site. If you trust that app, an administrator can "
-"add its host under Settings > Cowboy MCP > Settings > Browser sign-in."
+"add its host under Settings > Cowboy MCP > Settings > Connections."
 msgstr ""
 "이 앱은 %s에 호스팅된 문서로 자신을 식별하지만, 이 호스트는 이 사이트에 알려"
 "진 AI 앱 호스트가 아닙니다. 이 앱을 신뢰한다면 관리자가 설정 > Cowboy MCP > "
-"설정 > 브라우저 로그인에서 호스트를 추가할 수 있습니다."
+"설정 > 연결에서 호스트를 추가할 수 있습니다."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2330
+#: includes/class-mcp-oauth.php:2649
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3506,7 +3599,7 @@ msgstr ""
 "않았습니다."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2334
+#: includes/class-mcp-oauth.php:2653
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3517,7 +3610,7 @@ msgstr ""
 "HTTPS 요청을 보낼 수 있는지 확인한 뒤 AI 앱에서 연결을 다시 시작하세요."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2337
+#: includes/class-mcp-oauth.php:2656
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3527,26 +3620,38 @@ msgstr ""
 "%s의 앱 신원 문서가 올바르지 않아 이 연결이 거부되었습니다. AI 앱에서 연결을 "
 "다시 시작하세요. 계속 실패하면 앱 제공자가 문서를 수정해야 합니다."
 
-#: includes/class-mcp-oauth.php:2345
+#: includes/class-mcp-oauth.php:2664
 msgid "Connection error"
 msgstr "연결 오류"
 
-#: includes/class-mcp-oauth.php:2352
+#: includes/class-mcp-oauth.php:2671
 msgid "An application"
 msgstr "애플리케이션"
 
-#: includes/class-mcp-oauth.php:2384
+#: includes/class-mcp-oauth.php:2710
 msgid "Authorize connection"
 msgstr "연결 승인"
 
+#. translators: %s: workspace name, chosen by the workspace
+#: includes/class-mcp-oauth.php:2722
+#, php-format
+msgid "Connect to the Cowboy Hub workspace %s"
+msgstr "Cowboy Hub 워크스페이스 %s에 연결"
+
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2395
+#: includes/class-mcp-oauth.php:2725
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s이(가) 연결하려고 합니다"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2399
+#: includes/class-mcp-oauth.php:2731
+#, php-format
+msgid "It will act on %s as you, within the access you choose below."
+msgstr "아래에서 선택한 액세스 범위 안에서 사용자를 대신해 %s에서 작업합니다."
+
+#. translators: %s: site name
+#: includes/class-mcp-oauth.php:2734
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3556,19 +3661,27 @@ msgstr ""
 "로 작동합니다."
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2404
+#: includes/class-mcp-oauth.php:2740
 #, php-format
 msgid "Authorizing as %s"
 msgstr "%s(으)로 승인 중"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2409
+#: includes/class-mcp-oauth.php:2745
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "승인하면 %s(으)로 이동합니다"
 
+#: includes/class-mcp-oauth.php:2748
+msgid ""
+"This workspace chose its own name. Cowboy Hub has not checked it. Approve "
+"only if you started this from your own Hub account."
+msgstr ""
+"워크스페이스 이름은 워크스페이스가 직접 정했으며 Cowboy Hub가 확인하지 않았습"
+"니다. 본인의 Hub 계정에서 시작한 경우에만 승인하세요."
+
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2414
+#: includes/class-mcp-oauth.php:2752
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3577,7 +3690,7 @@ msgstr ""
 "%s에서 게시한 신원입니다. 이 연결을 직접 방금 시작한 경우에만 승인하세요."
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2419
+#: includes/class-mcp-oauth.php:2757
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3586,7 +3699,7 @@ msgstr ""
 "이 앱의 이름은 로그인 주소(%s)를 따릅니다. 방금 직접 이 연결을 시작한 경우에"
 "만 승인하세요."
 
-#: includes/class-mcp-oauth.php:2422
+#: includes/class-mcp-oauth.php:2760
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3594,7 +3707,7 @@ msgstr ""
 "위의 앱 이름은 앱이 직접 제공한 것으로 검증되지 않았습니다. 방금 직접 이 연결"
 "을 시작한 경우에만 승인하세요."
 
-#: includes/class-mcp-oauth.php:2425
+#: includes/class-mcp-oauth.php:2763
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3604,7 +3717,7 @@ msgstr ""
 "테이징 동기화 후에는 정상입니다. 방금 AI 앱에서 직접 시작한 연결이 아니라면 "
 "'거부'를 선택하세요."
 
-#: includes/class-mcp-oauth.php:2427
+#: includes/class-mcp-oauth.php:2765
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3617,33 +3730,76 @@ msgstr ""
 "세요."
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2445
+#: includes/class-mcp-oauth.php:2786
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "현재 사용자 지정 범위 유지(%d개 도구)"
 
-#: includes/class-mcp-oauth.php:2451
+#: includes/class-mcp-oauth.php:2792
 msgid "Full access — read and manage the site"
 msgstr "전체 액세스 — 사이트를 읽고 관리"
 
-#: includes/class-mcp-oauth.php:2455
+#: includes/class-mcp-oauth.php:2795
+msgid "Full access works like an admin login. It can install and run code."
+msgstr ""
+"전체 액세스는 관리자 로그인과 같습니다. 코드를 설치하고 실행할 수 있습니다."
+
+#: includes/class-mcp-oauth.php:2799
 msgid "Read-only — inspect the site, make no changes"
 msgstr "읽기 전용 — 사이트를 확인만 하고 변경하지 않음"
 
-#: includes/class-mcp-oauth.php:2459
+#: includes/class-mcp-oauth.php:2804
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "초안만 — 초안을 작성하고 변경을 제안하며, 게시는 직접 합니다"
 
-#: includes/class-mcp-oauth.php:2463
+#: includes/class-mcp-oauth.php:2810
+msgid "Also allow"
+msgstr "추가 허용"
+
+#: includes/class-mcp-oauth.php:2813
+msgid "Manage this site's Cowboy MCP settings"
+msgstr "이 사이트의 Cowboy MCP 설정 관리"
+
+#: includes/class-mcp-oauth.php:2815
+msgid ""
+"It may switch Safe mode, undo and the dry-run default, and lower its own "
+"access. This option cannot raise access or turn on Power mode. Read-only and "
+"custom connections can only tighten these settings."
+msgstr ""
+"안전 모드, 실행 취소, 기본 테스트 실행을 전환하고 자체 액세스를 낮출 수 있습"
+"니다. 이 옵션으로는 액세스를 높이거나 파워 모드를 켤 수 없습니다. 읽기 전용 "
+"및 사용자 지정 연결은 이 설정을 더 엄격하게만 바꿀 수 있습니다."
+
+#: includes/class-mcp-oauth.php:2819
+msgid "Approve Power mode, which is already on"
+msgstr "이미 켜져 있는 파워 모드 승인"
+
+#: includes/class-mcp-oauth.php:2819
+msgid "Turn on Power mode"
+msgstr "파워 모드 켜기"
+
+#: includes/class-mcp-oauth.php:2821
+msgid ""
+"Safety limits are already lifted for every connection on this site. This "
+"records your OK and changes nothing else."
+msgstr ""
+"이 사이트의 모든 연결에 대한 안전 제한이 이미 해제되어 있습니다. 승인 사실만 "
+"기록하며 다른 것은 변경하지 않습니다."
+
+#: includes/class-mcp-oauth.php:2821
+msgid "This lifts safety limits for every connection on this site."
+msgstr "이 사이트의 모든 연결에 대한 안전 제한이 해제됩니다."
+
+#: includes/class-mcp-oauth.php:2826
 msgid "Deny"
 msgstr "거부"
 
-#: includes/class-mcp-oauth.php:2464
+#: includes/class-mcp-oauth.php:2827
 msgid "Approve"
 msgstr "승인"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2469
+#: includes/class-mcp-oauth.php:2832
 #, php-format
 msgid "Redirects to: %s"
 msgstr "리디렉션 대상: %s"

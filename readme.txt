@@ -108,7 +108,7 @@ Muse and Muse Code set up from a pasted message: click **Copy message** on the M
 
 = Connect n8n =
 
-Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; first add your n8n host, such as yourname.app.n8n.cloud, under Browser sign-in → Additional allowed hosts) or **Bearer Auth** with an API key. Execute the node once to see cowboy_discover and cowboy_run.
+Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; first add your n8n host, such as yourname.app.n8n.cloud, under Settings → Connections → Additional allowed hosts) or **Bearer Auth** with an API key. Execute the node once to see cowboy_discover and cowboy_run.
 
 = Connect OpenClaw and Hermes Agent =
 
@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a browser sign-in, to that AI app's own site for its public description file.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file. The FAQ lists them.
 
 = Support and reviews =
 
@@ -277,7 +277,9 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, and to any address you ask your agent to reach. There is no hosted relay and no account with us; your AI client connects to your site directly.
 
-When you approve a browser sign-in from an AI app, your site also fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and hub.cowboymcp.com, plus any host an administrator has added.
+**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io and agent.minimax.io, plus any host an administrator has added.
+
+**Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
 
 = Does it work with the WordPress Abilities API? =
 
@@ -293,7 +295,7 @@ Start with the **Connection Doctor** on the Connections tab. It tests HTTPS, the
 
 * **"Registration is closed"** - new AI apps can register only while "New connections" is on: on the Connections tab pick the app ("Connect another app" if the list is not shown), click "Enable for 30 minutes", then add the connector.
 * **Connector stopped after a staging sync or database restore** - click "Enable for 30 minutes", then Reconnect in the AI app and approve again. Nothing needs removing.
-* **"Not an allowed redirect host"** - the connector only returns approvals to known AI apps and localhost; add another OAuth client's host (for example a self-hosted n8n) under Settings > Browser sign-in > Additional allowed hosts.
+* **"Not an allowed redirect host"** - the connector only returns approvals to known AI apps and localhost; add another OAuth client's host (for example a self-hosted n8n) under Settings > Connections > Additional allowed hosts.
 * **"Missing or invalid Authorization header" although the key is right** - some hosts remove the Authorization header before WordPress sees it. The Doctor detects this and shows the server setting that passes it through. Until then, a connection that uses an API key can send it in an `X-Cowboy-MCP-Key` header instead, for example `--header "X-Cowboy-MCP-Key: mcp_..."`. The same header works on staging sites behind a password prompt (HTTP Basic login). Apps that sign in through the browser always need the Authorization header.
 * **Browser sign-in on a subfolder site or a host that blocks `/.well-known/`** - both work: Cowboy MCP notices the block and signs apps in under `/wp-json/` instead. If a host blocks that too, the Connections tab says so and shows the server rule to change.
 * **Connected, but "no tools"** - the agent sees two gateway tools and discovers the rest on demand; ask it to "discover tools for WooCommerce". If even those are missing, check the key's scope.

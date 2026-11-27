@@ -5,6 +5,8 @@ release; older entries are kept here.
 
 = Unreleased =
 * New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
+* New: Cowboy Hub can connect to your site after an administrator approves it on the approval screen. Hub connections are on by default. To turn them off, clear Cowboy Hub connections under Settings > Cowboy MCP > Settings; turning them off ends every Hub connection.
+* Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
 
 = 1.7.9 =
 * Improved: Claude Code, Claude Desktop and Gemini CLI connect to local http sites with a one-click API key, since they can't use browser sign-in there.

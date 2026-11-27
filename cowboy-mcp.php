@@ -63,6 +63,7 @@ require_once COWBOY_MCP_PATH . 'includes/class-mcp-abilities.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-resources.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-prompts.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-completion.php';
+require_once COWBOY_MCP_PATH . 'includes/class-mcp-hub.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-oauth.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-oauth-address.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-auth-header.php';
@@ -93,6 +94,7 @@ add_action( 'plugins_loaded', function () {
     Cowboy_MCP_Hub_Promo::init();
     Cowboy_MCP_Repair_Notice::init();
     Cowboy_MCP_OAuth::init();
+    Cowboy_MCP_Hub::init();
     Cowboy_MCP_Abilities::init();
 
     // Activation hooks don't re-run on plugin updates: create any missing
@@ -159,6 +161,8 @@ register_activation_hook( __FILE__, function () {
             'log_requests'     => false,
             'rate_limit'       => 120,      // requests per minute
             'oauth_enabled'    => false,    // OAuth desktop connector OFF by default
+            'hub_connections'  => true,     // Cowboy Hub connections ON by default
+            'dry_run_default'  => false,
             'undo_enabled'           => true,
             'undo_retention_days'    => 7,
             'checkpoint_max'         => 5,

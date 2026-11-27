@@ -26,6 +26,7 @@ class Cowboy_MCP_Tools {
         'core/users.php',
         'core/media.php',
         'core/batch.php',
+        'core/mcp-settings.php',
         'core/rollback.php',
         'core/diagnostics.php',
         'core/posts.php',
@@ -99,6 +100,7 @@ class Cowboy_MCP_Tools {
         'wp_woo_delete_order'   => 'cowboy_mcp_woo_check_order_args',
         'wp_woo_create_refund'  => 'cowboy_mcp_woo_check_order_args',
         'wp_woo_add_order_note' => 'cowboy_mcp_woo_check_order_args',
+        'wp_update_mcp_settings' => 'cowboy_mcp_settings_check_args',
     ];
 
     /** Map from domain file path to category name. */
@@ -111,6 +113,7 @@ class Cowboy_MCP_Tools {
         'core/users.php'              => 'users',
         'core/media.php'              => 'media',
         'core/batch.php'              => 'batch',
+        'core/mcp-settings.php'       => 'settings',
         'core/rollback.php'           => 'rollback',
         'core/diagnostics.php'        => 'diagnostics',
         'core/posts.php'              => 'content',
@@ -148,6 +151,7 @@ class Cowboy_MCP_Tools {
         'users'          => 'list, read, create, update, and delete users, including role changes (with self-protection and privileged-role gating)',
         'media'          => 'list, upload, update, and delete media library attachments, including alt text',
         'batch'          => 'multi-tool sequencing, audit log retrieval',
+        'settings'       => "this site's Cowboy MCP guardrails, for a connection an administrator allowed to manage them",
         'rollback'       => 'undo changes from the journal, create/list/restore/delete database checkpoints',
         'diagnostics'    => 'error logs, HTTP requests, email testing, hooks, transients, REST routes, thumbnails, rewrite rules, site snapshots, connection self-test',
         'content'        => 'create, read, update, delete posts, pages, and custom post types',
@@ -193,6 +197,9 @@ class Cowboy_MCP_Tools {
 
     /** @var array|null Cached settings to avoid repeated get_option() calls. */
     private static ?array $settings_cache = null;
+
+    /** @var int Tool handlers on the call stack: above zero, a call_tool() is a nested dispatch. */
+    private static int $handler_depth = 0;
 
     /**
      * Get plugin settings, cached for the duration of the request.
@@ -318,6 +325,14 @@ class Cowboy_MCP_Tools {
             return [ 'content' => [[ 'type' => 'text', 'text' => $text ]] ];
         }
 
+        // The settings tools run only as the top-level call. This counts real dispatches, so
+        // it holds whatever carried the name: a batch, an ability, a cowboy_run inside either.
+        if ( Cowboy_MCP_Security::is_settings_tool( $name )
+            && ( self::$handler_depth > 0 || ( class_exists( 'Cowboy_MCP_Abilities' ) && Cowboy_MCP_Abilities::transport_active() ) ) ) {
+            self::mcp_log( 'tool_scope_denied', [ 'tool' => $name, 'scope_mode' => 'nested' ] );
+            return new WP_Error( 'tool_scope_denied', Cowboy_MCP_Hub::SETTINGS_REFUSED, [ 'code' => -32603 ] );
+        }
+
         // Allowlist gate — the outer boundary for concrete tools, applied BEFORE
         // dry-run/safe-mode so a disabled tool returns "disabled" rather than leaking a
         // preview. Meta-tools (cowboy_run/cowboy_discover) are handled above; an inner
@@ -360,6 +375,9 @@ class Cowboy_MCP_Tools {
         if ( ! Cowboy_MCP_Security::tool_in_scope( $name, $scope_annotations ) ) {
             $scope_mode = Cowboy_MCP_Security::current_scope()['mode'] ?? 'custom';
             self::mcp_log( 'tool_scope_denied', [ 'tool' => $name, 'scope_mode' => $scope_mode ] );
+            if ( Cowboy_MCP_Security::is_settings_tool( $name ) ) {
+                return new WP_Error( 'tool_scope_denied', Cowboy_MCP_Hub::SETTINGS_REFUSED, [ 'code' => -32603 ] );
+            }
             if ( 'read_only' === $scope_mode ) {
                 $message = "This credential is read-only; {$name} is not a read-only tool.";
             } elseif ( 'drafts' === $scope_mode ) {
@@ -434,6 +452,14 @@ class Cowboy_MCP_Tools {
             return self::generate_dry_run_preview( $name, $args );
         }
 
+        // The site's dry-run default: only an explicit false runs a change. A batch goes on to
+        // its steps, and each step meets this same check, carrying the batch's explicit false
+        // unless it names its own dry_run.
+        if ( ! empty( $settings['dry_run_default'] ) && false !== ( $args['dry_run'] ?? null ) && 'wp_batch_execute' !== $name
+            && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
+            return self::generate_dry_run_preview( $name, $args, true );
+        }
+
         // Safe mode: require confirmation for destructive operations.
         if ( ! empty( $settings['safe_mode'] ) ) {
             $annotations = self::$tool_map[ $name ]['annotations'] ?? [];
@@ -469,7 +495,12 @@ class Cowboy_MCP_Tools {
             : null;
 
         try {
-            $result = call_user_func( $handler, $args );
+            ++self::$handler_depth;
+            try {
+                $result = call_user_func( $handler, $args );
+            } finally {
+                --self::$handler_depth;
+            }
             if ( is_wp_error( $result ) ) {
                 if ( $capture !== null ) {
                     Cowboy_MCP_Rollback::discard( $capture );
@@ -623,7 +654,7 @@ class Cowboy_MCP_Tools {
     /**
      * Generate a dry-run preview for a tool call without executing.
      */
-    private static function generate_dry_run_preview( string $name, array $args ): array {
+    private static function generate_dry_run_preview( string $name, array $args, bool $by_default = false ): array {
         // Strip prefix to extract action and resource.
         $stripped = $name;
         foreach ( self::TOOL_PREFIXES as $prefix ) {
@@ -664,6 +695,13 @@ class Cowboy_MCP_Tools {
             'description' => $description,
             'parameters'  => $filtered_args,
         ];
+        if ( $by_default ) {
+            $preview['dry_run_default'] = 'This site previews changes by default. Nothing ran. Resend with dry_run: false to run it.';
+        }
+        // wp_update_mcp_settings: what would change. The arguments passed their check before this.
+        if ( $name === 'wp_update_mcp_settings' ) {
+            $preview = array_merge( $preview, cowboy_mcp_settings_plan( $filtered_args ) );
+        }
         // wp_search_replace scoped to one post: count the real matches in its
         // post_content. Global previews keep the generic echo.
         if ( $name === 'wp_search_replace' && array_key_exists( 'post_id', $filtered_args ) ) {
@@ -1467,7 +1505,7 @@ class Cowboy_MCP_Tools {
                 }
                 $tool['inputSchema']['properties']['dry_run'] = [
                     'type'        => 'boolean',
-                    'description' => 'If true, preview what this tool would do without making changes.',
+                    'description' => 'If true, preview what this tool would do without making changes. While the site\'s dry-run default is on, a call without this previews too, and dry_run: false runs it.',
                 ];
             }
             if ( ! empty( $tool['annotations']['destructiveHint'] ) ) {

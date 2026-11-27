@@ -311,7 +311,7 @@ class Cowboy_MCP_Auth {
         // store; everything downstream (current user, settings, rate limits) then
         // behaves exactly like an API key.
         if ( str_starts_with( $token, 'cmcp_at_' ) ) {
-            $user_id = ( class_exists( 'Cowboy_MCP_OAuth' ) && Cowboy_MCP_OAuth::is_enabled() )
+            $user_id = ( class_exists( 'Cowboy_MCP_OAuth' ) && Cowboy_MCP_OAuth::token_gate_open( $token ) )
                 ? Cowboy_MCP_OAuth::validate_access_token( $token )
                 : new WP_Error( 'oauth_disabled', 'OAuth connector is not enabled.' );
             if ( is_wp_error( $user_id ) ) {
