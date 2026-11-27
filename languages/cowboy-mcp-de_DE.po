@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-26 19:01-0800\n"
+"POT-Creation-Date: 2026-11-26 19:38-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: German\n"
@@ -2382,7 +2382,7 @@ msgid "Revoke this connection? The app will lose access immediately."
 msgstr "Diese Verbindung widerrufen? Die App verliert sofort den Zugriff."
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:724
+#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:725
 #, php-format
 msgid "%s ago"
 msgstr "vor %s"
@@ -2632,8 +2632,8 @@ msgid "requests per minute, per key"
 msgstr "Anfragen pro Minute, pro Schlüssel"
 
 #: admin/class-mcp-admin-settings.php:29
-msgid "Log all tool calls to <code>debug.log</code>"
-msgstr "Alle Tool-Aufrufe in <code>debug.log</code> protokollieren"
+msgid "Log all tool calls to <code>debug.log</code>."
+msgstr "Alle Tool-Aufrufe in <code>debug.log</code> protokollieren."
 
 #: admin/class-mcp-admin-settings.php:29
 msgid "Request Logging"
@@ -2949,7 +2949,7 @@ msgid "Save Settings"
 msgstr "Einstellungen speichern"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:744
+#: admin/class-mcp-admin.php:748
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3240,97 +3240,97 @@ msgstr ""
 msgid "Checkpoint deleted."
 msgstr "Checkpoint gelöscht."
 
-#: admin/class-mcp-admin.php:733
+#: admin/class-mcp-admin.php:737
 msgid "Connections"
 msgstr "Verbindungen"
 
-#: admin/class-mcp-admin.php:734
+#: admin/class-mcp-admin.php:738
 msgid "Activity"
 msgstr "Aktivität"
 
-#: admin/class-mcp-admin.php:735
+#: admin/class-mcp-admin.php:739
 msgid "Logs"
 msgstr "Protokolle"
 
-#: admin/class-mcp-admin.php:736
+#: admin/class-mcp-admin.php:740
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: admin/class-mcp-admin.php:737
+#: admin/class-mcp-admin.php:741
 msgid "About"
 msgstr "Über"
 
-#: admin/class-mcp-admin.php:749
+#: admin/class-mcp-admin.php:753
 msgid "Cowboy MCP sections"
 msgstr "Cowboy MCP-Bereiche"
 
-#: admin/class-mcp-admin.php:794
+#: admin/class-mcp-admin.php:798
 msgid "Power mode is on. Open Power mode settings."
 msgstr "Power Mode ist aktiv. Power-Mode-Einstellungen öffnen."
 
-#: admin/class-mcp-admin.php:794
+#: admin/class-mcp-admin.php:798
 msgid "Power mode on"
 msgstr "Power Mode aktiv"
 
-#: admin/class-mcp-admin.php:796
+#: admin/class-mcp-admin.php:800
 msgid "Power mode is off. Open Power mode settings."
 msgstr "Power Mode ist aus. Power-Mode-Einstellungen öffnen."
 
-#: admin/class-mcp-admin.php:796
+#: admin/class-mcp-admin.php:800
 msgid "Power mode off"
 msgstr "Power Mode aus"
 
-#: admin/class-mcp-admin.php:799
+#: admin/class-mcp-admin.php:803
 msgid "Safe mode off"
 msgstr "Sicherer Modus aus"
 
-#: admin/class-mcp-admin.php:822
+#: admin/class-mcp-admin.php:826
 msgid "Every request from AI apps is rejected."
 msgstr "Jede Anfrage von KI-Apps wird abgelehnt."
 
-#: admin/class-mcp-admin.php:822
+#: admin/class-mcp-admin.php:826
 msgid "MCP server is off."
 msgstr "Der MCP-Server ist ausgeschaltet."
 
-#: admin/class-mcp-admin.php:823
+#: admin/class-mcp-admin.php:827
 msgid "Turn on in Settings"
 msgstr "In den Einstellungen aktivieren"
 
-#: admin/class-mcp-admin.php:851
+#: admin/class-mcp-admin.php:855
 msgid "Pagination"
 msgstr "Seitennavigation"
 
-#: admin/class-mcp-admin.php:852
+#: admin/class-mcp-admin.php:856
 msgid "Previous"
 msgstr "Vorherige"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:855
+#: admin/class-mcp-admin.php:859
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Seite %1$d von %2$d"
 
-#: admin/class-mcp-admin.php:857
+#: admin/class-mcp-admin.php:861
 msgid "Next"
 msgstr "Nächste"
 
-#: admin/class-mcp-admin.php:866
+#: admin/class-mcp-admin.php:870
 msgid "Project home, guides, and news."
 msgstr "Projekt-Startseite, Anleitungen und Neuigkeiten."
 
-#: admin/class-mcp-admin.php:866
+#: admin/class-mcp-admin.php:870
 msgid "Website"
 msgstr "Website"
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:871
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:871
 msgid "Source, issues & releases."
 msgstr "Quellcode, Issues & Releases."
 
-#: admin/class-mcp-admin.php:868
+#: admin/class-mcp-admin.php:872
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3338,11 +3338,11 @@ msgstr ""
 "Stellen Sie Ihre Frage im WordPress.org-Supportforum. Fügen Sie Ihren "
 "Verbindungsdiagnose-Bericht ein, um schneller eine Antwort zu erhalten."
 
-#: admin/class-mcp-admin.php:868
+#: admin/class-mcp-admin.php:872
 msgid "Get help"
 msgstr "Hilfe erhalten"
 
-#: admin/class-mcp-admin.php:869
+#: admin/class-mcp-admin.php:873
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3350,12 +3350,12 @@ msgstr ""
 "Gefällt Ihnen Cowboy MCP? Eine Rezension auf WordPress.org hilft anderen "
 "Website-Betreibern, das Plugin zu finden."
 
-#: admin/class-mcp-admin.php:869 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:873 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "Rezension schreiben"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:877
+#: admin/class-mcp-admin.php:881
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "

@@ -26,7 +26,7 @@ class Cowboy_MCP_Admin_Settings {
                     self::switch_row( 'cmcp-enabled', 'cowboy_mcp_enabled', $on( 'enabled', true ), __( 'MCP Server', 'cowboy-mcp' ), esc_html__( 'When off, every MCP request is rejected.', 'cowboy-mcp' ) );
                     self::switch_row( 'cmcp-safe-mode', 'cowboy_mcp_safe_mode', $on( 'safe_mode', true ), __( 'Safe Mode', 'cowboy-mcp' ), __( 'Tools marked as destructive (delete, drop, WP-CLI write commands, etc.) require <code>confirm: true</code> in the request.', 'cowboy-mcp' ), __( 'Recommended', 'cowboy-mcp' ) );
                     self::number_row( 'cmcp-rate-limit', 'cowboy_mcp_rate_limit', (int) ( $s['rate_limit'] ?? 120 ), 10, 1000, __( 'Rate Limit', 'cowboy-mcp' ), __( 'requests per minute, per key', 'cowboy-mcp' ) );
-                    self::switch_row( 'cmcp-log-requests', 'cowboy_mcp_log_requests', $on( 'log_requests', false ), __( 'Request Logging', 'cowboy-mcp' ), __( 'Log all tool calls to <code>debug.log</code>', 'cowboy-mcp' ) . ' ' . esc_html__( 'The audit log in Logs is always on.', 'cowboy-mcp' ) );
+                    self::switch_row( 'cmcp-log-requests', 'cowboy_mcp_log_requests', $on( 'log_requests', false ), __( 'Request Logging', 'cowboy-mcp' ), __( 'Log all tool calls to <code>debug.log</code>.', 'cowboy-mcp' ) . ' ' . esc_html__( 'The audit log in Logs is always on.', 'cowboy-mcp' ) );
                     ?>
                 </div>
             </section>

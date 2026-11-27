@@ -329,7 +329,7 @@ class Cowboy_MCP_Admin_Activity {
             </div>
             <?php if ( $cps ) : ?>
                 <div class="cmcp-table-wrap">
-                    <table class="cmcp-t">
+                    <table class="cmcp-t cmcp-cps">
                         <thead><tr>
                             <th scope="col"><?php esc_html_e( 'ID', 'cowboy-mcp' ); ?></th>
                             <th scope="col"><?php esc_html_e( 'Created', 'cowboy-mcp' ); ?></th>

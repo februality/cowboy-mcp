@@ -307,6 +307,23 @@ tr.cmcp-panel-row td { padding: 0 18px 14px; background: #fff; }
 .cmcp-st { min-width: 160px; }
 .cmcp-reason { display: block; font-size: 12.5px; color: var(--cmcp-muted); line-height: 1.35; margin-top: 3px; }
 .cmcp-acts-cell { text-align: end; }
+/* Phones: journal and checkpoint rows become compact blocks (id, time and buttons on the first line) so
+   Status, Undo, Restore and Delete stay on screen instead of in a sideways-scrolling table. */
+@media (max-width: 600px) {
+	.cmcp-journal thead, .cmcp-cps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+	.cmcp-journal, .cmcp-journal tbody, .cmcp-cps, .cmcp-cps tbody { display: block; }
+	.cmcp-journal tr[id^="cmcp-change-"], .cmcp-cps tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 16px; border-bottom: 1px solid var(--cmcp-border); }
+	.cmcp-journal tbody tr:last-child, .cmcp-cps tbody tr:last-child { border-bottom: 0; }
+	.cmcp-journal tr[id^="cmcp-change-"] td, .cmcp-t.cmcp-cps tbody td { display: block; padding: 0; border: 0; min-width: 0; }
+	.cmcp-journal tr[id^="cmcp-change-"] td:nth-child(7), .cmcp-cps tbody td:nth-child(5) { order: 2; margin-inline-start: auto; }
+	.cmcp-journal tr[id^="cmcp-change-"] td:nth-child(3) { order: 3; flex-basis: 100%; }
+	.cmcp-journal tr[id^="cmcp-change-"] td:nth-child(4) { order: 4; overflow-wrap: anywhere; }
+	.cmcp-journal tr[id^="cmcp-change-"] td:nth-child(5) { order: 5; color: var(--cmcp-muted); }
+	.cmcp-journal tr[id^="cmcp-change-"] td:nth-child(6) { order: 6; flex-basis: 100%; }
+	.cmcp-cps tbody td:nth-child(3) { order: 3; flex-basis: 100%; }
+	.cmcp-cps tbody td:nth-child(4) { order: 4; color: var(--cmcp-muted); }
+	.cmcp-journal .cmcp-panel-row, .cmcp-journal .cmcp-panel-row td { display: block; }
+}
 .cmcp-acts { display: inline-flex; gap: 6px; }
 .cmcp-acts form { margin: 0; }
 .cmcp-conflict-card .cmcp-inline-confirm { margin: 0; }

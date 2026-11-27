@@ -412,6 +412,23 @@
 (function () {
 	'use strict';
 
+	/* Each category box reflects its tools: ticked when all are, a dash (indeterminate) when only some are. */
+	function syncCats(root) {
+		if (!root) {
+			return;
+		}
+		root.querySelectorAll('.mcp-scope-cat').forEach(function (det) {
+			var all = det.querySelector('.mcp-scope-cat-all');
+			if (!all) {
+				return;
+			}
+			var boxes = det.querySelectorAll('input[name="allowed_tools[]"]');
+			var on = Array.prototype.filter.call(boxes, function (c) { return c.checked; }).length;
+			all.checked = boxes.length > 0 && on === boxes.length;
+			all.indeterminate = on > 0 && on < boxes.length;
+		});
+	}
+
 	function ensureChecklist(wrap, slot) {
 		if (slot.firstElementChild) {
 			return;
@@ -456,6 +473,7 @@
 			label.append(input, ' ', code);
 			missing.appendChild(label);
 		});
+		syncCats(slot);
 	}
 
 	document.addEventListener('change', function (e) {
@@ -473,6 +491,10 @@
 				ensureChecklist(wrap, slot);
 			}
 		}
+		// A single tool: its category box follows (all / some / none).
+		if (e.target.matches('input[name="allowed_tools[]"]')) {
+			syncCats(e.target.closest('.mcp-scope-custom-slot'));
+		}
 		// Category select-all is handled entirely in the click listener below
 		// (preventDefault() there stops the checkbox's default toggle, so it
 		// never fires a native 'change' event for us to catch here).
@@ -486,6 +508,7 @@
 			var on = bulk.getAttribute('data-cmcp-scope-all') === '1';
 			bulk.closest('.mcp-scope-custom-slot').querySelectorAll('input[name="allowed_tools[]"], .mcp-scope-cat-all').forEach(function (c) {
 				c.checked = on;
+				c.indeterminate = false;
 			});
 			return;
 		}
@@ -513,6 +536,7 @@
 				});
 				setTimeout(function () {
 					cb.checked = desired;
+					cb.indeterminate = false;
 				}, 0);
 			}
 		}

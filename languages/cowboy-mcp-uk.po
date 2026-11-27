@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-26 19:01-0800\n"
+"POT-Creation-Date: 2026-11-26 19:38-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Ukrainian\n"
@@ -2325,7 +2325,7 @@ msgid "Revoke this connection? The app will lose access immediately."
 msgstr "Відкликати це підключення? Застосунок негайно втратить доступ."
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:724
+#: admin/class-mcp-admin-connections.php:2483 admin/class-mcp-admin.php:725
 #, php-format
 msgid "%s ago"
 msgstr "%s тому"
@@ -2569,8 +2569,8 @@ msgid "requests per minute, per key"
 msgstr "запитів на хвилину на кожен ключ"
 
 #: admin/class-mcp-admin-settings.php:29
-msgid "Log all tool calls to <code>debug.log</code>"
-msgstr "Записувати всі виклики інструментів у <code>debug.log</code>"
+msgid "Log all tool calls to <code>debug.log</code>."
+msgstr "Записувати всі виклики інструментів у <code>debug.log</code>."
 
 #: admin/class-mcp-admin-settings.php:29
 msgid "Request Logging"
@@ -2882,7 +2882,7 @@ msgid "Save Settings"
 msgstr "Зберегти налаштування"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:744
+#: admin/class-mcp-admin.php:748
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3167,97 +3167,97 @@ msgstr ""
 msgid "Checkpoint deleted."
 msgstr "Контрольну точку видалено."
 
-#: admin/class-mcp-admin.php:733
+#: admin/class-mcp-admin.php:737
 msgid "Connections"
 msgstr "Підключення"
 
-#: admin/class-mcp-admin.php:734
+#: admin/class-mcp-admin.php:738
 msgid "Activity"
 msgstr "Активність"
 
-#: admin/class-mcp-admin.php:735
+#: admin/class-mcp-admin.php:739
 msgid "Logs"
 msgstr "Журнали"
 
-#: admin/class-mcp-admin.php:736
+#: admin/class-mcp-admin.php:740
 msgid "Settings"
 msgstr "Налаштування"
 
-#: admin/class-mcp-admin.php:737
+#: admin/class-mcp-admin.php:741
 msgid "About"
 msgstr "Про плагін"
 
-#: admin/class-mcp-admin.php:749
+#: admin/class-mcp-admin.php:753
 msgid "Cowboy MCP sections"
 msgstr "Розділи Cowboy MCP"
 
-#: admin/class-mcp-admin.php:794
+#: admin/class-mcp-admin.php:798
 msgid "Power mode is on. Open Power mode settings."
 msgstr "Посилений режим увімкнено. Відкрити налаштування посиленого режиму."
 
-#: admin/class-mcp-admin.php:794
+#: admin/class-mcp-admin.php:798
 msgid "Power mode on"
 msgstr "Посилений режим увімкнено"
 
-#: admin/class-mcp-admin.php:796
+#: admin/class-mcp-admin.php:800
 msgid "Power mode is off. Open Power mode settings."
 msgstr "Посилений режим вимкнено. Відкрити налаштування посиленого режиму."
 
-#: admin/class-mcp-admin.php:796
+#: admin/class-mcp-admin.php:800
 msgid "Power mode off"
 msgstr "Посилений режим вимкнено"
 
-#: admin/class-mcp-admin.php:799
+#: admin/class-mcp-admin.php:803
 msgid "Safe mode off"
 msgstr "Безпечний режим вимкнено"
 
-#: admin/class-mcp-admin.php:822
+#: admin/class-mcp-admin.php:826
 msgid "Every request from AI apps is rejected."
 msgstr "Усі запити від ШІ-застосунків відхиляються."
 
-#: admin/class-mcp-admin.php:822
+#: admin/class-mcp-admin.php:826
 msgid "MCP server is off."
 msgstr "Сервер MCP вимкнено."
 
-#: admin/class-mcp-admin.php:823
+#: admin/class-mcp-admin.php:827
 msgid "Turn on in Settings"
 msgstr "Увімкнути в налаштуваннях"
 
-#: admin/class-mcp-admin.php:851
+#: admin/class-mcp-admin.php:855
 msgid "Pagination"
 msgstr "Посторінкова навігація"
 
-#: admin/class-mcp-admin.php:852
+#: admin/class-mcp-admin.php:856
 msgid "Previous"
 msgstr "Попередня"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:855
+#: admin/class-mcp-admin.php:859
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Сторінка %1$d з %2$d"
 
-#: admin/class-mcp-admin.php:857
+#: admin/class-mcp-admin.php:861
 msgid "Next"
 msgstr "Наступна"
 
-#: admin/class-mcp-admin.php:866
+#: admin/class-mcp-admin.php:870
 msgid "Project home, guides, and news."
 msgstr "Домашня сторінка проєкту, посібники та новини."
 
-#: admin/class-mcp-admin.php:866
+#: admin/class-mcp-admin.php:870
 msgid "Website"
 msgstr "Сайт"
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:871
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:871
 msgid "Source, issues & releases."
 msgstr "Вихідний код, задачі та релізи."
 
-#: admin/class-mcp-admin.php:868
+#: admin/class-mcp-admin.php:872
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3265,11 +3265,11 @@ msgstr ""
 "Поставте запитання на форумі підтримки WordPress.org. Вставте звіт "
 "«Діагностика підключення», щоб швидше отримати відповідь."
 
-#: admin/class-mcp-admin.php:868
+#: admin/class-mcp-admin.php:872
 msgid "Get help"
 msgstr "Отримати допомогу"
 
-#: admin/class-mcp-admin.php:869
+#: admin/class-mcp-admin.php:873
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3277,12 +3277,12 @@ msgstr ""
 "Подобається Cowboy MCP? Відгук на WordPress.org допоможе іншим власникам "
 "сайтів знайти плагін."
 
-#: admin/class-mcp-admin.php:869 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:873 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "Залишити відгук"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:877
+#: admin/class-mcp-admin.php:881
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "
