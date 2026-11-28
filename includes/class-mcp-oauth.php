@@ -325,13 +325,13 @@ class Cowboy_MCP_OAuth {
         Cowboy_MCP_Auth::store_client_info( 'oauth', $cid, $info );
     }
 
-    /** Slug from an MCP initialize clientInfo (names verified from each client's source, 2026-10-07; n8n 2.42.6 MCP Client Tool node, observed 2026-10-10; Muse Code 1.4.8 sends its internal name `tbh` / `0.1.0`, the Muse app `muse-custom-connector` / `1`, both observed 2026-10-14; OpenClaw's embedded runtime `openclaw-bundle-mcp` / `0.0.0`, 2026.10.4 source + live 2026-10-16. Hermes Agent passes no clientInfo, so the SDK default `mcp` / `0.1.0` arrives - generic, the row label wins. Kimi Code 2.7.0 sends `kimi-code`, MiniMax Code 0.7.8 its runtime's `mavis-local-runtime-mcp` / `1.0.0`, DeepSeek Harness 0.2.2-rc.5 `dsh-mcp-client` (connection) or `dsh-mcp-probe` (manager test) - source, 2026-11-19). */
+    /** Slug from an MCP initialize clientInfo (names verified from each client's source, 2026-10-07; n8n 2.42.6 MCP Client Tool node, observed 2026-10-10; Muse Code 1.4.8 sends its internal name `tbh` / `0.1.0`, the Muse app `muse-custom-connector` / `1`, both observed 2026-10-14; OpenClaw's embedded runtime `openclaw-bundle-mcp` / `0.0.0`, 2026.10.4 source + live 2026-10-16. Hermes Agent sends `hermes-agent` (main 61cf5e6, live 2026-11-28; older builds passed none, so the generic SDK default `mcp` arrived and the row label won). Kimi Code 2.7.0 sends `kimi-code`, MiniMax Code 0.7.8 its runtime's `mavis-local-runtime-mcp` / `1.0.0`, DeepSeek Harness 0.2.2-rc.5 `dsh-mcp-client` (connection) or `dsh-mcp-probe` (manager test) - source, 2026-11-19). */
     public static function client_slug_for_info( $info ): ?string {
         if ( ! is_array( $info ) || empty( $info['name'] ) ) {
             return null;
         }
         $name = (string) $info['name'];
-        $map  = [ 'claude-code' => 'claude-code', 'codex-mcp-client' => 'codex', 'gemini-cli-mcp-client' => 'gemini-cli', 'cursor-vscode' => 'cursor', 'opencode' => 'opencode', '@n8n/n8n-nodes-langchain.mcpClientTool' => 'n8n', 'tbh' => 'muse-code', 'muse-custom-connector' => 'muse', 'openclaw-bundle-mcp' => 'openclaw', 'kimi-code' => 'kimi-code', 'mavis-local-runtime-mcp' => 'minimax-code', 'dsh-mcp-client' => 'deepseek-harness', 'dsh-mcp-probe' => 'deepseek-harness' ];
+        $map  = [ 'claude-code' => 'claude-code', 'codex-mcp-client' => 'codex', 'gemini-cli-mcp-client' => 'gemini-cli', 'cursor-vscode' => 'cursor', 'opencode' => 'opencode', '@n8n/n8n-nodes-langchain.mcpClientTool' => 'n8n', 'tbh' => 'muse-code', 'muse-custom-connector' => 'muse', 'openclaw-bundle-mcp' => 'openclaw', 'hermes-agent' => 'hermes', 'kimi-code' => 'kimi-code', 'mavis-local-runtime-mcp' => 'minimax-code', 'dsh-mcp-client' => 'deepseek-harness', 'dsh-mcp-probe' => 'deepseek-harness' ];
         if ( isset( $map[ $name ] ) ) {
             return $map[ $name ];
         }
@@ -517,9 +517,11 @@ class Cowboy_MCP_OAuth {
     // MiniMax Code (mcode 0.7.6+, @minimax-ai/code 0.7.8 package source, 2026-11-19) sends
     // https://agent.minimax.io/minimax-code/oauth/mcp-client.json whenever the server advertises CIMD, `iss` and `none`,
     // and never falls back to DCR once it has chosen CIMD - without this host its browser sign-in dead-ends.
+    // Opencode 2.x (2.4.2, verified live 2026-11-28) sends https://opencode.ai/oauth/opencode/client.json (JSON, `none`,
+    // loopback redirects) whenever the server advertises CIMD - without this host its browser sign-in dead-ends. 1.x uses DCR.
     // Not hub.cowboymcp.com: the Hub's exact document address and callback pass on their own
     // (Cowboy_MCP_Hub::is_hub_client() / is_hub_redirect()); no other document or callback there does.
-    const CIMD_DOCUMENT_HOSTS = [ 'claude.ai', 'claude.com', 'anthropic.com', 'chatgpt.com', 'openai.com', 'perplexity.ai', 'perplexity.com', 'nousresearch.github.io', 'agent.minimax.io' ]; // Perplexity: https://www.perplexity.ai/.well-known/mcp-client.json (verified live 2026-10-12; no DCR any more)
+    const CIMD_DOCUMENT_HOSTS = [ 'claude.ai', 'claude.com', 'anthropic.com', 'chatgpt.com', 'openai.com', 'perplexity.ai', 'perplexity.com', 'nousresearch.github.io', 'agent.minimax.io', 'opencode.ai' ]; // Perplexity: https://www.perplexity.ai/.well-known/mcp-client.json (verified live 2026-10-12; no DCR any more)
 
     /**
      * Whether a client_id is a Client ID Metadata Document URL
