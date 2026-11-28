@@ -445,7 +445,7 @@ class Cowboy_MCP_Transport {
             . "\n"
             . "Beyond tools, use resources/list for read-only site data (site info, recent posts, plugin list, etc.), resources/templates/list for parameterized lookups like wordpress://posts/{id}, and prompts/list for guided workflows (site audit, SEO optimization, content migration, troubleshooting, security hardening, performance optimization).\n"
             . "\n"
-            . "Conventions: Use {prefix} as the table prefix in SQL (e.g. {prefix}posts). Plugin file paths use folder/file.php format (e.g. woocommerce/woocommerce.php). File operations are relative to wp-content/. Post statuses: publish, draft, pending, private, trash, future.\n"
+            . "Conventions: Database table names start with the table prefix \"{$prefix}\" (e.g. {$prefix}posts). Plugin file paths use folder/file.php format (e.g. woocommerce/woocommerce.php). File operations are relative to wp-content/. Post statuses: publish, draft, pending, private, trash, future.\n"
             . "\n"
             . "Always confirm destructive actions with the user before executing them.";
 
