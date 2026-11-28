@@ -3,10 +3,23 @@
 Full version history for Cowboy MCP. The readme.txt lists the most recent
 release; older entries are kept here.
 
-= Unreleased =
-* New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
+= 1.7.10 =
 * New: Cowboy Hub can connect to your site after an administrator approves it on the approval screen. Hub connections are on by default. To turn them off, clear Cowboy Hub connections under Settings > Cowboy MCP > Settings; turning them off ends every Hub connection.
+* New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
+* New: connection steps for Kimi Code (desktop app and CLI), MiniMax Code (desktop app and CLI) and DeepSeek Harness. Kimi Code installs a small plugin made for your site and signs in through your browser.
+* New: the Connections tab and the Connection Doctor warn when another plugin runs its own AI sign-in on your site's sign-in addresses.
+* Improved: Opencode 2.x signs in through your browser.
+* Improved: Muse Code sets up with two terminal commands, and the Gemini CLI steps match the current app.
+* Improved: a tidier console: fewer columns and repeated labels on the Connections, Activity and Logs tabs, and Activity fits on a phone.
+* Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
+* Improved: compatible with WordPress 7.2 and PHP 8.6.
+* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Additional allowed hosts. Existing n8n connections keep working.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
+* Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
+* Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.
+* Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
+* Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
+* Security: hardening. Updating is recommended.
 
 = 1.7.9 =
 * Improved: Claude Code, Claude Desktop and Gemini CLI connect to local http sites with a one-click API key, since they can't use browser sign-in there.
