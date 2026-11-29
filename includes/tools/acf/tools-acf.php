@@ -290,20 +290,6 @@ return [
             'destructiveHint' => false,
             'idempotentHint'  => true,
             'openWorldHint'   => false,
-        ], [
-            'type' => 'array',
-            'items' => [
-                'type' => 'object',
-                'properties' => [
-                    'key'        => [ 'type' => 'string' ],
-                    'title'      => [ 'type' => 'string' ],
-                    'active'     => [ 'type' => 'boolean' ],
-                    'location'   => [ 'type' => 'array', 'items' => [ 'type' => 'array' ] ],
-                    'position'   => [ 'type' => 'string' ],
-                    'style'      => [ 'type' => 'string' ],
-                    'menu_order' => [ 'type' => 'integer' ],
-                ],
-            ],
         ] ),
 
         Cowboy_MCP_Tools::tool( 'wp_acf_get_field_group_fields', '[ACF] List all fields in an ACF field group with types, keys, and sub-field structure. Recursively expands repeater, group, and flexible content fields.', [

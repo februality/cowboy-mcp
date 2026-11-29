@@ -2077,7 +2077,7 @@ class Cowboy_MCP_OAuth {
 
         if ( ! self::registration_open() ) {
             self::record_blocked_registration( $body );
-            return self::rest_error( 'registration_closed', 'New connections are switched off on this site right now. An administrator switches them on for 30 minutes with the "New connections" button in the app setup under Settings > Cowboy MCP > Connections in WordPress; then add the app again. Existing connections are not affected.', 403 );
+            return self::rest_error( 'registration_closed', 'New connections are switched off on this site right now. An administrator switches them on for 30 minutes under Settings > Cowboy MCP > Connections in WordPress: copy the setup for this app from its panel, or click "Enable for 30 minutes" on the notice about this attempt; then add the app again. Existing connections are not affected.', 403 );
         }
 
         $client_ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
