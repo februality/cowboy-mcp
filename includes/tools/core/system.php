@@ -124,7 +124,7 @@ return [
                 'debug_mode'         => [ 'type' => 'boolean' ],
                 'memory_limit'       => [ 'type' => 'string' ],
                 'max_upload_size'    => [ 'type' => 'string' ],
-                'cowboy_mcp'         => [ 'type' => 'object', 'properties' => [
+                'cowboy_mcp'         => [ 'type' => [ 'object', 'null' ], 'properties' => [
                     'safe_mode' => [ 'type' => 'boolean' ], 'power_mode' => [ 'type' => 'boolean' ],
                     'undo_journal' => [ 'type' => 'boolean' ], 'dry_run_default' => [ 'type' => 'boolean' ],
                     'access_level' => [ 'type' => 'string', 'description' => 'The calling connection\'s level. Absent for a credential with no connection row, such as a personal key.' ],
@@ -193,7 +193,9 @@ return [
                 'debug_mode'         => defined( 'WP_DEBUG' ) && WP_DEBUG,
                 'memory_limit'       => WP_MEMORY_LIMIT,
                 'max_upload_size'    => size_format( wp_max_upload_size() ),
-                'cowboy_mcp'         => cowboy_mcp_guardrails(),
+                // Guarded: right after a WP-CLI update the web server can briefly run the old loader, which does
+                // not load mcp-settings.php yet (seen 2026-11-28, ~3 s of fatals).
+                'cowboy_mcp'         => function_exists( 'cowboy_mcp_guardrails' ) ? cowboy_mcp_guardrails() : null,
             ];
         },
 
