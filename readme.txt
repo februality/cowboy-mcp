@@ -25,7 +25,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
 * 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence and SEO support. No Pro tier, no credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
-* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent and any MCP client connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
+* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw and Hermes Agent connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
 
@@ -151,7 +151,7 @@ Cowboy MCP is a standard Streamable HTTP MCP server (JSON-RPC 2.0): point Openco
 
 = Local development sites =
 
-Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key. claude.ai and ChatGPT need public HTTPS.
+Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key. Cloud apps such as claude.ai and ChatGPT need public HTTPS.
 
 = Secure by design: built for live sites =
 
@@ -201,7 +201,7 @@ Questions and connection problems: post in the [support forum](https://wordpress
 
 Headless or CI? Click **Generate API key** on the Connections tab (it is shown once - copy it) and add `--header "Authorization: Bearer YOUR_API_KEY"` to the first line instead of running the second.
 
-WordPress in a subfolder (or a multisite subsite)? Run only the first line, then start `claude`, run `/mcp`, choose the server and pick **Authenticate**.
+WordPress in a subfolder (or a subdirectory multisite subsite)? Run only the first line, then start `claude`, run `/mcp`, choose the server and pick **Authenticate**.
 
 **Claude desktop / web (no terminal):** click **Add to Claude** on the Connections tab (Claude opens with your site already filled in; browser sign-in is switched on for you) and approve with one click. (Requires a public HTTPS site; on a local site use the `mcp-remote` bridge shown on the Connections tab.)
 
@@ -235,7 +235,7 @@ Yes. Every API key and every OAuth connection carries a scope: full access, read
 
 = Do I need to be a developer? =
 
-No. Publishing content and running your store work through plain conversation. The developer tools (WP-CLI, files, database) are there when you want them, and gated behind safe mode until you say go.
+No. Publishing content and running your store work through plain conversation. The developer tools (WP-CLI, files, database) are there when you want them; with safe mode on, WP-CLI, deletions, search-replace and plugin or theme changes wait until you say go.
 
 = Which AI agents and assistants work with it? =
 
@@ -293,11 +293,11 @@ Cowboy MCP is built for single sites and is not network-aware. On a multisite ne
 
 Start with the **Connection Doctor** on the Connections tab. It tests HTTPS, the REST API, OAuth discovery and common host blockers (Cloudflare bot rules, ModSecurity-style firewalls, LiteSpeed caching of `/wp-json/`), names the exact problem and gives you a fix. The most common cases:
 
-* **"Registration is closed"** - new AI apps can register only while "New connections" is on: on the Connections tab pick the app ("Connect another app" if the list is not shown), click "Enable for 30 minutes", then add the connector.
-* **Connector stopped after a staging sync or database restore** - click "Enable for 30 minutes", then Reconnect in the AI app and approve again. Nothing needs removing.
+* **"Registration is closed"** - new AI apps can register only while "New connections" is on. Copying or opening an app from its panel on the Connections tab turns it on for 30 minutes. If an app was already refused, the Connections tab names it with an "Enable for 30 minutes" button: click it, then add the connector again.
+* **Connector stopped after a staging sync or database restore** - Reconnect in the AI app and approve again. If the app is refused, click "Enable for 30 minutes" on the Connections tab and reconnect once more. Nothing needs removing.
 * **"Not an allowed redirect host"** - the connector only returns approvals to known AI apps and localhost; add another OAuth client's host (for example a self-hosted n8n) under Settings > Connections > Additional allowed hosts.
 * **"Missing or invalid Authorization header" although the key is right** - some hosts remove the Authorization header before WordPress sees it. The Doctor detects this and shows the server setting that passes it through. Until then, a connection that uses an API key can send it in an `X-Cowboy-MCP-Key` header instead, for example `--header "X-Cowboy-MCP-Key: mcp_..."`. The same header works on staging sites behind a password prompt (HTTP Basic login). Apps that sign in through the browser always need the Authorization header.
-* **Browser sign-in on a subfolder site or a host that blocks `/.well-known/`** - both work: Cowboy MCP notices the block and signs apps in under `/wp-json/` instead. If a host blocks that too, the Connections tab says so and shows the server rule to change.
+* **Browser sign-in on a subfolder site or a host that blocks `/.well-known/`** - both work for every app except Grok, which looks only at the domain root: Cowboy MCP notices the block and signs apps in under `/wp-json/` instead. If a host blocks that too, the Connections tab says so and shows the server rule to change.
 * **Connected, but "no tools"** - the agent sees two gateway tools and discovers the rest on demand; ask it to "discover tools for WooCommerce". If even those are missing, check the key's scope.
 
 Still stuck? Paste the Doctor report into a new topic in the [support forum](https://wordpress.org/support/plugin/cowboy-mcp/) - topics are usually answered within a day.
@@ -309,7 +309,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 3. Activity tab - a per-change undo journal: review every change your agents made and roll any of them back individually, plus one-click database checkpoints you can restore the whole site to.
 4. Logs tab - a structured, filterable audit log of every MCP tool call, error, and auth event, auto-pruned after 30 days.
 5. About tab - what Cowboy MCP does, with links to the project site and source.
-6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full or read-only access; no access is granted until you approve it as an administrator.
+6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full, read-only, drafts-only or hand-picked access; no access is granted until you approve it as an administrator.
 
 == Changelog ==
 
@@ -323,12 +323,16 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: a tidier console: fewer columns and repeated labels on the Connections, Activity and Logs tabs, and Activity fits on a phone.
 * Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
 * Improved: compatible with WordPress 7.2 and PHP 8.6.
-* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Additional allowed hosts. Existing n8n connections keep working.
+* Improved: the setup instructions an agent receives name your site's real database table prefix.
+* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. Existing n8n connections keep working.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
 * Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
 * Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.
 * Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
 * Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
+* Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
+* Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
+* Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
 * Security: hardening. Updating is recommended.
 
 = Earlier versions =

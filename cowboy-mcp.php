@@ -15,12 +15,12 @@
  *
  * ── Quick Start ──────────────────────────────────────────────
  *  1. Activate the plugin.
- *  2. Go to Settings → Cowboy MCP and generate an API key.
- *  3. In your terminal:
- *     claude mcp add --transport http wordpress \
- *       https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint \
- *       --header "Authorization: Bearer YOUR_API_KEY"
- *  4. Ask Claude Code to manage your site!
+ *  2. Go to Settings → Cowboy MCP → Connections and pick your app.
+ *  3. Run its command or click its button, e.g. for Claude Code:
+ *     claude mcp add -s user --transport http your-site \
+ *       https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint
+ *     claude mcp login your-site
+ *  4. Approve the sign-in in your browser, then ask Claude to manage your site!
  * ─────────────────────────────────────────────────────────────
  */
 

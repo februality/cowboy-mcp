@@ -13,12 +13,16 @@ release; older entries are kept here.
 * Improved: a tidier console: fewer columns and repeated labels on the Connections, Activity and Logs tabs, and Activity fits on a phone.
 * Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
 * Improved: compatible with WordPress 7.2 and PHP 8.6.
-* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Additional allowed hosts. Existing n8n connections keep working.
+* Improved: the setup instructions an agent receives name your site's real database table prefix.
+* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. Existing n8n connections keep working.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
 * Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
 * Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.
 * Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
 * Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
+* Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
+* Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
+* Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
 * Security: hardening. Updating is recommended.
 
 = 1.7.9 =

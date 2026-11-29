@@ -1102,11 +1102,12 @@ class Cowboy_MCP_Admin_Connections {
                 : esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
             'codex'       => esc_html__( 'Run this in your terminal. Codex opens your browser to sign in.', 'cowboy-mcp' ),
             // Gemini CLI 0.71.1 lists a new server as "Disconnected (OAuth not authenticated)" at startup and signs in only on
-            // `/mcp auth <name>` (live 2026-11-28).
+            // `/mcp auth <name>`, after a "Do you want to continue?" box (1. Yes / 2. No) (live 2026-11-28).
             /* translators: %s: the MCP server name used in the command */
-            'gemini-cli'  => wp_kses( sprintf( __( 'Run this in your terminal. Then start <code>gemini</code> and run <code>/mcp auth %s</code>: your browser opens to sign in.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [] ] ),
+            'gemini-cli'  => wp_kses( sprintf( __( 'Run this in your terminal. Then start <code>gemini</code>, run <code>/mcp auth %s</code> and choose <strong>Yes</strong> when it asks to continue: your browser opens to sign in.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] ),
             'opencode'    => esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
-            'muse-code'   => esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
+            // `muse mcp login` prints the link and waits: "Press Enter to open it in your browser" (Muse Code 1.4.25, live 2026-11-28).
+            'muse-code'   => esc_html__( 'Run these in your terminal. The second line prints a sign-in link; press Enter to open it in your browser.', 'cowboy-mcp' ),
             'minimax-code' => esc_html__( 'Paste this into a MiniMax Code chat. It adds the server to its MCP config.', 'cowboy-mcp' ),
             // mcode 0.7.8 asks before editing ~/.minimax/mcp.json ("Approval required · Apply these edits?"; live 2026-11-21); the desktop app did not.
             'minimax-code-cli' => wp_kses( __( 'Start <code>mcode</code> and paste this message. It adds the server to its MCP config; approve the edit when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
@@ -2053,7 +2054,7 @@ class Cowboy_MCP_Admin_Connections {
                 <?php if ( empty( $a['allowlisted'] ) && '' !== $a['host'] ) : ?>
                     <p class="description"><?php
                         /* translators: %s: host name */
-                        echo esc_html( sprintf( __( 'Its sign-in address (%s) is not on the allowed list either — add it to the extra sign-in hosts on the Settings tab.', 'cowboy-mcp' ), $a['host'] ) );
+                        echo esc_html( sprintf( __( 'Its sign-in address (%s) is not on the allowed list either — add it under Additional allowed hosts on the Settings tab.', 'cowboy-mcp' ), $a['host'] ) );
                     ?></p>
                 <?php endif; ?>
             <?php endforeach; ?>

@@ -19,7 +19,7 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 - **Every change is undoable.** A per-change undo journal (before-state snapshots, conflict detection, batch undo) plus one-click database checkpoints, with an always-on audit log. Plugin and theme updates take a file backup and a checkpoint first and auto-restore if the post-update health check fails.
 - **Nothing in the middle.** The MCP endpoint runs inside your WordPress install. No hosted relay, no account, no telemetry — your AI client connects straight to your site.
 - **Safe by default.** Safe mode (confirmation for destructive tools), dry run on every write tool, per-credential read-only, drafts-only or custom scoping, hashed keys shown once, per-key rate limits, denylists for sensitive options / dangerous SQL / WP-CLI commands, SSRF protection, path confinement to `wp-content`, and a Power mode only a human can enable in wp-admin.
-- **One-click sign-in for every app.** Every app sends you to a sign-in page on your own site: Claude, ChatGPT, Gemini, Grok, Perplexity, Cursor and VS Code with one button or a pasted link, Claude Code, Codex, Gemini CLI, Opencode and Muse Code with a terminal command, Muse, OpenClaw, Hermes Agent and MiniMax Code from one pasted message, Kimi Code through a small plugin made for your site, n8n through OAuth2. The consent screen names the app and lets you grant full access, read-only, drafts only or a hand-picked list of tools; nothing is granted until you click **Approve**. Sign-in also works on subfolder installs, multisite subsites and hosts or Cloudflare rules that block `/.well-known/`. API keys remain for scripts, CI and editors without browser sign-in (Windsurf, Cline, Zed); on hosts that strip the Authorization header, send the key in an `X-Cowboy-MCP-Key` header.
+- **One-click sign-in for every app.** Every app sends you to a sign-in page on your own site: Claude, ChatGPT, Gemini, Grok, Perplexity, Cursor and VS Code with one button or a pasted link, Claude Code, Codex, Gemini CLI, Opencode and Muse Code with a terminal command, Muse, OpenClaw, Hermes Agent and MiniMax Code from one pasted message, Kimi Code through a small plugin made for your site, n8n through OAuth2. The consent screen names the app and lets you grant full access, read-only, drafts only or a hand-picked list of tools; nothing is granted until you click **Approve**. Sign-in also works on subfolder installs, multisite subsites and hosts or Cloudflare rules that block `/.well-known/` (all apps except Grok, which signs in only at the domain root). API keys remain for scripts, CI and editors without browser sign-in (Windsurf, Cline, Zed); on hosts that strip the Authorization header, send the key in an `X-Cowboy-MCP-Key` header.
 - **Works locally too.** Local, Studio, MAMP, DevKinsta, wp-env: terminal and IDE tools connect with no public URL; apps that can't sign in over local http get a one-click API key, and Claude Desktop connects through an `mcp-remote` bridge the Connections tab generates for you.
 - **Context-efficient.** `tools/list` returns two gateway tools (`cowboy_discover`, `cowboy_run`); the agent discovers and runs the other tools on demand instead of loading 206 schemas into its context. On WordPress 6.9+ every tool is also a `cowboy-mcp/*` ability for WP-CLI, REST and the official MCP Adapter — with undo.
 - **Zero dependencies.** Native WordPress APIs only — no Composer, no npm, no build step, no `wp-admin/includes` at request time. Works on hosts without WP-CLI or `shell_exec()`.
@@ -50,13 +50,13 @@ Plus **17 read-only resources** (incl. `wordpress://tools/catalog`), **4 resourc
 
 - WordPress **6.2+** (tested up to 7.2)
 - PHP **8.0+**
-- HTTPS for the OAuth connector and for cloud clients (claude.ai, ChatGPT); plain HTTP is fine for terminal tools on a local site
+- A public HTTPS address for cloud apps (claude.ai, ChatGPT, Gemini, Grok, Perplexity, Muse, n8n Cloud); terminal tools also work on a local site, signing in through the browser or with a one-click API key
 
 ## Installation
 
 1. **Plugins → Add New**, search for **Cowboy MCP**, install and activate — or download from [WordPress.org](https://wordpress.org/plugins/cowboy-mcp/).
-2. **Settings → Cowboy MCP → Generate API Key**. Copy it — it is shown once and stored hashed.
-3. Connect your client (below). The **Connection** tab shows every snippet pre-filled with your site's endpoint.
+2. Open **Settings → Cowboy MCP**. The **Connections** tab has a panel for each app with its command or button pre-filled with your site's endpoint; most apps sign in through your browser.
+3. Need an API key instead (scripts, CI, editors without browser sign-in)? Create it in the app's panel (under **Use an API key instead** for apps that sign in). It is shown once and stored hashed.
 
 Updates arrive through the normal WordPress updates screen.
 
@@ -82,7 +82,7 @@ Every app signs in through a consent screen on your own site; no API key to past
 | n8n | Any n8n Cloud plan, or self-hosted n8n (Community Edition included) | Connections tab → n8n panel; add an **MCP Client Tool** node with an MCP OAuth2 credential | [connect-wordpress-to-n8n](https://cowboymcp.com/connect-wordpress-to-n8n) |
 | OpenClaw | A running OpenClaw gateway | Connections tab → OpenClaw panel → **Copy message**, paste into your OpenClaw chat; or `openclaw mcp add` + `openclaw mcp login` | [connect-wordpress-to-openclaw](https://cowboymcp.com/connect-wordpress-to-openclaw) |
 | Hermes Agent | Hermes Agent by Nous Research; the chat path needs its connection tool, the terminal command works on every install | Connections tab → Hermes Agent panel → **Copy message**, paste into your Hermes chat; or one `hermes mcp add … --auth oauth` | [connect-wordpress-to-hermes-agent](https://cowboymcp.com/connect-wordpress-to-hermes-agent) |
-| Kimi Code (desktop app and CLI) | A paid Kimi membership (the free plan can't run Kimi Code's models) | Connections tab → Kimi Code panel → copy the plugin link, install it as a custom plugin and click **Connect** (CLI: `/plugins install`, then `/mcp-config login`) | — |
+| Kimi Code (desktop app and CLI) | Any Kimi plan connects; using the tools needs a Kimi Code membership or another model provider set up in Kimi | Connections tab → Kimi Code panel → copy the plugin link, install it as a custom plugin and click **Connect** (CLI: `/plugins install`, then `/mcp-config login`) | — |
 | MiniMax Code (desktop app and `mcode`) | A MiniMax account; https sites or `http://localhost` | Connections tab → MiniMax Code panel → **Copy message**, paste it into a MiniMax Code chat, then **Test connection** (CLI: `mcode mcp login`) | — |
 | DeepSeek Harness | DeepSeek Harness; connects with an API key kept in its own settings folder | Connections tab → DeepSeek Harness panel → one command saves the key, then paste the message | — |
 
@@ -90,7 +90,7 @@ Windsurf, Cline, Zed, LibreChat and any other Streamable HTTP client connect wit
 
 ## Connecting an agent
 
-The endpoint is `https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint` (JSON-RPC 2.0 over Streamable HTTP, MCP `2025-06-18`).
+The endpoint is `https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint` (JSON-RPC 2.0 over Streamable HTTP, MCP `2025-11-25` and `2025-06-18`).
 
 **Claude Code**
 
@@ -101,14 +101,14 @@ claude mcp add -s user --transport http your-site https://yoursite.com/wp-json/c
 
 **Claude desktop & web, ChatGPT (one-click, no key)** — click **Add to Claude** / **Open ChatGPT** on the Connections tab (browser sign-in is switched on for you; for ChatGPT copy the connection link from its panel and paste it as a custom MCP server), approve the consent screen on your site (choose full, read-only, drafts-only or custom access). Requires a public HTTPS site.
 
-**Claude Desktop on a local site** — use the `mcp-remote` bridge config shown on the Connections tab:
+**Claude Desktop on a local site** — use the `mcp-remote` bridge config shown on the Connections tab (`--allow-http` is needed for any http address other than `localhost`):
 
 ```json
 {
   "mcpServers": {
     "your-site": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://yoursite.local/wp-json/cowboy-mcp/v1/endpoint",
+      "args": ["-y", "mcp-remote", "http://yoursite.local/wp-json/cowboy-mcp/v1/endpoint", "--allow-http",
         "--header", "Authorization:${AUTH_HEADER}"],
       "env": { "AUTH_HEADER": "Bearer YOUR_API_KEY" }
     }
@@ -147,7 +147,7 @@ gemini mcp add --scope user --transport http your-site https://yoursite.com/wp-j
 
 **Gemini app, Grok, Perplexity, Meta Muse, OpenClaw, Hermes Agent, n8n (no key)** — each has its own panel on the Connections tab: the cloud apps take your connection link as a custom MCP server, Muse, OpenClaw and Hermes take a message you paste into their chat, and n8n's MCP Client Tool node uses MCP OAuth2. All of them sign in on your site through the browser.
 
-Any client that speaks Streamable HTTP with a Bearer header works the same way (n8n, Opencode, LibreChat, your own agent). Opencode: set `"oauth": false` on the remote server so it uses the key. Step-by-step guides per client: [cowboymcp.com](https://cowboymcp.com/guides).
+Any client that speaks Streamable HTTP with a Bearer header works the same way (n8n, Opencode, LibreChat, your own agent). Opencode: `opencode mcp add your-site --url https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint --global --header "Authorization=Bearer YOUR_API_KEY"` (leave out `--global` on Opencode 1.x). Step-by-step guides per client: [cowboymcp.com](https://cowboymcp.com/guides).
 
 **Quick smoke test with curl**
 
@@ -160,7 +160,7 @@ curl -s -X POST https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint \
 ## Safety model
 
 - **Safe mode** (default on): tools annotated `destructiveHint` refuse to run until the call is resent with `confirm: true`; the refusal includes a preview.
-- **Dry run**: every non-read-only tool accepts `dry_run: true` and reports exactly what would change.
+- **Dry run**: every non-read-only tool accepts `dry_run: true` and returns a preview without changing anything: the planned call, plus a resolved plan for plugin and theme installs, updates and deletes, single-post search-replace and settings changes.
 - **Undo journal**: before-state snapshots for journaled changes (posts, options, users, media, menus, terms, comments, WooCommerce objects, SEO meta, Gutenberg/FSE edits, search-replace rows, plugin/theme packages); `wp_list_changes` / `wp_undo_change`, batch undo, conflict detection, redo-on-undo; 7-day retention by default.
 - **Database checkpoints**: prefix-scoped dump of the site's tables, atomic restore; up to 5 kept; taken automatically before plugin/theme updates and mutating WP-CLI commands. Checkpoints restore tables, not uploaded files or code.
 - **Audit log**: every tool call, error and auth event in `{prefix}cowboy_mcp_audit_log` (key, tool, arguments, result, IP); pruned after 30 days; secrets redacted on read.
@@ -188,8 +188,8 @@ includes/
   class-mcp-audit-log.php      # audit table    class-mcp-installer.php   # WP.org package installer
   class-mcp-doctor.php         # Connection Doctor   class-mcp-compat.php  # admin-free reimplementations
   class-mcp-resources.php / class-mcp-prompts.php / class-mcp-completion.php
-  tools/{core,gutenberg,acf,woocommerce,seo,forms,cache,elementor,wordfence}/
-admin/                         # settings page (Connection, Settings, Activity, Logs, About), assets
+  tools/{core,gutenberg,acf,woocommerce,seo,forms,cache,elementor,beaver-builder,siteorigin,wordfence,events,abilities}/
+admin/                         # settings page (Connections, Activity, Logs, Settings, About), assets
 languages/                     # 12 bundled locales for the admin UI (ru, uk, zh_CN, ja, ko, es, fr, de, pt_BR, it, hi, id)
 ```
 
