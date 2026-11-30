@@ -190,7 +190,7 @@ return [
 
     'handlers' => [
         'wp_woo_list_customers' => function ( array $a ): array {
-            $per_page = min( (int) ( $a['per_page'] ?? 20 ), 100 );
+            $per_page = min( max( (int) ( $a['per_page'] ?? 20 ), 1 ), 100 );
             $page     = max( (int) ( $a['page'] ?? 1 ), 1 );
 
             $args = [
@@ -354,7 +354,7 @@ return [
 
         'wp_woo_get_customer_orders' => function ( array $a ) {
             $id       = (int) ( $a['customer_id'] ?? 0 );
-            $per_page = min( (int) ( $a['per_page'] ?? 20 ), 100 );
+            $per_page = min( max( (int) ( $a['per_page'] ?? 20 ), 1 ), 100 );
             $page     = max( (int) ( $a['page'] ?? 1 ), 1 );
 
             $args = [

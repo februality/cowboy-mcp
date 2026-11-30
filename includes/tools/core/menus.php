@@ -303,6 +303,19 @@ return [
             if ( ! isset( $a['items'] ) || ! is_array( $a['items'] ) ) {
                 return new WP_Error( 'invalid_params', 'items must be an array.' );
             }
+            // Validate the whole tree before deleting anything, so a malformed item
+            // can't leave the menu emptied.
+            $valid = function ( array $nodes ) use ( &$valid ): bool {
+                foreach ( $nodes as $node ) {
+                    if ( ! is_array( $node ) || ( ! empty( $node['children'] ) && is_array( $node['children'] ) && ! $valid( $node['children'] ) ) ) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            if ( ! $valid( $a['items'] ) ) {
+                return new WP_Error( 'invalid_params', 'Each menu item must be an object.' );
+            }
 
             foreach ( wp_get_nav_menu_items( $menu_id ) ?: [] as $existing ) {
                 wp_delete_post( (int) $existing->db_id, true );

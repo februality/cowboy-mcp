@@ -265,7 +265,7 @@ return [
             $date_before = $range['date_before'];
 
             $orderby     = ( $a['orderby'] ?? 'quantity' ) === 'revenue' ? 'revenue' : 'quantity';
-            $limit       = min( (int) ( $a['limit'] ?? 10 ), 100 );
+            $limit       = min( max( (int) ( $a['limit'] ?? 10 ), 1 ), 100 );
 
             $hpos = cowboy_mcp_woo_is_hpos_enabled();
 
@@ -421,7 +421,7 @@ return [
         },
 
         'wp_woo_report_customer_stats' => function ( array $a ): array {
-            $limit = min( (int) ( $a['limit'] ?? 10 ), 100 );
+            $limit = min( max( (int) ( $a['limit'] ?? 10 ), 1 ), 100 );
 
             // Overall customer stats.
             $total_customers = (int) ( new WP_User_Query( [

@@ -132,7 +132,7 @@ return [
         'wp_woo_get_tax_rates' => function ( array $a ): array {
             global $wpdb;
 
-            $per_page  = min( (int) ( $a['per_page'] ?? 50 ), 100 );
+            $per_page  = min( max( (int) ( $a['per_page'] ?? 50 ), 1 ), 100 );
             $page      = max( (int) ( $a['page'] ?? 1 ), 1 );
             $offset    = ( $page - 1 ) * $per_page;
             $tax_class = $a['tax_class'] ?? '';

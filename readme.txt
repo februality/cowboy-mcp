@@ -333,6 +333,9 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
 * Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
 * Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
+* Fix: WooCommerce list tools treat a page size of 0 or less as 1, instead of failing or returning everything.
+* Fix: wp_set_menu_items checks every item before replacing a menu, so a malformed list no longer leaves it empty.
+* Fix: wp_cache_flush answers an unknown scope with a clear error.
 * Security: hardening. Updating is recommended.
 
 = Earlier versions =
