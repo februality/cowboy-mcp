@@ -57,7 +57,7 @@ Up to 206 tools. The core set is always on; integrations light up automatically 
 
 * **Content** - posts, pages and custom post types (5) · taxonomies (4) · comments (4) · media (4) · menus (6) · options (1) · revisions: list, diff and restore (3)
 * **Gutenberg MCP** - block tree read/edit with path addressing, block types, patterns, Site Editor templates and template parts, global styles, navigations (15; 8 on classic themes)
-* **Site administration** - users and roles (5) · plugins (6) · themes (5) · files in wp-content (4) · database health and repair (5) · WP-CLI, site info, server details and search-replace (4) · site health (1) · Cowboy Hub settings (2)
+* **Site administration** - users and roles (5) · plugins (6) · themes (5) · files in wp-content (4) · database health and repair (5) · WP-CLI, site info, server details and search-replace (4) · site health (1)
 * **Diagnostics** - error log, HTTP and email tests, hooks, transients, REST routes, thumbnails, rewrite rules, snapshot, Connection Doctor (10)
 * **Safety** - list changes, undo a change, create/list/restore/delete database checkpoints (6) · batch execution and audit-log retrieval (2)
 * **WooCommerce MCP** - products and variations, orders and refunds, customers, coupons, tax and shipping settings, reports (40)
@@ -162,7 +162,7 @@ Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect w
 * **Safe plugin and theme updates** - file backup and database checkpoint first, then a health check that restores the previous version if the site breaks.
 * **Audit log** - every tool call, error and authentication event on the Logs tab; pruned after 30 days.
 * **AI agent permissions** - each API key and OAuth connection can be full access, read-only, drafts only, or a custom list of tools.
-* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app in your browser; there is no default credential, and browser sign-in is off until you turn it on (Cowboy Hub connections excepted; each still needs your approval).
+* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app in your browser; there is no default credential.
 * **Hashed keys, rate limits, origin checks** - keys are shown once and stored as one-way hashes, requests are rate-limited per key, and unknown browser origins are rejected.
 * **Guardrails you cannot talk your way past** - a denylist of sensitive options, dangerous SQL and WP-CLI commands, SSRF protection, file writes confined to `wp-content`, and last-administrator protection. Power mode lifts some for rare jobs; only a human can switch it on in wp-admin.
 * **Connection Doctor** - a one-click self-test that names what blocks a connection (HTTPS, REST, OAuth, Cloudflare, firewalls, caching), with a report to paste into a support topic.
@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
 
 = Support and reviews =
 

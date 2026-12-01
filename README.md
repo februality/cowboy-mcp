@@ -32,7 +32,7 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 |---|---:|---|
 | Content | 5 posts/pages/CPTs · 4 taxonomies · 4 comments · 4 media · 6 menus · 1 options | draft, edit, schedule, publish; upload media, fix alt text; build nav menus |
 | Gutenberg & Site Editor | 15 (8 on classic themes) | read a page as a block tree and edit it by path; block types, patterns, FSE templates/parts, global styles, navigations |
-| Site administration | 5 users · 6 plugins · 5 themes · 4 files · 5 database · 4 WP-CLI/system · 1 site health · 2 Cowboy Hub settings | install/update/delete plugins & themes safely, manage roles, edit files in `wp-content`, repair tables, run WP-CLI; a Cowboy Hub connection can read Cowboy MCP's own settings and change them when an administrator allows it |
+| Site administration | 5 users · 6 plugins · 5 themes · 4 files · 5 database · 4 WP-CLI/system · 1 site health | install/update/delete plugins & themes safely, manage roles, edit files in `wp-content`, repair tables, run WP-CLI |
 | Diagnostics | 10 | error log, HTTP & email tests, hooks, transients, REST routes, thumbnails, rewrite rules, snapshot, Connection Doctor |
 | Safety | 6 rollback · 2 batch/audit | list & undo changes, create/list/restore/delete checkpoints, batch execution, audit-log retrieval |
 | WooCommerce | 40 | products & variations, orders & refunds, customers, coupons, tax/shipping/payment settings, reports |
