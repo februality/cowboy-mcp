@@ -223,7 +223,7 @@ For the Claude desktop and web apps, click **Add to Claude** on the Connections 
 
 = Is it free? =
 
-Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. There is no credit system and no usage cap beyond the per-key rate limit you set yourself.
+Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. There is no credit system and no usage cap beyond the per-key rate limit you set yourself. Cowboy Hub, our optional hosted service for running many sites from one agent, is separate; nothing in the plugin needs it.
 
 = Is it secure? Can the AI break my site? =
 
@@ -275,7 +275,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 = Does it send my data anywhere? =
 
-No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, and to any address you ask your agent to reach. There is no hosted relay and no account with us; your AI client connects to your site directly.
+No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. The plugin needs no account with us and no hosted relay: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
 
 **Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and opencode.ai, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
 
