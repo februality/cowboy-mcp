@@ -324,7 +324,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
 * Improved: compatible with WordPress 7.2 and PHP 8.6.
 * Improved: the setup instructions an agent receives name your site's real database table prefix.
-* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. Existing n8n connections keep working.
+* Changed: on n8n cloud, browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. The update adds it for n8n cloud connections you already approved.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
 * Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
 * Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.

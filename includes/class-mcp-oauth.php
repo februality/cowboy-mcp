@@ -453,6 +453,49 @@ class Cowboy_MCP_OAuth {
     }
 
     /**
+     * 1.7.10 took n8n.cloud off DEFAULT_REDIRECT_HOSTS (one tenant could receive another's code).
+     * So that an n8n cloud connection an administrator already approved keeps signing in again,
+     * its exact tenant host (<tenant>.app.n8n.cloud) is added to the additional allowed hosts,
+     * once, on the update from an earlier version. Only rows an administrator approved (Approve
+     * sets last_used; a bare registration leaves it null), never n8n.cloud or app.n8n.cloud
+     * themselves: an entry also matches its subdomains, which would let every tenant back in.
+     *
+     * @return string[] Hosts added (empty when nothing changed).
+     */
+    public static function keep_approved_n8n_cloud_hosts(): array {
+        $clients = self::stored_option( self::CLIENTS_OPTION );
+        $found   = [];
+        foreach ( is_array( $clients ) ? $clients : [] as $row ) {
+            if ( ! is_array( $row ) || empty( $row['last_used'] ) || ! empty( $row['rehydrated'] ) || ! empty( $row['cimd'] ) ) {
+                continue;
+            }
+            foreach ( (array) ( $row['redirect_uris'] ?? [] ) as $uri ) {
+                $host = strtolower( (string) wp_parse_url( (string) $uri, PHP_URL_HOST ) );
+                if ( 'https' === strtolower( (string) wp_parse_url( (string) $uri, PHP_URL_SCHEME ) )
+                    && preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.app\.n8n\.cloud$/', $host ) ) {
+                    $found[] = $host;
+                }
+            }
+        }
+        if ( ! $found ) {
+            return [];
+        }
+        $settings = self::stored_option( 'cowboy_mcp_settings' );
+        $settings = is_array( $settings ) ? $settings : [];
+        $before   = self::sanitize_host_list( is_array( $settings['oauth_extra_redirect_hosts'] ?? null ) ? $settings['oauth_extra_redirect_hosts'] : [] );
+        $after    = self::sanitize_host_list( array_merge( $before, $found ) );
+        $added    = array_values( array_diff( $after, $before ) );
+        if ( ! $added ) {
+            return [];
+        }
+        $settings['oauth_extra_redirect_hosts'] = $after;
+        update_option( 'cowboy_mcp_settings', $settings );
+        Cowboy_MCP_Tools::forget_settings();
+        Cowboy_MCP_Auth::log( 'oauth_n8n_hosts_kept', [ 'args' => [ 'hosts' => $added ] ] );
+        return $added;
+    }
+
+    /**
      * Whether a redirect_uri may receive an authorization code from this site.
      * Only ever loosened by the site's own administrator — never by a registrant.
      * The Hub's callback passes only as a pair with a Hub $client_id, so registration,
