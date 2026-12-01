@@ -4,33 +4,16 @@ Full version history for Cowboy MCP. The readme.txt lists the most recent
 release; older entries are kept here.
 
 = 1.7.10 =
-* New: Cowboy Hub can connect to your site after an administrator approves it on the approval screen. Hub connections are on by default. To turn them off, clear Cowboy Hub connections under Settings > Cowboy MCP > Settings; turning them off ends every Hub connection.
-* New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
-* New: connection steps for Kimi Code (desktop app and CLI), MiniMax Code (desktop app and CLI) and DeepSeek Harness. Kimi Code installs a small plugin made for your site and signs in through your browser.
-* New: the Connections tab and the Connection Doctor warn when another plugin runs its own AI sign-in on your site's sign-in addresses.
-* Improved: Opencode 2.x signs in through your browser.
-* Improved: Muse Code sets up with two terminal commands, and the Gemini CLI steps match the current app.
-* Improved: a tidier console: fewer columns and repeated labels on the Connections, Activity and Logs tabs, and Activity fits on a phone.
-* Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
+* New: Cowboy Hub can connect to your site after an administrator approves it. Hub connections are on by default; turning them off under Settings > Cowboy MCP > Settings ends every Hub connection.
+* New: connection steps for Kimi Code, MiniMax Code and DeepSeek Harness.
+* New: a warning when another plugin runs its own AI sign-in on your site.
+* Improved: up-to-date connection steps for Opencode, Muse Code, Gemini CLI and OpenClaw.
+* Improved: a tidier console that also fits on a phone.
 * Improved: compatible with WordPress 7.2 and PHP 8.6.
-* Improved: the setup instructions an agent receives name your site's real database table prefix.
 * Changed: on n8n cloud, browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. The update adds it for n8n cloud connections you already approved.
 * Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
-* Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
-* Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.
-* Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
-* Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
-* Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
-* Fix: the OpenClaw steps work with current OpenClaw, which refuses to sign in while its Gateway runs: you now sign in from OpenClaw's Settings, or the terminal commands stop and restart the Gateway around the sign-in. The API key command no longer stops while the Gateway runs, and the manual sign-in command includes the --issuer value OpenClaw needs.
-* Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
-* Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
-* Fix: WooCommerce list tools treat a page size of 0 or less as 1, instead of failing or returning everything.
-* Fix: wp_set_menu_items checks every item before replacing a menu, so a malformed list no longer leaves it empty.
-* Fix: wp_cache_flush answers an unknown scope with a clear error.
-* Fix: wp_wordfence_block_ip blocks the address you give it, for the time you set. Earlier versions saved a block that did not apply, so re-block any address you blocked with it.
-* Fix: wp_wordfence_list_blocks filters by type and shows each block's kind and when it expires.
-* Fix: wp_wordfence_block_country adds to Wordfence's own country blocking rule (Wordfence Premium) and tells the agent that the rule's login and site switches cover every country in it.
-* Fix: wp_search_replace runs when you resend it with confirm: true, as the safe-mode message says.
+* Fix: Wordfence IP blocks made by an agent now take effect. Re-block any address an agent blocked before this update.
+* Fix: various fixes to tools, browser sign-in and the console.
 * Security: hardening. Updating is recommended.
 
 = 1.7.9 =
