@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-26 23:53-0800\n"
+"POT-Creation-Date: 2026-11-30 18:12-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Hindi\n"
@@ -179,7 +179,7 @@ msgid "Create checkpoint now"
 msgstr "अभी चेकपॉइंट बनाएँ"
 
 #: admin/class-mcp-admin-activity.php:335
-#: admin/class-mcp-admin-connections.php:2416
+#: admin/class-mcp-admin-connections.php:2406
 msgid "Created"
 msgstr "बनाया गया"
 
@@ -192,7 +192,7 @@ msgid "Size"
 msgstr "आकार"
 
 #: admin/class-mcp-admin-activity.php:338
-#: admin/class-mcp-admin-connections.php:2418
+#: admin/class-mcp-admin-connections.php:2408
 msgid "Actions"
 msgstr "कार्रवाइयाँ"
 
@@ -537,7 +537,7 @@ msgstr "इसके बजाय हाथ से जोड़ें"
 #: admin/class-mcp-admin-connections.php:568
 #: admin/class-mcp-admin-connections.php:626
 #: admin/class-mcp-admin-connections.php:765
-#: admin/class-mcp-admin-connections.php:1477
+#: admin/class-mcp-admin-connections.php:1478
 msgid "Approve access"
 msgstr "एक्सेस स्वीकृत करें"
 
@@ -857,18 +857,18 @@ msgstr "%s के कौन-से प्लान काम करते है
 
 #. translators: %s: AI app name
 #: admin/class-mcp-admin-connections.php:807
-#: admin/class-mcp-admin-connections.php:1153
-#: admin/class-mcp-admin-connections.php:1179
-#: admin/class-mcp-admin-connections.php:1581
-#: admin/class-mcp-admin-connections.php:1591
+#: admin/class-mcp-admin-connections.php:1162
+#: admin/class-mcp-admin-connections.php:1180
+#: admin/class-mcp-admin-connections.php:1583
+#: admin/class-mcp-admin-connections.php:1593
 #, php-format
 msgid "Message for %s"
 msgstr "%s के लिए संदेश"
 
 #: admin/class-mcp-admin-connections.php:810
-#: admin/class-mcp-admin-connections.php:1160
-#: admin/class-mcp-admin-connections.php:1182
-#: admin/class-mcp-admin-connections.php:1584
+#: admin/class-mcp-admin-connections.php:1165
+#: admin/class-mcp-admin-connections.php:1183
+#: admin/class-mcp-admin-connections.php:1586
 msgid "Copy message"
 msgstr "संदेश कॉपी करें"
 
@@ -888,7 +888,7 @@ msgstr "%s खोलें"
 
 #: admin/class-mcp-admin-connections.php:831
 #: admin/class-mcp-admin-connections.php:884
-#: admin/class-mcp-admin-connections.php:2550
+#: admin/class-mcp-admin-connections.php:2540
 msgid "(opens in a new tab)"
 msgstr "(नए टैब में खुलता है)"
 
@@ -897,7 +897,7 @@ msgid "Turn on sign-in first:"
 msgstr "पहले साइन-इन चालू करें:"
 
 #: admin/class-mcp-admin-connections.php:842
-#: admin/class-mcp-admin-connections.php:2255
+#: admin/class-mcp-admin-connections.php:2245
 msgid "Turn on browser sign-in"
 msgstr "ब्राउज़र साइन-इन चालू करें"
 
@@ -977,18 +977,18 @@ msgstr ""
 #: admin/class-mcp-admin-connections.php:982
 #: admin/class-mcp-admin-connections.php:988
 #: admin/class-mcp-admin-connections.php:1065
-#: admin/class-mcp-admin-connections.php:1133
-#: admin/class-mcp-admin-connections.php:1139
-#: admin/class-mcp-admin-connections.php:1140
-#: admin/class-mcp-admin-connections.php:1173
-#: admin/class-mcp-admin-connections.php:1185
-#: admin/class-mcp-admin-connections.php:1309
-#: admin/class-mcp-admin-connections.php:1385
-#: admin/class-mcp-admin-connections.php:1416
-#: admin/class-mcp-admin-connections.php:1505
-#: admin/class-mcp-admin-connections.php:1512
-#: admin/class-mcp-admin-connections.php:1515
-#: admin/class-mcp-admin-connections.php:1574
+#: admin/class-mcp-admin-connections.php:1142
+#: admin/class-mcp-admin-connections.php:1148
+#: admin/class-mcp-admin-connections.php:1149
+#: admin/class-mcp-admin-connections.php:1174
+#: admin/class-mcp-admin-connections.php:1186
+#: admin/class-mcp-admin-connections.php:1308
+#: admin/class-mcp-admin-connections.php:1386
+#: admin/class-mcp-admin-connections.php:1417
+#: admin/class-mcp-admin-connections.php:1506
+#: admin/class-mcp-admin-connections.php:1513
+#: admin/class-mcp-admin-connections.php:1516
+#: admin/class-mcp-admin-connections.php:1576
 msgid "Copy setup command"
 msgstr "सेटअप कमांड कॉपी करें"
 
@@ -997,19 +997,19 @@ msgstr "सेटअप कमांड कॉपी करें"
 #: admin/class-mcp-admin-connections.php:958
 #: admin/class-mcp-admin-connections.php:962
 #: admin/class-mcp-admin-connections.php:982
-#: admin/class-mcp-admin-connections.php:1173
-#: admin/class-mcp-admin-connections.php:1185
-#: admin/class-mcp-admin-connections.php:1309
-#: admin/class-mcp-admin-connections.php:1385
-#: admin/class-mcp-admin-connections.php:1512
-#: admin/class-mcp-admin-connections.php:1515
-#: admin/class-mcp-admin-connections.php:1609
+#: admin/class-mcp-admin-connections.php:1174
+#: admin/class-mcp-admin-connections.php:1186
+#: admin/class-mcp-admin-connections.php:1308
+#: admin/class-mcp-admin-connections.php:1386
+#: admin/class-mcp-admin-connections.php:1513
+#: admin/class-mcp-admin-connections.php:1516
+#: admin/class-mcp-admin-connections.php:1610
 msgid "terminal"
 msgstr "टर्मिनल"
 
 #: admin/class-mcp-admin-connections.php:942
 #: admin/class-mcp-admin-connections.php:985
-#: admin/class-mcp-admin-connections.php:1413
+#: admin/class-mcp-admin-connections.php:1414
 msgid "Edit the config file instead"
 msgstr "इसके बजाय कॉन्फ़िग फ़ाइल संपादित करें"
 
@@ -1037,13 +1037,13 @@ msgid "Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>"
 msgstr "Windows: <code>%APPDATA%\\Claude\\claude_desktop_config.json</code>"
 
 #: admin/class-mcp-admin-connections.php:953
-#: admin/class-mcp-admin-connections.php:1448
-#: admin/class-mcp-admin-connections.php:1500
+#: admin/class-mcp-admin-connections.php:1449
+#: admin/class-mcp-admin-connections.php:1501
 msgid "Use an API key instead"
 msgstr "इसके बजाय API कुंजी इस्तेमाल करें"
 
 #: admin/class-mcp-admin-connections.php:955
-#: admin/class-mcp-admin-connections.php:1502
+#: admin/class-mcp-admin-connections.php:1503
 msgid "For headless setups, CI, or a tool that cannot open a browser."
 msgstr "हेडलेस सेटअप, CI, या ऐसे टूल के लिए जो ब्राउज़र नहीं खोल सकता।"
 
@@ -1073,9 +1073,9 @@ msgstr ""
 "ज़रूरी)। इंटरनेट पर कुछ भी उजागर नहीं होता।"
 
 #: admin/class-mcp-admin-connections.php:1003
-#: admin/class-mcp-admin-connections.php:1279
-#: admin/class-mcp-admin-connections.php:1464
-#: admin/class-mcp-admin-connections.php:1913
+#: admin/class-mcp-admin-connections.php:1278
+#: admin/class-mcp-admin-connections.php:1465
+#: admin/class-mcp-admin-connections.php:1903
 msgid "Check it worked"
 msgstr "जाँचें कि यह काम कर गया"
 
@@ -1093,7 +1093,7 @@ msgstr ""
 "डाउनलोड होता है।"
 
 #: admin/class-mcp-admin-connections.php:1007
-#: admin/class-mcp-admin-connections.php:1914
+#: admin/class-mcp-admin-connections.php:1904
 msgid "Then try:"
 msgstr "फिर यह आज़माएँ:"
 
@@ -1128,7 +1128,7 @@ msgstr ""
 "आपका ब्राउज़र खुल जाता है।"
 
 #: admin/class-mcp-admin-connections.php:1102
-#: admin/class-mcp-admin-connections.php:1106
+#: admin/class-mcp-admin-connections.php:1108
 msgid ""
 "Run these in your terminal. The second line opens your browser to sign in."
 msgstr ""
@@ -1139,30 +1139,32 @@ msgid "Run this in your terminal. Codex opens your browser to sign in."
 msgstr "इसे अपने टर्मिनल में चलाएँ। Codex साइन इन करने के लिए आपका ब्राउज़र खोलता है।"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1105
+#: admin/class-mcp-admin-connections.php:1107
 #, php-format
 msgid ""
-"Run this in your terminal, then start <code>gemini</code>: it opens your "
-"browser to sign in (if it does not, run <code>/mcp auth %s</code>)."
+"Run this in your terminal. Then start <code>gemini</code>, run <code>/mcp "
+"auth %s</code> and choose <strong>Yes</strong> when it asks to continue: "
+"your browser opens to sign in."
 msgstr ""
-"इसे अपने टर्मिनल में चलाएँ, फिर <code>gemini</code> शुरू करें: यह साइन इन के लिए आपका "
-"ब्राउज़र खोलता है (न खुले तो <code>/mcp auth %s</code> चलाएँ)।"
+"इसे अपने टर्मिनल में चलाएँ। फिर <code>gemini</code> शुरू करें, <code>/mcp auth %s</"
+"code> चलाएँ और जारी रखने के बारे में पूछे जाने पर <strong>Yes</strong> चुनें: साइन इन "
+"करने के लिए आपका ब्राउज़र खुलता है।"
 
-#: admin/class-mcp-admin-connections.php:1107
+#: admin/class-mcp-admin-connections.php:1110
 msgid ""
-"Start <code>muse</code> and paste this message. Muse adds the server to its "
-"settings; approve the change when it asks."
+"Run these in your terminal. The second line prints a sign-in link; press "
+"Enter to open it in your browser."
 msgstr ""
-"<code>muse</code> शुरू करें और यह संदेश चिपकाएँ। Muse सर्वर को अपनी सेटिंग्स में जोड़ता है; "
-"पूछे जाने पर बदलाव को मंज़ूरी दें।"
+"इन्हें अपने टर्मिनल में चलाएँ। दूसरी पंक्ति एक साइन-इन लिंक दिखाती है; उसे अपने ब्राउज़र में "
+"खोलने के लिए Enter दबाएँ।"
 
-#: admin/class-mcp-admin-connections.php:1108
+#: admin/class-mcp-admin-connections.php:1111
 msgid ""
 "Paste this into a MiniMax Code chat. It adds the server to its MCP config."
 msgstr ""
 "इसे MiniMax Code की चैट में चिपकाएँ। यह सर्वर को अपनी MCP कॉन्फ़िगरेशन में जोड़ देता है।"
 
-#: admin/class-mcp-admin-connections.php:1110
+#: admin/class-mcp-admin-connections.php:1113
 msgid ""
 "Start <code>mcode</code> and paste this message. It adds the server to its "
 "MCP config; approve the edit when it asks."
@@ -1170,7 +1172,7 @@ msgstr ""
 "<code>mcode</code> शुरू करें और यह संदेश चिपकाएँ। यह सर्वर को अपनी MCP कॉन्फ़िगरेशन में "
 "जोड़ देता है; पूछे जाने पर बदलाव को मंज़ूरी दें।"
 
-#: admin/class-mcp-admin-connections.php:1111
+#: admin/class-mcp-admin-connections.php:1114
 msgid ""
 "Run these in Kimi Code (type <code>kimi</code> to start it). Each line is "
 "its own message."
@@ -1178,15 +1180,23 @@ msgstr ""
 "इन्हें Kimi Code में चलाएँ (शुरू करने के लिए <code>kimi</code> टाइप करें)। हर लाइन एक "
 "अलग संदेश है।"
 
-#: admin/class-mcp-admin-connections.php:1114
+#. translators: %s: the MCP server name shown in OpenClaw. "Settings", "MCP" and "Sign in" are OpenClaw's own labels.
+#: admin/class-mcp-admin-connections.php:1122
+#, php-format
 msgid ""
-"Paste this message into your OpenClaw chat. OpenClaw asks you to approve the "
-"config change, then sends you the sign-in link."
-msgstr ""
-"यह संदेश अपनी OpenClaw चैट में पेस्ट करें। OpenClaw आपसे कॉन्फ़िग बदलाव की मंज़ूरी माँगता है, "
-"फिर साइन-इन लिंक भेजता है।"
+"Paste this message into your OpenClaw chat and approve the config change. "
+"Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and "
+"click <strong>Sign in</strong> next to <code>%s</code>."
+msgstr "यह संदेश अपनी OpenClaw चैट में पेस्ट करें और कॉन्फ़िग बदलाव को मंज़ूरी दें। फिर OpenClaw में <strong>Settings</strong> → <strong>MCP</strong> खोलें और <code>%s</code> के आगे <strong>Sign in</strong> पर क्लिक करें।"
 
-#: admin/class-mcp-admin-connections.php:1115
+#: admin/class-mcp-admin-connections.php:1123
+msgid ""
+"Paste this message into your OpenClaw chat and approve the config change. "
+"Then sign in from your terminal: run the last three lines under <strong>Use "
+"the terminal instead</strong>."
+msgstr "यह संदेश अपनी OpenClaw चैट में पेस्ट करें और कॉन्फ़िग बदलाव को मंज़ूरी दें। फिर टर्मिनल से साइन इन करें: <strong>इसके बजाय टर्मिनल इस्तेमाल करें</strong> के नीचे की आख़िरी तीन पंक्तियाँ चलाएँ।"
+
+#: admin/class-mcp-admin-connections.php:1124
 msgid ""
 "Paste this message into your Hermes chat. Hermes adds the server and sends "
 "you a sign-in link; open it in your browser."
@@ -1194,7 +1204,7 @@ msgstr ""
 "यह संदेश अपनी Hermes चैट में पेस्ट करें। Hermes सर्वर जोड़कर आपको साइन-इन लिंक भेजेगा; उसे "
 "ब्राउज़र में खोलें।"
 
-#: admin/class-mcp-admin-connections.php:1120
+#: admin/class-mcp-admin-connections.php:1129
 msgid ""
 "Already connected in the Kimi Code desktop app? You're done: both apps share "
 "the same connection."
@@ -1202,7 +1212,7 @@ msgstr ""
 "Kimi Code डेस्कटॉप ऐप में पहले से कनेक्ट है? तो बस हो गया: दोनों ऐप एक ही कनेक्शन इस्तेमाल "
 "करते हैं।"
 
-#: admin/class-mcp-admin-connections.php:1122
+#: admin/class-mcp-admin-connections.php:1131
 msgid ""
 "Already connected in the MiniMax Code desktop app? You're done: both apps "
 "share the same connection."
@@ -1210,7 +1220,7 @@ msgstr ""
 "MiniMax Code डेस्कटॉप ऐप में पहले से कनेक्ट है? तो बस हो गया: दोनों ऐप एक ही कनेक्शन "
 "इस्तेमाल करते हैं।"
 
-#: admin/class-mcp-admin-connections.php:1124
+#: admin/class-mcp-admin-connections.php:1133
 msgid ""
 "Already connected in <code>mcode</code>, the MiniMax Code terminal app? "
 "You're done: both apps share the same connection."
@@ -1218,21 +1228,21 @@ msgstr ""
 "MiniMax Code के टर्मिनल ऐप <code>mcode</code> में पहले से कनेक्ट है? तो बस हो गया: "
 "दोनों ऐप एक ही कनेक्शन इस्तेमाल करते हैं।"
 
-#: admin/class-mcp-admin-connections.php:1126
+#: admin/class-mcp-admin-connections.php:1135
 msgid "Add the server"
 msgstr "सर्वर जोड़ें"
 
 #. translators: "Trust and install" is Kimi Code's own button label (Kimi's UI is English/Chinese only); keep it in English.
-#: admin/class-mcp-admin-connections.php:1137
+#: admin/class-mcp-admin-connections.php:1146
 msgid "Choose <strong>Trust and install</strong> when Kimi asks."
 msgstr "Kimi पूछे तो <strong>Trust and install</strong> चुनें।"
 
 #. translators: "Approve once" is Kimi Code's own menu choice (Kimi's UI is English/Chinese only); keep it in English.
-#: admin/class-mcp-admin-connections.php:1143
+#: admin/class-mcp-admin-connections.php:1152
 msgid "Choose <strong>Approve once</strong>: your browser opens to sign in."
 msgstr "<strong>Approve once</strong> चुनें: साइन इन के लिए आपका ब्राउज़र खुलेगा।"
 
-#: admin/class-mcp-admin-connections.php:1147
+#: admin/class-mcp-admin-connections.php:1156
 msgid ""
 "If Kimi answers that there is nothing to log in to, run <code>/new</code> "
 "once more and repeat this line."
@@ -1241,7 +1251,7 @@ msgstr ""
 "चलाएँ और यह लाइन दोहराएँ।"
 
 #. translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1165
+#: admin/class-mcp-admin-connections.php:1170
 #, php-format
 msgid ""
 "Then sign in: in MiniMax Code open <strong>Plugins · Skills</strong> → "
@@ -1254,7 +1264,7 @@ msgstr ""
 "<strong>⋯</strong> पर क्लिक करें और <strong>Test connection</strong> चुनें। आपका "
 "ब्राउज़र खुलेगा; वहाँ अनुमति दें।"
 
-#: admin/class-mcp-admin-connections.php:1170
+#: admin/class-mcp-admin-connections.php:1173
 msgid ""
 "Then run this in your terminal to sign in (or run <code>/mcp</code> in mcode "
 "and press Enter on the server). Your browser opens; approve there."
@@ -1262,11 +1272,7 @@ msgstr ""
 "फिर साइन इन करने के लिए इसे अपने टर्मिनल में चलाएँ (या mcode में <code>/mcp</code> "
 "चलाएँ और सर्वर पर Enter दबाएँ)। आपका ब्राउज़र खुलेगा; वहाँ मंज़ूरी दें।"
 
-#: admin/class-mcp-admin-connections.php:1171
-msgid "Then quit Muse and run this. It opens your browser to sign in:"
-msgstr "फिर Muse बंद करें और यह चलाएँ। साइन इन के लिए आपका ब्राउज़र खुलेगा:"
-
-#: admin/class-mcp-admin-connections.php:1192
+#: admin/class-mcp-admin-connections.php:1193
 msgid ""
 "Add <code>--no-browser</code> to the second line, open the printed URL in a "
 "local browser, then paste the address your browser ends on back into the "
@@ -1276,7 +1282,7 @@ msgstr ""
 "खोलें, फिर ब्राउज़र जिस पते पर रुकता है उसे टर्मिनल में वापस पेस्ट करें।"
 
 #. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1196
+#: admin/class-mcp-admin-connections.php:1197
 #, php-format
 msgid ""
 "Run <code>codex mcp login %s --no-browser</code>, open the printed URL in a "
@@ -1286,18 +1292,18 @@ msgstr ""
 "<code>codex mcp login %s --no-browser</code> चलाएँ, दिखाया गया URL किसी लोकल "
 "ब्राउज़र में खोलें, फिर ब्राउज़र जिस पते पर रुकता है उसे टर्मिनल में वापस पेस्ट करें।"
 
-#: admin/class-mcp-admin-connections.php:1199
-#: admin/class-mcp-admin-connections.php:1509
+#: admin/class-mcp-admin-connections.php:1200
+#: admin/class-mcp-admin-connections.php:1510
 msgid "Opencode 1.x: leave out <code>--global</code>."
 msgstr "Opencode 1.x: <code>--global</code> हटा दें।"
 
-#: admin/class-mcp-admin-connections.php:1201
+#: admin/class-mcp-admin-connections.php:1202
 msgid ""
 "Add <code>--headless</code> and paste back the address your browser ends on."
 msgstr "<code>--headless</code> जोड़ें और ब्राउज़र जिस पते पर रुके, उसे वापस चिपकाएँ।"
 
 #. translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1203
+#: admin/class-mcp-admin-connections.php:1204
 msgid ""
 "Prefer a form? Add it under <strong>Plugins · Skills</strong> → "
 "<strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> "
@@ -1307,12 +1313,12 @@ msgstr ""
 "<strong>MCP</strong> → <strong>Add server</strong> में जोड़ें (Streamable HTTP, "
 "यह URL)।"
 
-#: admin/class-mcp-admin-connections.php:1205
+#: admin/class-mcp-admin-connections.php:1206
 msgid ""
 "Add <code>--no-browser</code> and open the printed link in a local browser."
 msgstr "<code>--no-browser</code> जोड़ें और दिखाया गया लिंक लोकल ब्राउज़र में खोलें।"
 
-#: admin/class-mcp-admin-connections.php:1207
+#: admin/class-mcp-admin-connections.php:1208
 msgid ""
 "Using the Kimi Code extension in VS Code? Add the server from its MCP "
 "settings, then choose <strong>Auth</strong>."
@@ -1320,15 +1326,7 @@ msgstr ""
 "VS Code में Kimi Code एक्सटेंशन इस्तेमाल कर रहे हैं? उसकी MCP सेटिंग्स से सर्वर जोड़ें, फिर "
 "<strong>Auth</strong> चुनें।"
 
-#: admin/class-mcp-admin-connections.php:1209
-msgid ""
-"OpenClaw on another machine? If the sign-in cannot reach it, send OpenClaw "
-"the <code>code</code> from the address your browser ends on."
-msgstr ""
-"OpenClaw किसी दूसरी मशीन पर चल रहा है? अगर साइन-इन उस तक नहीं पहुँच पाता, तो "
-"ब्राउज़र जिस पते पर रुके उसका <code>code</code> OpenClaw को भेज दें।"
-
-#: admin/class-mcp-admin-connections.php:1211
+#: admin/class-mcp-admin-connections.php:1210
 msgid ""
 "If your browser ends on a <code>127.0.0.1</code> address that will not load, "
 "paste that address back into the chat; Hermes completes the sign-in from "
@@ -1337,8 +1335,8 @@ msgstr ""
 "अगर ब्राउज़र ऐसे <code>127.0.0.1</code> पते पर रुक जाए जो खुलता नहीं, तो वह पता "
 "वापस चैट में पेस्ट करें; Hermes वहीं से साइन-इन पूरा कर देगा।"
 
-#: admin/class-mcp-admin-connections.php:1214
-#: admin/class-mcp-admin-connections.php:1276
+#: admin/class-mcp-admin-connections.php:1213
+#: admin/class-mcp-admin-connections.php:1275
 msgid ""
 "Local https sites usually use a self-signed certificate that these tools "
 "reject: trust it in your tool."
@@ -1346,12 +1344,12 @@ msgstr ""
 "लोकल https साइटें आमतौर पर स्व-हस्ताक्षरित प्रमाणपत्र इस्तेमाल करती हैं, जिसे ये टूल "
 "अस्वीकार कर देते हैं: अपने टूल में इस पर भरोसा करें।"
 
-#: admin/class-mcp-admin-connections.php:1219
+#: admin/class-mcp-admin-connections.php:1218
 msgid "Over SSH?"
 msgstr "SSH पर हैं?"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1229
+#: admin/class-mcp-admin-connections.php:1228
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code> (merge it if the file exists), then run "
@@ -1360,18 +1358,16 @@ msgstr ""
 "इसे <code>%1$s</code> में जोड़ें (फ़ाइल पहले से हो तो मिला दें), फिर <code>muse mcp "
 "login %2$s</code> चलाएँ।"
 
-#. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1231
+#. translators: %s: config file path
+#: admin/class-mcp-admin-connections.php:1230
 #, php-format
 msgid ""
-"Add this to <code>%1$s</code> (merge it if the file exists), then run "
-"<code>openclaw mcp login %2$s</code>."
-msgstr ""
-"इसे <code>%1$s</code> में जोड़ें (फ़ाइल पहले से हो तो मर्ज करें), फिर <code>openclaw mcp "
-"login %2$s</code> चलाएँ।"
+"Add this to <code>%s</code> (merge it if the file exists), then sign in as "
+"above."
+msgstr "इसे <code>%s</code> में जोड़ें (फ़ाइल पहले से हो तो मर्ज करें), फिर ऊपर बताए तरीके से साइन इन करें।"
 
 #. translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接).
-#: admin/class-mcp-admin-connections.php:1233
+#: admin/class-mcp-admin-connections.php:1232
 #, php-format
 msgid ""
 "Add this to <code>%s</code> (merge it if the file exists), then sign in with "
@@ -1381,7 +1377,7 @@ msgstr ""
 "<strong>Test connection</strong> से साइन इन करें।"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1235
+#: admin/class-mcp-admin-connections.php:1234
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code> (merge it if the file exists), then run "
@@ -1391,7 +1387,7 @@ msgstr ""
 "login %2$s</code> चलाएँ।"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1237
+#: admin/class-mcp-admin-connections.php:1236
 #, php-format
 msgid ""
 "Or, instead of the plugin, add this to <code>%1$s</code> (merge it if the "
@@ -1402,14 +1398,14 @@ msgstr ""
 "Code में <code>/new</code> और <code>/mcp-config login %2$s</code> चलाएँ।"
 
 #. translators: 1: config file path, 2: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1239
+#: admin/class-mcp-admin-connections.php:1238
 #, php-format
 msgid ""
 "Add this to <code>%1$s</code>, then run <code>hermes mcp login %2$s</code>."
 msgstr ""
 "इसे <code>%1$s</code> में जोड़ें, फिर <code>hermes mcp login %2$s</code> चलाएँ।"
 
-#: admin/class-mcp-admin-connections.php:1259
+#: admin/class-mcp-admin-connections.php:1258
 msgid ""
 "Already connected in the Kimi Code terminal app? You're done: both apps "
 "share the same connection (restart Kimi Code if the plugin is not listed "
@@ -1418,11 +1414,11 @@ msgstr ""
 "Kimi Code टर्मिनल ऐप में पहले से कनेक्ट है? तो बस हो गया: दोनों ऐप एक ही कनेक्शन इस्तेमाल "
 "करते हैं (अगर प्लगइन अभी सूची में नहीं है, तो Kimi Code दोबारा शुरू करें)।"
 
-#: admin/class-mcp-admin-connections.php:1260
+#: admin/class-mcp-admin-connections.php:1259
 msgid "Copy the plugin link"
 msgstr "प्लगइन लिंक कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1261
+#: admin/class-mcp-admin-connections.php:1260
 msgid ""
 "This link downloads a small Kimi plugin made for this site. It contains only "
 "this site's address."
@@ -1430,16 +1426,16 @@ msgstr ""
 "यह लिंक इस साइट के लिए बना एक छोटा Kimi प्लगइन डाउनलोड करता है। इसमें सिर्फ़ इस साइट "
 "का पता है।"
 
-#: admin/class-mcp-admin-connections.php:1262
+#: admin/class-mcp-admin-connections.php:1261
 msgid "Copy link"
 msgstr "लिंक कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1264
+#: admin/class-mcp-admin-connections.php:1263
 msgid "Install it in Kimi Code"
 msgstr "इसे Kimi Code में इंस्टॉल करें"
 
 #. translators: "Settings", "Plugins", "Install custom plugin" and "Install" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置 → 插件 → 安装自定义插件, 安装), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1267
+#: admin/class-mcp-admin-connections.php:1266
 msgid ""
 "In Kimi Code, open <strong>Settings → Plugins → Install custom plugin</"
 "strong> (Settings is the gear next to your name), paste the link and click "
@@ -1449,12 +1445,12 @@ msgstr ""
 "(Settings आपके नाम के पास वाला गियर है), लिंक पेस्ट करें और <strong>Install</strong> "
 "क्लिक करें।"
 
-#: admin/class-mcp-admin-connections.php:1270
+#: admin/class-mcp-admin-connections.php:1269
 msgid "Connect and approve"
 msgstr "कनेक्ट करें और स्वीकृत करें"
 
 #. translators: %s: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)". "Connect" is Kimi Code's own button label: Kimi shows it in English or Simplified Chinese (授权), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1273
+#: admin/class-mcp-admin-connections.php:1272
 #, php-format
 msgid ""
 "Open the new plugin (%s) and click <strong>Connect</strong> next to your "
@@ -1466,11 +1462,11 @@ msgstr ""
 "क्लिक करें।"
 
 #. translators: "Connected" is Kimi Code's own status label: Kimi shows it in English or Simplified Chinese (已授权), so keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1282
+#: admin/class-mcp-admin-connections.php:1281
 msgid "The plugin shows <strong>Connected</strong>. Then try:"
 msgstr "प्लगइन <strong>Connected</strong> दिखाएगा। फिर आज़माएँ:"
 
-#: admin/class-mcp-admin-connections.php:1285
+#: admin/class-mcp-admin-connections.php:1284
 msgid ""
 "Using the tools needs a Kimi Code membership or another model provider set "
 "up in Kimi; connecting works on any plan."
@@ -1478,19 +1474,19 @@ msgstr ""
 "टूल इस्तेमाल करने के लिए Kimi Code सदस्यता या Kimi में सेट किया गया कोई दूसरा मॉडल "
 "प्रदाता चाहिए; कनेक्ट करना हर प्लान पर काम करता है।"
 
-#: admin/class-mcp-admin-connections.php:1300
+#: admin/class-mcp-admin-connections.php:1299
 msgid "Use the terminal instead"
 msgstr "इसके बजाय टर्मिनल इस्तेमाल करें"
 
-#: admin/class-mcp-admin-connections.php:1303
+#: admin/class-mcp-admin-connections.php:1302
 msgid ""
-"Run these in your terminal where OpenClaw is installed. The second line "
-"prints a sign-in link; open it in your browser."
-msgstr ""
-"जिस मशीन पर OpenClaw इंस्टॉल है, उसके टर्मिनल में ये कमांड चलाएँ। दूसरी पंक्ति साइन-इन "
-"लिंक दिखाती है; उसे अपने ब्राउज़र में खोलें।"
+"Run these in your terminal where OpenClaw is installed. OpenClaw signs in "
+"only while its Gateway is stopped, so the second line stops it and the last "
+"line starts it again. The third line prints a sign-in link; open it in your "
+"browser."
+msgstr "जिस मशीन पर OpenClaw इंस्टॉल है, उसके टर्मिनल में ये कमांड चलाएँ। OpenClaw सिर्फ़ तभी साइन इन करता है जब उसका Gateway बंद हो, इसलिए दूसरी पंक्ति उसे बंद करती है और आख़िरी पंक्ति फिर से शुरू करती है। तीसरी पंक्ति साइन-इन लिंक दिखाती है; उसे अपने ब्राउज़र में खोलें।"
 
-#: admin/class-mcp-admin-connections.php:1307
+#: admin/class-mcp-admin-connections.php:1306
 msgid ""
 "Run this in your terminal. Hermes opens your browser to sign in, then asks "
 "which tools to enable — answer <code>Y</code> (press Enter again if nothing "
@@ -1499,19 +1495,17 @@ msgstr ""
 "इसे अपने टर्मिनल में चलाएँ। Hermes साइन इन के लिए ब्राउज़र खोलता है, फिर पूछता है कि कौन "
 "से टूल चालू करें — <code>Y</code> उत्तर दें। (कुछ न हो तो Enter फिर दबाएँ)"
 
-#. translators: %s: the MCP server name used in the command
-#: admin/class-mcp-admin-connections.php:1313
+#. translators: 1: the MCP server name used in the command, 2: this site's sign-in server address
+#: admin/class-mcp-admin-connections.php:1314
 #, php-format
 msgid ""
 "OpenClaw running on another machine? Open the printed link in a local "
 "browser, copy the <code>code</code> from the address your browser ends on "
-"and run <code>openclaw mcp login %s --code &lt;code&gt;</code>."
-msgstr ""
-"OpenClaw किसी दूसरी मशीन पर चल रहा है? दिखाए गए लिंक को स्थानीय ब्राउज़र में खोलें, "
-"ब्राउज़र जिस पते पर रुके उसमें से <code>code</code> कॉपी करें और <code>openclaw mcp "
-"login %s --code &lt;code&gt;</code> चलाएँ।"
+"and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</"
+"code> before starting the Gateway again."
+msgstr "OpenClaw किसी दूसरी मशीन पर चल रहा है? दिखाए गए लिंक को स्थानीय ब्राउज़र में खोलें, ब्राउज़र जिस पते पर रुके उसमें से <code>code</code> कॉपी करें और Gateway को फिर से शुरू करने से पहले <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code> चलाएँ।"
 
-#: admin/class-mcp-admin-connections.php:1316
+#: admin/class-mcp-admin-connections.php:1317
 msgid ""
 "Over SSH? Open the printed link in a local browser and paste the address "
 "your browser ends on back into the terminal."
@@ -1519,25 +1513,25 @@ msgstr ""
 "SSH से? प्रिंट हुआ लिंक लोकल ब्राउज़र में खोलें और ब्राउज़र जिस पते पर रुके उसे वापस टर्मिनल में "
 "पेस्ट करें।"
 
-#: admin/class-mcp-admin-connections.php:1362
+#: admin/class-mcp-admin-connections.php:1363
 msgid "Add to Cursor"
 msgstr "Cursor में जोड़ें"
 
-#: admin/class-mcp-admin-connections.php:1362
+#: admin/class-mcp-admin-connections.php:1363
 msgid "Install in VS Code"
 msgstr "VS Code में इंस्टॉल करें"
 
-#: admin/class-mcp-admin-connections.php:1364
+#: admin/class-mcp-admin-connections.php:1365
 msgid "Accept in Cursor. It opens your browser to sign in."
 msgstr "Cursor में स्वीकार करें। यह साइन इन के लिए आपका ब्राउज़र खोलता है।"
 
-#: admin/class-mcp-admin-connections.php:1365
+#: admin/class-mcp-admin-connections.php:1366
 msgid ""
 "Confirm in VS Code and trust the server. It opens your browser to sign in."
 msgstr ""
 "VS Code में पुष्टि करें और सर्वर पर भरोसा करें। यह साइन इन के लिए आपका ब्राउज़र खोलता है।"
 
-#: admin/class-mcp-admin-connections.php:1368
+#: admin/class-mcp-admin-connections.php:1369
 msgid ""
 "Approve there within about two minutes. If it takes longer, click "
 "Authenticate again in Cursor."
@@ -1545,15 +1539,15 @@ msgstr ""
 "वहाँ लगभग दो मिनट के भीतर अनुमति दें। अगर इससे ज़्यादा समय लगे, तो Cursor में फिर से "
 "Authenticate पर क्लिक करें।"
 
-#: admin/class-mcp-admin-connections.php:1372
+#: admin/class-mcp-admin-connections.php:1373
 msgid "You need GitHub Copilot in VS Code for this (the free plan works)."
 msgstr "इसके लिए आपको VS Code में GitHub Copilot चाहिए (मुफ़्त प्लान काफ़ी है)।"
 
-#: admin/class-mcp-admin-connections.php:1382
+#: admin/class-mcp-admin-connections.php:1383
 msgid "Use a command instead"
 msgstr "इसके बजाय कमांड इस्तेमाल करें"
 
-#: admin/class-mcp-admin-connections.php:1384
+#: admin/class-mcp-admin-connections.php:1385
 msgid ""
 "Run this in your terminal (the <code>code</code> command ships with VS "
 "Code), then open Copilot Chat. It signs in on first use."
@@ -1562,7 +1556,7 @@ msgstr ""
 "Copilot Chat खोलें। पहली बार उपयोग पर यह साइन इन करता है।"
 
 #. translators: %s: path of the client's config file.
-#: admin/class-mcp-admin-connections.php:1391
+#: admin/class-mcp-admin-connections.php:1392
 #, php-format
 msgid ""
 "Add this to <code>%s</code>, then restart Cursor. It signs in on first use."
@@ -1571,7 +1565,7 @@ msgstr ""
 "साइन इन करता है।"
 
 #. translators: %s: config file path
-#: admin/class-mcp-admin-connections.php:1409
+#: admin/class-mcp-admin-connections.php:1410
 #, php-format
 msgid ""
 "Add this to <code>%s</code>, then restart the app. It signs in on first use."
@@ -1579,7 +1573,7 @@ msgstr ""
 "इसे <code>%s</code> में जोड़ें, फिर ऐप दोबारा शुरू करें। पहली बार इस्तेमाल पर यह साइन इन "
 "करता है।"
 
-#: admin/class-mcp-admin-connections.php:1433
+#: admin/class-mcp-admin-connections.php:1434
 msgid ""
 "n8n cloud connects from n8n's servers and cannot reach a local site; a self-"
 "hosted n8n on this machine works."
@@ -1587,29 +1581,29 @@ msgstr ""
 "n8n cloud, n8n के सर्वरों से कनेक्ट होता है और लोकल साइट तक नहीं पहुँच सकता; इसी मशीन "
 "पर सेल्फ-होस्टेड n8n काम करता है।"
 
-#: admin/class-mcp-admin-connections.php:1435
+#: admin/class-mcp-admin-connections.php:1436
 msgid "Add an MCP Client Tool node"
 msgstr "MCP Client Tool नोड जोड़ें"
 
-#: admin/class-mcp-admin-connections.php:1436
+#: admin/class-mcp-admin-connections.php:1437
 msgid ""
 "In your workflow, add the <strong>MCP Client Tool</strong> node to your "
 "agent and fill in:"
 msgstr "अपने वर्कफ़्लो में अपने एजेंट में <strong>MCP Client Tool</strong> नोड जोड़ें और भरें:"
 
-#: admin/class-mcp-admin-connections.php:1438
+#: admin/class-mcp-admin-connections.php:1439
 msgid "Copy endpoint URL"
 msgstr "एंडपॉइंट URL कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1438
+#: admin/class-mcp-admin-connections.php:1439
 msgid "Endpoint"
 msgstr "Endpoint"
 
-#: admin/class-mcp-admin-connections.php:1439
+#: admin/class-mcp-admin-connections.php:1440
 msgid "Server Transport"
 msgstr "Server Transport"
 
-#: admin/class-mcp-admin-connections.php:1440
+#: admin/class-mcp-admin-connections.php:1441
 msgid ""
 "<strong>MCP OAuth2</strong> — create a new MCP OAuth2 API credential, keep "
 "<strong>Use Dynamic Client Registration</strong> on and click Connect. n8n "
@@ -1619,21 +1613,23 @@ msgstr ""
 "<strong>Use Dynamic Client Registration</strong> चालू रहने दें और Connect पर "
 "क्लिक करें। n8n खुद इस साइट पर रजिस्टर होकर साइन-इन खोल देता है।"
 
-#: admin/class-mcp-admin-connections.php:1440
+#: admin/class-mcp-admin-connections.php:1441
 msgid "Authentication"
 msgstr "Authentication"
 
 #. translators: %s: URL of the Settings tab
-#: admin/class-mcp-admin-connections.php:1444
+#: admin/class-mcp-admin-connections.php:1445
 #, php-format
 msgid ""
 "First add your n8n host under <a href=\"%s\">Settings → Additional allowed "
 "hosts</a>: on n8n cloud that is your own address, such as "
 "yourname.app.n8n.cloud."
 msgstr ""
+"पहले अपना n8n होस्ट <a href=\"%s\">सेटिंग्स → अतिरिक्त अनुमत होस्ट</a> में जोड़ें: n8n "
+"cloud पर यह आपका अपना पता होता है, जैसे yourname.app.n8n.cloud।"
 
 #. translators: %s: header name, X-Cowboy-MCP-Key
-#: admin/class-mcp-admin-connections.php:1453
+#: admin/class-mcp-admin-connections.php:1454
 #, php-format
 msgid ""
 "Set Authentication to <strong>Header Auth</strong> instead and create a new "
@@ -1642,7 +1638,7 @@ msgstr ""
 "इसके बजाय Authentication को <strong>Header Auth</strong> पर सेट करें और एक नया "
 "Header Auth क्रेडेंशियल बनाएँ: Name <code>%s</code>, Value कुंजी।"
 
-#: admin/class-mcp-admin-connections.php:1456
+#: admin/class-mcp-admin-connections.php:1457
 msgid ""
 "Set Authentication to <strong>Bearer Auth</strong> instead and paste the key "
 "into a new Bearer Auth credential."
@@ -1650,7 +1646,7 @@ msgstr ""
 "इसके बजाय Authentication को <strong>Bearer Auth</strong> पर सेट करें और कुंजी को "
 "एक नए Bearer Auth क्रेडेंशियल में पेस्ट करें।"
 
-#: admin/class-mcp-admin-connections.php:1465
+#: admin/class-mcp-admin-connections.php:1466
 msgid ""
 "Execute the node once — its Tools output lists <code>cowboy_discover</code> "
 "and <code>cowboy_run</code>."
@@ -1658,11 +1654,11 @@ msgstr ""
 "नोड को एक बार चलाएँ — इसके Tools आउटपुट में <code>cowboy_discover</code> और "
 "<code>cowboy_run</code> दिखते हैं।"
 
-#: admin/class-mcp-admin-connections.php:1465
+#: admin/class-mcp-admin-connections.php:1466
 msgid "Then ask your agent:"
 msgstr "फिर अपने एजेंट से पूछें:"
 
-#: admin/class-mcp-admin-connections.php:1478
+#: admin/class-mcp-admin-connections.php:1479
 msgid ""
 "A sign-in page opens on <strong>your site</strong>. Pick the access level "
 "and click <strong>Approve</strong>."
@@ -1670,15 +1666,15 @@ msgstr ""
 "<strong>आपकी साइट</strong> पर एक साइन-इन पेज खुलता है। एक्सेस स्तर चुनें और "
 "<strong>Approve</strong> क्लिक करें।"
 
-#: admin/class-mcp-admin-connections.php:1500
+#: admin/class-mcp-admin-connections.php:1501
 msgid "Use an API key instead of the plugin"
 msgstr "प्लगइन की जगह API कुंजी इस्तेमाल करें"
 
-#: admin/class-mcp-admin-connections.php:1504
+#: admin/class-mcp-admin-connections.php:1505
 msgid "Then add the server with the key in a header:"
 msgstr "फिर हेडर में कुंजी के साथ सर्वर जोड़ें:"
 
-#: admin/class-mcp-admin-connections.php:1507
+#: admin/class-mcp-admin-connections.php:1508
 msgid ""
 "Codex reads the key each time it starts, so also add the <code>export</code> "
 "line to your shell profile (e.g. <code>~/.zshrc</code>)."
@@ -1686,7 +1682,7 @@ msgstr ""
 "Codex हर बार शुरू होने पर कुंजी पढ़ता है, इसलिए <code>export</code> वाली पंक्ति अपनी "
 "शेल प्रोफ़ाइल (जैसे <code>~/.zshrc</code>) में भी जोड़ें।"
 
-#: admin/class-mcp-admin-connections.php:1511
+#: admin/class-mcp-admin-connections.php:1512
 msgid ""
 "Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts: "
 "put this line in your shell profile (e.g. <code>~/.zshrc</code>), then quit "
@@ -1696,7 +1692,7 @@ msgstr ""
 "अपनी शेल प्रोफ़ाइल में जोड़ें (जैसे <code>~/.zshrc</code>), फिर Kimi Code बंद करके "
 "दोबारा खोलें।"
 
-#: admin/class-mcp-admin-connections.php:1514
+#: admin/class-mcp-admin-connections.php:1515
 msgid ""
 "Kimi Code reads the key from <code>COWBOY_MCP_API_KEY</code> when it starts, "
 "so run this before starting <code>kimi</code> and also add it to your shell "
@@ -1706,7 +1702,7 @@ msgstr ""
 "<code>kimi</code> शुरू करने से पहले इसे चलाएँ और इसे अपनी शेल प्रोफ़ाइल में भी जोड़ें (जैसे "
 "<code>~/.zshrc</code>):"
 
-#: admin/class-mcp-admin-connections.php:1517
+#: admin/class-mcp-admin-connections.php:1518
 msgid ""
 "Add this to <code>~/.hermes/config.yaml</code> (if the file already has an "
 "<code>mcp_servers:</code> line, put the entry under it), then restart Hermes."
@@ -1715,7 +1711,7 @@ msgstr ""
 "<code>mcp_servers:</code> पंक्ति है, तो प्रविष्टि उसके नीचे रखें), फिर Hermes को फिर "
 "से शुरू करें।"
 
-#: admin/class-mcp-admin-connections.php:1519
+#: admin/class-mcp-admin-connections.php:1520
 msgid ""
 "Hermes asks for the key when you run this and stores it in "
 "<code>~/.hermes/.env</code>; the config file only references it."
@@ -1723,52 +1719,52 @@ msgstr ""
 "इसे चलाने पर Hermes कुंजी माँगता है और उसे <code>~/.hermes/.env</code> में सहेजता है; "
 "कॉन्फ़िग फ़ाइल में केवल उसका संदर्भ रहता है।"
 
-#: admin/class-mcp-admin-connections.php:1533
+#: admin/class-mcp-admin-connections.php:1534
 msgid "Create an API key"
 msgstr "एक API कुंजी बनाएँ"
 
-#: admin/class-mcp-admin-connections.php:1536
+#: admin/class-mcp-admin-connections.php:1537
 msgid ""
 "<strong>Copy your key now</strong> — for security it will not be shown again."
 msgstr ""
 "<strong>अपनी कुंजी अभी कॉपी करें</strong> — सुरक्षा कारणों से यह दोबारा नहीं दिखाई "
 "जाएगी।"
 
-#: admin/class-mcp-admin-connections.php:1537
+#: admin/class-mcp-admin-connections.php:1538
 msgid "API key"
 msgstr "API कुंजी"
 
-#: admin/class-mcp-admin-connections.php:1537
+#: admin/class-mcp-admin-connections.php:1538
 msgid "Copy API key"
 msgstr "API कुंजी कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1538
+#: admin/class-mcp-admin-connections.php:1539
 msgid "I've saved my key"
 msgstr "मैंने अपनी कुंजी सहेज ली है"
 
-#: admin/class-mcp-admin-connections.php:1541
+#: admin/class-mcp-admin-connections.php:1542
 msgid "Give it a name so you can recognize it later, then generate."
 msgstr "इसे एक नाम दें ताकि आप इसे बाद में पहचान सकें, फिर जेनरेट करें।"
 
 #. translators: %s: client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:1546
+#: admin/class-mcp-admin-connections.php:1547
 #, php-format
 msgid "e.g. %s on my laptop"
 msgstr "उदा. मेरे लैपटॉप पर %s"
 
-#: admin/class-mcp-admin-connections.php:1549
+#: admin/class-mcp-admin-connections.php:1550
 msgid "Generate API key"
 msgstr "API कुंजी जेनरेट करें"
 
-#: admin/class-mcp-admin-connections.php:1549
+#: admin/class-mcp-admin-connections.php:1550
 msgid "Generate another key"
 msgstr "एक और कुंजी जेनरेट करें"
 
-#: admin/class-mcp-admin-connections.php:1562
+#: admin/class-mcp-admin-connections.php:1564
 msgid "Run this in your terminal:"
 msgstr "इसे अपने टर्मिनल में चलाएँ:"
 
-#: admin/class-mcp-admin-connections.php:1563
+#: admin/class-mcp-admin-connections.php:1565
 msgid ""
 "Run these in your terminal. Codex reads the key each time it starts, so also "
 "add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</"
@@ -1778,7 +1774,7 @@ msgstr ""
 "<code>export</code> वाली पंक्ति अपनी शेल प्रोफ़ाइल (जैसे <code>~/.zshrc</code>) में "
 "भी जोड़ें:"
 
-#: admin/class-mcp-admin-connections.php:1564
+#: admin/class-mcp-admin-connections.php:1566
 msgid ""
 "Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not "
 "exist), then restart Cursor:"
@@ -1786,13 +1782,13 @@ msgstr ""
 "इसे <code>~/.cursor/mcp.json</code> में जोड़ें (यदि फ़ाइल मौजूद नहीं है तो उसे बनाएँ), "
 "फिर Cursor को पुनः आरंभ करें:"
 
-#: admin/class-mcp-admin-connections.php:1565
+#: admin/class-mcp-admin-connections.php:1567
 msgid ""
 "Save the key where DeepSeek Harness reads it. Run this in your terminal:"
 msgstr "कुंजी वहाँ सेव करें जहाँ DeepSeek Harness उसे पढ़ता है। इसे अपने टर्मिनल में चलाएँ:"
 
 #. translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1567
+#: admin/class-mcp-admin-connections.php:1569
 msgid ""
 "Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), "
 "or enter the same URL and header under <strong>Plugins · Skills</strong> → "
@@ -1803,7 +1799,7 @@ msgstr ""
 "डेस्कटॉप ऐप में <strong>Plugins · Skills</strong> → <strong>Manage</strong> → "
 "<strong>MCP</strong> → <strong>Add server</strong> के तहत वही URL और हेडर डालें:"
 
-#: admin/class-mcp-admin-connections.php:1568
+#: admin/class-mcp-admin-connections.php:1570
 msgid ""
 "Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), "
 "then restart <code>mcode</code>:"
@@ -1811,11 +1807,11 @@ msgstr ""
 "इसे <code>~/.minimax/mcp.json</code> में जोड़ें (फ़ाइल पहले से हो तो मिला दें), फिर "
 "<code>mcode</code> को दोबारा शुरू करें:"
 
-#: admin/class-mcp-admin-connections.php:1572
+#: admin/class-mcp-admin-connections.php:1574
 msgid "Add the server to your tool"
 msgstr "सर्वर को अपने टूल में जोड़ें"
 
-#: admin/class-mcp-admin-connections.php:1576
+#: admin/class-mcp-admin-connections.php:1578
 msgid ""
 "Then restart DeepSeek Harness so it reads the key. On Windows the file is "
 "<code>%USERPROFILE%\\.dsh\\.env</code>."
@@ -1823,7 +1819,7 @@ msgstr ""
 "फिर DeepSeek Harness को रीस्टार्ट करें ताकि वह कुंजी पढ़ ले। Windows पर फ़ाइल "
 "<code>%USERPROFILE%\\.dsh\\.env</code> है।"
 
-#: admin/class-mcp-admin-connections.php:1577
+#: admin/class-mcp-admin-connections.php:1579
 msgid ""
 "Then paste this into DeepSeek Harness (Standard or Creator mode) and approve "
 "the install when it asks:"
@@ -1832,7 +1828,7 @@ msgstr ""
 "इंस्टॉल को मंज़ूरी दें:"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1883
+#: admin/class-mcp-admin-connections.php:1872
 #, php-format
 msgid ""
 "Run <code>/mcp</code> in a new Claude Code session — <code>%s</code> should "
@@ -1842,7 +1838,7 @@ msgstr ""
 "दिखना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1885
+#: admin/class-mcp-admin-connections.php:1874
 #, php-format
 msgid ""
 "Start Codex and run <code>/mcp</code> — <code>%s</code> should be listed "
@@ -1852,7 +1848,7 @@ msgstr ""
 "होना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1887
+#: admin/class-mcp-admin-connections.php:1876
 #, php-format
 msgid ""
 "Run <code>opencode mcp list</code> — <code>%s</code> should be listed as "
@@ -1862,7 +1858,7 @@ msgstr ""
 "चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1889
+#: admin/class-mcp-admin-connections.php:1878
 #, php-format
 msgid ""
 "Open <code>Customize</code> in the Cursor sidebar — <code>%s</code> should "
@@ -1872,7 +1868,7 @@ msgstr ""
 "होना चाहिए। त्रुटियाँ <code>Output → MCP Logs</code> में दिखती हैं।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1891
+#: admin/class-mcp-admin-connections.php:1880
 #, php-format
 msgid ""
 "Run <code>gemini mcp list</code> — <code>%s</code> should show as connected."
@@ -1880,7 +1876,7 @@ msgstr ""
 "<code>gemini mcp list</code> चलाएँ — <code>%s</code> कनेक्टेड के रूप में दिखना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1893
+#: admin/class-mcp-admin-connections.php:1882
 #, php-format
 msgid ""
 "Run <code>Chat: Open Customizations</code> from the Command Palette and open "
@@ -1892,7 +1888,7 @@ msgstr ""
 "Show Output</code> में दिखती हैं।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1895
+#: admin/class-mcp-admin-connections.php:1884
 #, php-format
 msgid ""
 "Start <code>muse</code> and run <code>/mcp</code> — <code>%s</code> should "
@@ -1902,7 +1898,7 @@ msgstr ""
 "के साथ दिखना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1897
+#: admin/class-mcp-admin-connections.php:1886
 #, php-format
 msgid ""
 "Ask DeepSeek Harness to list its tools — <code>%s</code> should be there."
@@ -1912,7 +1908,7 @@ msgstr ""
 
 #. translators: %s: the MCP server name shown in the client.
 #. translators: %s: the MCP server name. "Authorized", "Plugins · Skills", "Manage" and "MCP" are MiniMax Code's own labels (zh: 已授权, 插件 · 技能, 管理, MCP), keep English except in zh_CN.
-#: admin/class-mcp-admin-connections.php:1900
+#: admin/class-mcp-admin-connections.php:1889
 #, php-format
 msgid ""
 "In MiniMax Code, <code>%s</code> should read <strong>Authorized</strong> "
@@ -1924,7 +1920,7 @@ msgstr ""
 "दिखना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1902
+#: admin/class-mcp-admin-connections.php:1891
 #, php-format
 msgid ""
 "Start <code>mcode</code> and run <code>/mcp</code> — <code>%s</code> should "
@@ -1934,7 +1930,7 @@ msgstr ""
 "दिखना चाहिए।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1905
+#: admin/class-mcp-admin-connections.php:1894
 #, php-format
 msgid ""
 "In Kimi Code, run <code>/new</code>, then <code>/mcp</code> — <code>%s</"
@@ -1943,18 +1939,19 @@ msgstr ""
 "Kimi Code में <code>/new</code> चलाएँ, फिर <code>/mcp</code> — <code>%s</code> "
 "कनेक्टेड के रूप में दिखना चाहिए।"
 
-#. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1907
+#. translators: %s: the MCP server name shown in the client. "Gateway" is OpenClaw's own name for its background service.
+#: admin/class-mcp-admin-connections.php:1897
 #, php-format
 msgid ""
-"Ask OpenClaw what the server can do, or run <code>openclaw mcp probe %s</"
-"code> — it should report 2 tools."
+"Ask OpenClaw what the server can do — it should report 2 tools. While the "
+"OpenClaw Gateway is stopped, <code>openclaw mcp probe %s</code> also checks "
+"it from the terminal."
 msgstr ""
-"OpenClaw से पूछें कि सर्वर क्या कर सकता है, या <code>openclaw mcp probe %s</code> "
-"चलाएँ — इसे 2 टूल दिखाने चाहिए।"
+"OpenClaw से पूछें कि सर्वर क्या कर सकता है — इसे 2 टूल दिखाने चाहिए। OpenClaw Gateway "
+"बंद होने पर <code>openclaw mcp probe %s</code> टर्मिनल से भी इसकी जाँच करता है।"
 
 #. translators: %s: the MCP server name shown in the client.
-#: admin/class-mcp-admin-connections.php:1909
+#: admin/class-mcp-admin-connections.php:1899
 #, php-format
 msgid ""
 "Hermes replies with the tools it found; to check later, run <code>hermes mcp "
@@ -1964,7 +1961,7 @@ msgstr ""
 "चलाएँ।"
 
 #. translators: %s: the MCP server name or the site's address.
-#: admin/class-mcp-admin-connections.php:1927
+#: admin/class-mcp-admin-connections.php:1917
 #, php-format
 msgid ""
 "Using %s, tell me this site's name and WordPress version. Don't change "
@@ -1972,38 +1969,38 @@ msgid ""
 msgstr ""
 "%s का उपयोग करके मुझे इस साइट का नाम और WordPress संस्करण बताओ। कुछ भी मत बदलो।"
 
-#: admin/class-mcp-admin-connections.php:1928
+#: admin/class-mcp-admin-connections.php:1918
 msgid "Copy prompt"
 msgstr "प्रॉम्प्ट कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1933
+#: admin/class-mcp-admin-connections.php:1923
 msgid "Try it"
 msgstr "आज़माएँ"
 
-#: admin/class-mcp-admin-connections.php:1935
+#: admin/class-mcp-admin-connections.php:1925
 msgid "In a new chat, ask:"
 msgstr "नई चैट में पूछें:"
 
-#: admin/class-mcp-admin-connections.php:1957
-#: admin/class-mcp-admin-connections.php:2388
+#: admin/class-mcp-admin-connections.php:1947
+#: admin/class-mcp-admin-connections.php:2378
 msgid "Copy"
 msgstr "कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:1978
+#: admin/class-mcp-admin-connections.php:1968
 msgid "Select all"
 msgstr "सभी चुनें"
 
-#: admin/class-mcp-admin-connections.php:1980
+#: admin/class-mcp-admin-connections.php:1970
 msgid "Deselect all"
 msgstr "सभी अचयनित करें"
 
 #. translators: %s: tool category name
-#: admin/class-mcp-admin-connections.php:1988
+#: admin/class-mcp-admin-connections.php:1978
 #, php-format
 msgid "Select all %s tools"
 msgstr "%s के सभी टूल चुनें"
 
-#: admin/class-mcp-admin-connections.php:2002
+#: admin/class-mcp-admin-connections.php:1992
 msgid ""
 "Note: read-only MCP resources (site info, user list, recent posts, etc.) are "
 "always available to every credential regardless of tool scope."
@@ -2011,31 +2008,31 @@ msgstr ""
 "नोट: केवल-पठन MCP संसाधन (साइट जानकारी, उपयोगकर्ता सूची, हाल की पोस्ट आदि) टूल "
 "स्कोप की परवाह किए बिना हर कुंजी और कनेक्शन के लिए हमेशा उपलब्ध होते हैं।"
 
-#: admin/class-mcp-admin-connections.php:2013
+#: admin/class-mcp-admin-connections.php:2003
 msgid "Custom…"
 msgstr "कस्टम…"
 
-#: admin/class-mcp-admin-connections.php:2013
-#: admin/class-mcp-admin-connections.php:2037
+#: admin/class-mcp-admin-connections.php:2003
+#: admin/class-mcp-admin-connections.php:2027
 msgid "Drafts only"
 msgstr "केवल ड्राफ़्ट"
 
-#: admin/class-mcp-admin-connections.php:2013
-#: admin/class-mcp-admin-connections.php:2030
-#: admin/class-mcp-admin-connections.php:2044 includes/class-mcp-hub.php:224
+#: admin/class-mcp-admin-connections.php:2003
+#: admin/class-mcp-admin-connections.php:2020
+#: admin/class-mcp-admin-connections.php:2034 includes/class-mcp-hub.php:224
 msgid "Full access"
 msgstr "पूर्ण एक्सेस"
 
-#: admin/class-mcp-admin-connections.php:2013
-#: admin/class-mcp-admin-connections.php:2034
+#: admin/class-mcp-admin-connections.php:2003
+#: admin/class-mcp-admin-connections.php:2024
 msgid "Read-only"
 msgstr "केवल पठन"
 
-#: admin/class-mcp-admin-connections.php:2016 includes/class-mcp-oauth.php:2780
+#: admin/class-mcp-admin-connections.php:2006 includes/class-mcp-oauth.php:2783
 msgid "Access level"
 msgstr "एक्सेस स्तर"
 
-#: admin/class-mcp-admin-connections.php:2022
+#: admin/class-mcp-admin-connections.php:2012
 msgid ""
 "Can create drafts and propose changes to live posts as draft copies. Never "
 "publishes or changes the live site."
@@ -2045,27 +2042,27 @@ msgstr ""
 
 #. translators: %d: number of tools this credential may call
 #. translators: %d: number of tools the connection may use
-#: admin/class-mcp-admin-connections.php:2041 includes/class-mcp-hub.php:228
+#: admin/class-mcp-admin-connections.php:2031 includes/class-mcp-hub.php:228
 #, php-format
 msgid "Custom (%d tools)"
 msgstr "कस्टम (%d टूल)"
 
-#: admin/class-mcp-admin-connections.php:2048
+#: admin/class-mcp-admin-connections.php:2038
 msgid "Unknown (blocked)"
 msgstr "अज्ञात (अवरुद्ध)"
 
-#: admin/class-mcp-admin-connections.php:2064
+#: admin/class-mcp-admin-connections.php:2054
 msgid "Dismiss"
 msgstr "बंद करें"
 
 #. translators: 1: app name such as ChatGPT, 2: relative time such as "4 minutes"
-#: admin/class-mcp-admin-connections.php:2068
+#: admin/class-mcp-admin-connections.php:2058
 #, php-format
 msgid "%1$s tried to connect %2$s ago, but new connections were off."
 msgstr "%1$s ने %2$s पहले कनेक्ट करने की कोशिश की, लेकिन नए कनेक्शन बंद थे।"
 
 #. translators: %d: number of attempts
-#: admin/class-mcp-admin-connections.php:2071
+#: admin/class-mcp-admin-connections.php:2061
 #, php-format
 msgid "(%d attempt)"
 msgid_plural "(%d attempts)"
@@ -2073,42 +2070,42 @@ msgstr[0] "(%d प्रयास)"
 msgstr[1] "(%d प्रयास)"
 
 #. translators: %s: host name
-#: admin/class-mcp-admin-connections.php:2076
+#: admin/class-mcp-admin-connections.php:2066
 #, php-format
 msgid ""
-"Its sign-in address (%s) is not on the allowed list either — add it to the "
-"extra sign-in hosts on the Settings tab."
+"Its sign-in address (%s) is not on the allowed list either — add it under "
+"Additional allowed hosts on the Settings tab."
 msgstr ""
-"इसका साइन-इन पता (%s) भी अनुमत सूची में नहीं है — इसे सेटिंग्स टैब में अतिरिक्त साइन-इन "
-"होस्ट में जोड़ें।"
+"इसका साइन-इन पता (%s) भी अनुमत सूची में नहीं है — इसे सेटिंग्स टैब में अतिरिक्त अनुमत होस्ट "
+"के अंतर्गत जोड़ें।"
 
 #. translators: %s: app name such as ChatGPT
-#: admin/class-mcp-admin-connections.php:2083
+#: admin/class-mcp-admin-connections.php:2073
 #, php-format
 msgid "New connections are on — try again in %s now."
 msgstr "नए कनेक्शन चालू हैं — अभी %s में फिर से कोशिश करें।"
 
 #. translators: %s: countdown such as 29:59
-#: admin/class-mcp-admin-connections.php:2087
+#: admin/class-mcp-admin-connections.php:2077
 #, php-format
 msgid "%s left"
 msgstr "%s शेष"
 
-#: admin/class-mcp-admin-connections.php:2094
+#: admin/class-mcp-admin-connections.php:2084
 msgid "Enable for 30 minutes"
 msgstr "30 मिनट के लिए सक्षम करें"
 
 #. translators: %s: app name such as ChatGPT
-#: admin/class-mcp-admin-connections.php:2097
+#: admin/class-mcp-admin-connections.php:2087
 #, php-format
 msgid "Then add the app again in %s."
 msgstr "फिर %s में ऐप को दोबारा जोड़ें।"
 
-#: admin/class-mcp-admin-connections.php:2141
+#: admin/class-mcp-admin-connections.php:2131
 msgid "Browser sign-in can't be reached on this host."
 msgstr "इस होस्ट पर ब्राउज़र साइन-इन तक नहीं पहुंचा जा सकता।"
 
-#: admin/class-mcp-admin-connections.php:2141
+#: admin/class-mcp-admin-connections.php:2131
 msgid ""
 "Something in front of WordPress (the web server, a firewall or a CDN) "
 "refuses the requests apps make to start signing in, so apps that sign in "
@@ -2118,16 +2115,16 @@ msgstr ""
 "है जिनसे ऐप साइन इन शुरू करते हैं, इसलिए ब्राउज़र से साइन इन करने वाले ऐप कनेक्ट नहीं हो "
 "सकते।"
 
-#: admin/class-mcp-admin-connections.php:2142
-#: admin/class-mcp-admin-connections.php:2167
+#: admin/class-mcp-admin-connections.php:2132
+#: admin/class-mcp-admin-connections.php:2157
 msgid "What to change on the server (or send this to your host):"
 msgstr "सर्वर पर क्या बदलना है (या इसे अपने होस्ट को भेजें):"
 
-#: admin/class-mcp-admin-connections.php:2144
+#: admin/class-mcp-admin-connections.php:2134
 msgid "Until then, apps that accept an API key can connect with a key instead."
 msgstr "तब तक, जो ऐप API कुंजी स्वीकार करते हैं वे कुंजी से कनेक्ट हो सकते हैं।"
 
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2156
 msgid ""
 "Apps can sign in, but every call they make then reaches WordPress without "
 "its key or sign-in token, so WordPress refuses it."
@@ -2135,11 +2132,11 @@ msgstr ""
 "ऐप्स साइन इन कर सकते हैं, लेकिन उसके बाद उनकी हर कॉल WordPress तक उनकी कुंजी या साइन-"
 "इन टोकन के बिना पहुँचती है, इसलिए WordPress उसे अस्वीकार कर देता है।"
 
-#: admin/class-mcp-admin-connections.php:2166
+#: admin/class-mcp-admin-connections.php:2156
 msgid "Your server removes the Authorization header."
 msgstr "आपका सर्वर Authorization हेडर हटा देता है।"
 
-#: admin/class-mcp-admin-connections.php:2170
+#: admin/class-mcp-admin-connections.php:2160
 msgid ""
 "Or, for apps connected with an API key: copy their setup command from this "
 "page again. It now sends the key in a header your server keeps."
@@ -2147,15 +2144,15 @@ msgstr ""
 "या, API कुंजी से जुड़े ऐप्स के लिए: इस पेज से उनका सेटअप कमांड फिर से कॉपी करें। अब यह कुंजी "
 "को ऐसे हेडर में भेजता है जिसे आपका सर्वर नहीं हटाता।"
 
-#: admin/class-mcp-admin-connections.php:2172
+#: admin/class-mcp-admin-connections.php:2162
 msgid "Check again"
 msgstr "फिर से जाँचें"
 
-#: admin/class-mcp-admin-connections.php:2178
+#: admin/class-mcp-admin-connections.php:2168
 msgid "The Authorization header now reaches WordPress."
 msgstr "Authorization हेडर अब WordPress तक पहुँच रहा है।"
 
-#: admin/class-mcp-admin-connections.php:2184
+#: admin/class-mcp-admin-connections.php:2174
 msgid ""
 "The check could not reach this site from its own server, so it cannot tell "
 "whether the header gets through. The Connection Doctor below shows what "
@@ -2165,7 +2162,7 @@ msgstr ""
 "पहुँचता है या नहीं। नीचे दिया गया कनेक्शन डायग्नोस्टिक दिखाता है कि क्या विफल हुआ।"
 
 #. translators: 1: plugin name in bold, e.g. WP Rocket, 2: the same plugin name
-#: admin/class-mcp-admin-connections.php:2248
+#: admin/class-mcp-admin-connections.php:2238
 #, php-format
 msgid ""
 "%1$s also answers AI-app sign-in on this site. While browser sign-in is off "
@@ -2176,7 +2173,7 @@ msgstr ""
 "है, साइन-इन पेज खोलने वाला ऐप %2$s पर पहुँचता है और विफल हो जाता है। कोई ऐप कनेक्ट "
 "करने से पहले ब्राउज़र साइन-इन चालू करें।"
 
-#: admin/class-mcp-admin-connections.php:2249
+#: admin/class-mcp-admin-connections.php:2239
 msgid ""
 "Another plugin also answers AI-app sign-in on this site. While browser sign-"
 "in is off here, an app that opens a sign-in page reaches that plugin instead "
@@ -2186,155 +2183,155 @@ msgstr ""
 "इन बंद है, साइन-इन पेज खोलने वाला ऐप उस प्लगइन पर पहुँचता है और विफल हो जाता है। कोई "
 "ऐप कनेक्ट करने से पहले ब्राउज़र साइन-इन चालू करें।"
 
-#: admin/class-mcp-admin-connections.php:2277
-#: admin/class-mcp-admin-connections.php:2406
+#: admin/class-mcp-admin-connections.php:2267
+#: admin/class-mcp-admin-connections.php:2396
 msgid "Connect another app"
 msgstr "एक और ऐप कनेक्ट करें"
 
-#: admin/class-mcp-admin-connections.php:2277
+#: admin/class-mcp-admin-connections.php:2267
 msgid "Connect your first app"
 msgstr "अपना पहला ऐप कनेक्ट करें"
 
-#: admin/class-mcp-admin-connections.php:2278
+#: admin/class-mcp-admin-connections.php:2268
 msgid "Pick your AI app or coding tool — setup takes about a minute."
 msgstr "अपना AI ऐप या कोडिंग टूल चुनें — सेटअप में लगभग एक मिनट लगता है।"
 
-#: admin/class-mcp-admin-connections.php:2280
+#: admin/class-mcp-admin-connections.php:2270
 msgid "Close"
 msgstr "बंद करें"
 
-#: admin/class-mcp-admin-connections.php:2288
+#: admin/class-mcp-admin-connections.php:2278
 msgid "Which app do you want to connect?"
 msgstr "आप कौन सा ऐप कनेक्ट करना चाहते हैं?"
 
 #. translators: %s: AI client name, e.g. "Claude Code"
-#: admin/class-mcp-admin-connections.php:2299
+#: admin/class-mcp-admin-connections.php:2289
 #, php-format
 msgid "Connect %s"
 msgstr "%s कनेक्ट करें"
 
-#: admin/class-mcp-admin-connections.php:2323
+#: admin/class-mcp-admin-connections.php:2313
 msgid "No terminal needed"
 msgstr "किसी टर्मिनल की आवश्यकता नहीं"
 
-#: admin/class-mcp-admin-connections.php:2324
+#: admin/class-mcp-admin-connections.php:2314
 msgid "Terminal & IDE tools"
 msgstr "टर्मिनल और IDE टूल"
 
-#: admin/class-mcp-admin-connections.php:2325
+#: admin/class-mcp-admin-connections.php:2315
 msgid "Automation & developers"
 msgstr "ऑटोमेशन और डेवलपर"
 
-#: admin/class-mcp-admin-connections.php:2330
+#: admin/class-mcp-admin-connections.php:2320
 msgid "AI clients"
 msgstr "AI क्लाइंट"
 
-#: admin/class-mcp-admin-connections.php:2347
+#: admin/class-mcp-admin-connections.php:2337
 msgid "Beta"
 msgstr "बीटा"
 
-#: admin/class-mcp-admin-connections.php:2350
+#: admin/class-mcp-admin-connections.php:2340
 msgid "Needs public URL"
 msgstr "सार्वजनिक URL आवश्यक"
 
-#: admin/class-mcp-admin-connections.php:2352
+#: admin/class-mcp-admin-connections.php:2342
 msgid "Works locally"
 msgstr "लोकल पर काम करता है"
 
-#: admin/class-mcp-admin-connections.php:2401
+#: admin/class-mcp-admin-connections.php:2391
 msgid "Connected apps"
 msgstr "कनेक्टेड ऐप्स"
 
-#: admin/class-mcp-admin-connections.php:2414
+#: admin/class-mcp-admin-connections.php:2404
 msgid "Name"
 msgstr "नाम"
 
-#: admin/class-mcp-admin-connections.php:2415
+#: admin/class-mcp-admin-connections.php:2405
 msgid "Access"
 msgstr "एक्सेस"
 
-#: admin/class-mcp-admin-connections.php:2417
+#: admin/class-mcp-admin-connections.php:2407
 msgid "Last used"
 msgstr "अंतिम उपयोग"
 
-#: admin/class-mcp-admin-connections.php:2436
+#: admin/class-mcp-admin-connections.php:2426
 msgid "Revoke this key? Any client using it will lose access."
 msgstr "इस कुंजी को रद्द करें? इसका उपयोग करने वाला कोई भी क्लाइंट एक्सेस खो देगा।"
 
 #. translators: 1: app name detected from its first request, 2: WordPress username of the approving admin
-#: admin/class-mcp-admin-connections.php:2446
+#: admin/class-mcp-admin-connections.php:2436
 #, php-format
 msgid "%1$s · approved by %2$s"
 msgstr "%1$s · %2$s द्वारा स्वीकृत"
 
 #. translators: %s: WordPress username of the admin who approved the connection
-#: admin/class-mcp-admin-connections.php:2449
+#: admin/class-mcp-admin-connections.php:2439
 #, php-format
 msgid "approved by %s"
 msgstr "%s द्वारा स्वीकृत"
 
-#: admin/class-mcp-admin-connections.php:2463
+#: admin/class-mcp-admin-connections.php:2453
 msgid "Revoke this connection? The app will lose access immediately."
 msgstr "इस कनेक्शन को रद्द करें? ऐप तुरंत एक्सेस खो देगा।"
 
 #. translators: shown after the access level when a Hub connection may also manage Cowboy MCP settings
-#: admin/class-mcp-admin-connections.php:2487
+#: admin/class-mcp-admin-connections.php:2477
 msgctxt "access badge suffix"
 msgid " + settings"
 msgstr " + सेटिंग्स"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2494 admin/class-mcp-admin.php:729
+#: admin/class-mcp-admin-connections.php:2484 admin/class-mcp-admin.php:729
 #, php-format
 msgid "%s ago"
 msgstr "%s पहले"
 
-#: admin/class-mcp-admin-connections.php:2496
+#: admin/class-mcp-admin-connections.php:2486
 msgid "Never"
 msgstr "कभी नहीं"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2503
+#: admin/class-mcp-admin-connections.php:2493
 #, php-format
 msgid "Actions for %s"
 msgstr "%s के लिए कार्रवाइयाँ"
 
-#: admin/class-mcp-admin-connections.php:2506
+#: admin/class-mcp-admin-connections.php:2496
 msgid "Edit access…"
 msgstr "एक्सेस बदलें…"
 
-#: admin/class-mcp-admin-connections.php:2507
+#: admin/class-mcp-admin-connections.php:2497
 msgid "Revoke"
 msgstr "रद्द करें"
 
-#: admin/class-mcp-admin-connections.php:2510
+#: admin/class-mcp-admin-connections.php:2500
 msgid "Revoke…"
 msgstr "रद्द करें…"
 
 #. translators: %s: credential name
-#: admin/class-mcp-admin-connections.php:2523
+#: admin/class-mcp-admin-connections.php:2513
 #, php-format
 msgid "Access for <strong>%s</strong>"
 msgstr "<strong>%s</strong> के लिए एक्सेस"
 
-#: admin/class-mcp-admin-connections.php:2527
+#: admin/class-mcp-admin-connections.php:2517
 msgid "Can manage Cowboy MCP settings"
 msgstr "Cowboy MCP सेटिंग्स प्रबंधित कर सकता है"
 
-#: admin/class-mcp-admin-connections.php:2530
+#: admin/class-mcp-admin-connections.php:2520
 #: admin/class-mcp-admin-settings.php:155 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "वापस"
 
-#: admin/class-mcp-admin-connections.php:2531
+#: admin/class-mcp-admin-connections.php:2521
 msgid "Save access"
 msgstr "एक्सेस सहेजें"
 
-#: admin/class-mcp-admin-connections.php:2544
+#: admin/class-mcp-admin-connections.php:2534
 msgid "Connection Doctor"
 msgstr "कनेक्शन डायग्नोस्टिक"
 
-#: admin/class-mcp-admin-connections.php:2546
+#: admin/class-mcp-admin-connections.php:2536
 msgid ""
 "Test whether AI clients can reach this site and get a copy-pasteable "
 "diagnosis for anything broken."
@@ -2342,7 +2339,7 @@ msgstr ""
 "परीक्षण करें कि क्या AI क्लाइंट इस साइट तक पहुँच सकते हैं और किसी भी समस्या के लिए कॉपी-"
 "पेस्ट करने योग्य डायग्नोसिस प्राप्त करें।"
 
-#: admin/class-mcp-admin-connections.php:2549
+#: admin/class-mcp-admin-connections.php:2539
 msgid ""
 "<strong>This site is behind Cloudflare.</strong> Some Cloudflare security "
 "settings, such as Browser Integrity Check and Bot Fight Mode, can block AI "
@@ -2352,19 +2349,19 @@ msgstr ""
 "जैसे Browser Integrity Check और Bot Fight Mode, AI ऐप्स को WordPress तक पहुँचने से "
 "पहले ही रोक सकती हैं। जाँचने के लिए चेक चलाएँ।"
 
-#: admin/class-mcp-admin-connections.php:2550
+#: admin/class-mcp-admin-connections.php:2540
 msgid "How to let AI apps through Cloudflare"
 msgstr "Cloudflare से AI ऐप्स को कैसे आने दें"
 
-#: admin/class-mcp-admin-connections.php:2553
+#: admin/class-mcp-admin-connections.php:2543
 msgid "Run checks"
 msgstr "जांच चलाएं"
 
-#: admin/class-mcp-admin-connections.php:2554
+#: admin/class-mcp-admin-connections.php:2544
 msgid "Copy report"
 msgstr "रिपोर्ट कॉपी करें"
 
-#: admin/class-mcp-admin-connections.php:2555
+#: admin/class-mcp-admin-connections.php:2545
 msgid "Get help on WordPress.org"
 msgstr "WordPress.org पर सहायता प्राप्त करें"
 
@@ -2579,11 +2576,11 @@ msgstr ""
 msgid ""
 "Anyone can start a connection request, so the site only sends approval back "
 "to known AI apps, and to localhost for command-line tools. Turning this off "
-"accepts any https address."
+"sends approvals to any web address, http or https."
 msgstr ""
 "कोई भी कनेक्शन अनुरोध शुरू कर सकता है, इसलिए साइट स्वीकृति केवल ज्ञात AI ऐप्स और कमांड-"
-"लाइन टूल के लिए localhost पर वापस भेजती है। इसे बंद करने पर कोई भी https पता स्वीकार "
-"किया जाता है।"
+"लाइन टूल के लिए localhost पर वापस भेजती है। इसे बंद करने पर स्वीकृतियाँ किसी भी वेब पते "
+"पर भेजी जाती हैं, http हो या https।"
 
 #: admin/class-mcp-admin-settings.php:44
 msgid "Only allow connections from known AI apps (recommended)"
@@ -3494,15 +3491,15 @@ msgstr "यह एक्सेस हटाने के लिए, यह प�
 msgid "Cowboy Hub connected to %s"
 msgstr "Cowboy Hub %s से कनेक्ट हो गया"
 
-#: includes/class-mcp-oauth.php:1470
+#: includes/class-mcp-oauth.php:1472
 msgid "Unknown client"
 msgstr "अज्ञात क्लाइंट"
 
-#: includes/class-mcp-oauth.php:2375
+#: includes/class-mcp-oauth.php:2378
 msgid "The OAuth connector is not enabled on this site."
 msgstr "इस साइट पर OAuth कनेक्टर सक्षम नहीं है।"
 
-#: includes/class-mcp-oauth.php:2379 includes/class-mcp-oauth.php:2475
+#: includes/class-mcp-oauth.php:2382 includes/class-mcp-oauth.php:2478
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3510,7 +3507,7 @@ msgstr ""
 "यह कनेक्शन अनुरोध इस साइट के MCP एंडपॉइंट से अलग पते के लिए है। अपने AI ऐप में सर्वर URL "
 "जाँचें।"
 
-#: includes/class-mcp-oauth.php:2410
+#: includes/class-mcp-oauth.php:2413
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3524,15 +3521,15 @@ msgstr ""
 "\"30 मिनट के लिए सक्षम करें\" पर क्लिक करें, फिर ऐप में दोबारा कनेक्ट करें और यहाँ स्वीकृत "
 "करें।"
 
-#: includes/class-mcp-oauth.php:2430 includes/class-mcp-oauth.php:2455
+#: includes/class-mcp-oauth.php:2433 includes/class-mcp-oauth.php:2458
 msgid "Invalid redirect_uri for this client."
 msgstr "इस क्लाइंट के लिए अमान्य redirect_uri।"
 
-#: includes/class-mcp-oauth.php:2439
+#: includes/class-mcp-oauth.php:2442
 msgid "You must be an administrator to authorize this connection."
 msgstr "इस कनेक्शन को अधिकृत करने के लिए आपका व्यवस्थापक होना आवश्यक है।"
 
-#: includes/class-mcp-oauth.php:2471
+#: includes/class-mcp-oauth.php:2474
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3541,7 +3538,7 @@ msgstr ""
 "फिर से शुरू करें।"
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2484
+#: includes/class-mcp-oauth.php:2487
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3552,12 +3549,12 @@ msgstr ""
 "भरोसा करते हैं, तो कोई व्यवस्थापक सेटिंग्स > Cowboy MCP > सेटिंग्स > कनेक्शन में इसका होस्ट "
 "जोड़ सकता है।"
 
-#: includes/class-mcp-oauth.php:2501
+#: includes/class-mcp-oauth.php:2504
 msgid "Security check failed. Please try again."
 msgstr "सुरक्षा जाँच विफल रही। कृपया पुनः प्रयास करें।"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2646
+#: includes/class-mcp-oauth.php:2649
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3569,7 +3566,7 @@ msgstr ""
 "Cowboy MCP > सेटिंग्स > कनेक्शन में इसका होस्ट जोड़ सकता है।"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2649
+#: includes/class-mcp-oauth.php:2652
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3579,7 +3576,7 @@ msgstr ""
 "इसे प्राप्त नहीं किया गया।"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2653
+#: includes/class-mcp-oauth.php:2656
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3590,7 +3587,7 @@ msgstr ""
 "अनुरोध भेज सकती है, फिर अपने AI ऐप से कनेक्शन फिर से शुरू करें।"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2656
+#: includes/class-mcp-oauth.php:2659
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3601,38 +3598,38 @@ msgstr ""
 "AI ऐप से कनेक्शन फिर से शुरू करें; यदि यह बार-बार विफल हो, तो ऐप प्रदाता को दस्तावेज़ "
 "ठीक करना होगा।"
 
-#: includes/class-mcp-oauth.php:2664
+#: includes/class-mcp-oauth.php:2667
 msgid "Connection error"
 msgstr "कनेक्शन त्रुटि"
 
-#: includes/class-mcp-oauth.php:2671
+#: includes/class-mcp-oauth.php:2674
 msgid "An application"
 msgstr "एक एप्लिकेशन"
 
-#: includes/class-mcp-oauth.php:2710
+#: includes/class-mcp-oauth.php:2713
 msgid "Authorize connection"
 msgstr "कनेक्शन अधिकृत करें"
 
 #. translators: %s: workspace name, chosen by the workspace
-#: includes/class-mcp-oauth.php:2722
+#: includes/class-mcp-oauth.php:2725
 #, php-format
 msgid "Connect to the Cowboy Hub workspace %s"
 msgstr "Cowboy Hub वर्कस्पेस %s से कनेक्ट करें"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2725
+#: includes/class-mcp-oauth.php:2728
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s कनेक्ट करना चाहता है"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2731
+#: includes/class-mcp-oauth.php:2734
 #, php-format
 msgid "It will act on %s as you, within the access you choose below."
 msgstr "यह आपकी ओर से, नीचे चुने गए एक्सेस की सीमा में, %s पर काम करेगा।"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2734
+#: includes/class-mcp-oauth.php:2737
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3642,18 +3639,18 @@ msgstr ""
 "साथ कार्य करेगा।"
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2740
+#: includes/class-mcp-oauth.php:2743
 #, php-format
 msgid "Authorizing as %s"
 msgstr "%s के रूप में अधिकृत किया जा रहा है"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2745
+#: includes/class-mcp-oauth.php:2748
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "स्वीकृत करने के बाद आपको %s पर भेजा जाएगा"
 
-#: includes/class-mcp-oauth.php:2748
+#: includes/class-mcp-oauth.php:2751
 msgid ""
 "This workspace chose its own name. Cowboy Hub has not checked it. Approve "
 "only if you started this from your own Hub account."
@@ -3662,7 +3659,7 @@ msgstr ""
 "जब आपने इसे अपने Hub खाते से शुरू किया हो।"
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2752
+#: includes/class-mcp-oauth.php:2755
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3671,7 +3668,7 @@ msgstr ""
 "पहचान %s द्वारा प्रकाशित। केवल तभी स्वीकृति दें जब आपने अभी स्वयं यह कनेक्शन शुरू किया हो।"
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2757
+#: includes/class-mcp-oauth.php:2760
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3680,7 +3677,7 @@ msgstr ""
 "ऐप का नाम उसके साइन-इन पते (%s) के आधार पर रखा गया है। केवल तभी स्वीकृत करें जब आपने "
 "अभी-अभी यह कनेक्शन स्वयं शुरू किया हो।"
 
-#: includes/class-mcp-oauth.php:2760
+#: includes/class-mcp-oauth.php:2763
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3688,7 +3685,7 @@ msgstr ""
 "ऊपर दिया गया ऐप का नाम ऐप ने स्वयं दिया है और सत्यापित नहीं है। केवल तभी स्वीकृत करें जब "
 "आपने अभी-अभी यह कनेक्शन स्वयं शुरू किया हो।"
 
-#: includes/class-mcp-oauth.php:2763
+#: includes/class-mcp-oauth.php:2766
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3698,7 +3695,7 @@ msgstr ""
 "बाद यह सामान्य है। अगर आपने अभी-अभी अपने AI ऐप से यह शुरू नहीं किया है, तो अस्वीकार करें "
 "चुनें।"
 
-#: includes/class-mcp-oauth.php:2765
+#: includes/class-mcp-oauth.php:2768
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3711,36 +3708,36 @@ msgstr ""
 "से शुरू नहीं किया है, तो अस्वीकार करें चुनें।"
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2786
+#: includes/class-mcp-oauth.php:2789
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "मौजूदा कस्टम स्कोप बनाए रखें (%d टूल)"
 
-#: includes/class-mcp-oauth.php:2792
+#: includes/class-mcp-oauth.php:2795
 msgid "Full access — read and manage the site"
 msgstr "पूर्ण एक्सेस — साइट पढ़ें और प्रबंधित करें"
 
-#: includes/class-mcp-oauth.php:2795
+#: includes/class-mcp-oauth.php:2798
 msgid "Full access works like an admin login. It can install and run code."
 msgstr "पूर्ण एक्सेस एडमिन लॉगिन की तरह काम करता है। यह कोड इंस्टॉल और रन कर सकता है।"
 
-#: includes/class-mcp-oauth.php:2799
+#: includes/class-mcp-oauth.php:2802
 msgid "Read-only — inspect the site, make no changes"
 msgstr "केवल पठन — साइट की जांच करें, कोई बदलाव न करें"
 
-#: includes/class-mcp-oauth.php:2804
+#: includes/class-mcp-oauth.php:2807
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "केवल ड्राफ़्ट — ड्राफ़्ट लिखता है और बदलाव सुझाता है; प्रकाशित आप करते हैं"
 
-#: includes/class-mcp-oauth.php:2810
+#: includes/class-mcp-oauth.php:2813
 msgid "Also allow"
 msgstr "यह भी अनुमति दें"
 
-#: includes/class-mcp-oauth.php:2813
+#: includes/class-mcp-oauth.php:2816
 msgid "Manage this site's Cowboy MCP settings"
 msgstr "इस साइट की Cowboy MCP सेटिंग्स प्रबंधित करें"
 
-#: includes/class-mcp-oauth.php:2815
+#: includes/class-mcp-oauth.php:2818
 msgid ""
 "It may switch Safe mode, undo and the dry-run default, and lower its own "
 "access. This option cannot raise access or turn on Power mode. Read-only and "
@@ -3750,15 +3747,15 @@ msgstr ""
 "सकता है। यह विकल्प एक्सेस नहीं बढ़ा सकता और न ही Power mode चालू कर सकता है। केवल-पठन "
 "और कस्टम कनेक्शन इन सेटिंग्स को सिर्फ़ सख़्त कर सकते हैं।"
 
-#: includes/class-mcp-oauth.php:2819
+#: includes/class-mcp-oauth.php:2822
 msgid "Approve Power mode, which is already on"
 msgstr "Power mode स्वीकृत करें, जो पहले से चालू है"
 
-#: includes/class-mcp-oauth.php:2819
+#: includes/class-mcp-oauth.php:2822
 msgid "Turn on Power mode"
 msgstr "Power mode चालू करें"
 
-#: includes/class-mcp-oauth.php:2821
+#: includes/class-mcp-oauth.php:2824
 msgid ""
 "Safety limits are already lifted for every connection on this site. This "
 "records your OK and changes nothing else."
@@ -3766,20 +3763,20 @@ msgstr ""
 "इस साइट के सभी कनेक्शनों के लिए सुरक्षा सीमाएँ पहले ही हटा दी गई हैं। यह केवल आपकी सहमति "
 "दर्ज करता है और कुछ और नहीं बदलता।"
 
-#: includes/class-mcp-oauth.php:2821
+#: includes/class-mcp-oauth.php:2824
 msgid "This lifts safety limits for every connection on this site."
 msgstr "इससे इस साइट के सभी कनेक्शनों के लिए सुरक्षा सीमाएँ हट जाती हैं।"
 
-#: includes/class-mcp-oauth.php:2826
+#: includes/class-mcp-oauth.php:2829
 msgid "Deny"
 msgstr "अस्वीकार करें"
 
-#: includes/class-mcp-oauth.php:2827
+#: includes/class-mcp-oauth.php:2830
 msgid "Approve"
 msgstr "स्वीकृत करें"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2832
+#: includes/class-mcp-oauth.php:2835
 #, php-format
 msgid "Redirects to: %s"
 msgstr "यहाँ पुनर्निर्देशित करता है: %s"

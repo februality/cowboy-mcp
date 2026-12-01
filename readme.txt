@@ -5,7 +5,7 @@ Tags: mcp, mcp-server, model-context-protocol, claude, ai-agent
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.7.9
+Stable tag: 1.7.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
 * 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence and SEO support. No Pro tier, no credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
-* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent and any MCP client connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
+* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw and Hermes Agent connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
 
@@ -53,11 +53,11 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 
 = Tool coverage =
 
-Up to 203 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
+Up to 206 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
 
 * **Content** - posts, pages and custom post types (5) · taxonomies (4) · comments (4) · media (4) · menus (6) · options (1) · revisions: list, diff and restore (3)
 * **Gutenberg MCP** - block tree read/edit with path addressing, block types, patterns, Site Editor templates and template parts, global styles, navigations (15; 8 on classic themes)
-* **Site administration** - users and roles (5) · plugins (6) · themes (5) · files in wp-content (4) · database health and repair (5) · WP-CLI, site info and search-replace (3) · site health (1)
+* **Site administration** - users and roles (5) · plugins (6) · themes (5) · files in wp-content (4) · database health and repair (5) · WP-CLI, site info, server details and search-replace (4) · site health (1) · Cowboy Hub settings (2)
 * **Diagnostics** - error log, HTTP and email tests, hooks, transients, REST routes, thumbnails, rewrite rules, snapshot, Connection Doctor (10)
 * **Safety** - list changes, undo a change, create/list/restore/delete database checkpoints (6) · batch execution and audit-log retrieval (2)
 * **WooCommerce MCP** - products and variations, orders and refunds, customers, coupons, tax and shipping settings, reports (40)
@@ -94,21 +94,21 @@ No terminal: click **Add to Claude** on the Connections tab and approve the sign
 
 ChatGPT connects with the same one-click sign-in on the web, from a Plus account or a Business, Enterprise or Edu workspace; it needs a public HTTPS site.
 
-1. Click **Open ChatGPT** on the Connections tab (it copies your connection link).
+1. On the Connections tab, copy your connection link and click **Open ChatGPT**.
 2. In ChatGPT, go to **Plugins → Add → Add custom MCP server**, paste the link as the Server URL, keep **OAuth** and click **Create as a plugin**.
 3. Approve the sign-in on your site, install the plugin, then pick it from the **+** menu in a chat.
 
 = Connect Perplexity, Grok and Gemini =
 
-Perplexity (Pro, Max or Enterprise), Grok (free plan works) and the Gemini app (personal US Google account) each add a custom MCP server by URL: copy your connection link from the app's panel on the Connections tab, click **Open** to go to the app, paste the link where it asks for a server URL, then approve the sign-in on your own site. They connect from the vendor's cloud, so the site needs a public HTTPS address.
+Perplexity (Pro, Max or Enterprise), Grok (free plan works) and the Gemini app (personal US Google account) each add a custom MCP server by URL: copy your connection link from the app's panel on the Connections tab, click **Open**, paste the link as the server URL and approve the sign-in on your site. All three need a public HTTPS site.
 
 = Connect Meta Muse =
 
-Muse and Muse Code set up from a pasted message: click **Copy message** on the Muse panel, send it in a new Muse chat, click **Connect** on the connector card and approve the sign-in on your site. Sites behind Cloudflare need one firewall rule, which the panel and the Connection Doctor spell out.
+Muse sets up from a pasted message: click **Copy message** on the Muse panel, send it in a new Muse chat, click **Connect** on the connector card and approve the sign-in on your site. Muse Code uses two commands: `muse mcp add` and `muse mcp login`. Behind Cloudflare, Muse needs one firewall rule; the panel spells it out.
 
 = Connect n8n =
 
-Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; first add your n8n host, such as yourname.app.n8n.cloud, under Settings → Connections → Additional allowed hosts) or **Bearer Auth** with an API key. Execute the node once to see cowboy_discover and cowboy_run.
+Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transport = HTTP Streamable, Authentication = **MCP OAuth2** (n8n registers itself and opens the sign-in; first add your n8n host, such as yourname.app.n8n.cloud, under Settings → Connections → Additional allowed hosts) or **Bearer Auth** with an API key.
 
 = Connect OpenClaw and Hermes Agent =
 
@@ -151,7 +151,7 @@ Cowboy MCP is a standard Streamable HTTP MCP server (JSON-RPC 2.0): point Openco
 
 = Local development sites =
 
-Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key. claude.ai and ChatGPT need public HTTPS.
+Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key. Cloud apps such as claude.ai and ChatGPT need public HTTPS.
 
 = Secure by design: built for live sites =
 
@@ -162,7 +162,7 @@ Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect w
 * **Safe plugin and theme updates** - file backup and database checkpoint first, then a health check that restores the previous version if the site breaks.
 * **Audit log** - every tool call, error and authentication event on the Logs tab; pruned after 30 days.
 * **AI agent permissions** - each API key and OAuth connection can be full access, read-only, drafts only, or a custom list of tools.
-* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app in your browser; there is no default credential and browser sign-in is off until you turn it on.
+* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app in your browser; there is no default credential, and browser sign-in is off until you turn it on (Cowboy Hub connections excepted; each still needs your approval).
 * **Hashed keys, rate limits, origin checks** - keys are shown once and stored as one-way hashes, requests are rate-limited per key, and unknown browser origins are rejected.
 * **Guardrails you cannot talk your way past** - a denylist of sensitive options, dangerous SQL and WP-CLI commands, SSRF protection, file writes confined to `wp-content`, and last-administrator protection. Power mode lifts some for rare jobs; only a human can switch it on in wp-admin.
 * **Connection Doctor** - a one-click self-test that names what blocks a connection (HTTPS, REST, OAuth, Cloudflare, firewalls, caching), with a report to paste into a support topic.
@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file. The FAQ lists them.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
 
 = Support and reviews =
 
@@ -201,7 +201,7 @@ Questions and connection problems: post in the [support forum](https://wordpress
 
 Headless or CI? Click **Generate API key** on the Connections tab (it is shown once - copy it) and add `--header "Authorization: Bearer YOUR_API_KEY"` to the first line instead of running the second.
 
-WordPress in a subfolder (or a multisite subsite)? Run only the first line, then start `claude`, run `/mcp`, choose the server and pick **Authenticate**.
+WordPress in a subfolder (or a subdirectory multisite subsite)? Run only the first line, then start `claude`, run `/mcp`, choose the server and pick **Authenticate**.
 
 **Claude desktop / web (no terminal):** click **Add to Claude** on the Connections tab (Claude opens with your site already filled in; browser sign-in is switched on for you) and approve with one click. (Requires a public HTTPS site; on a local site use the `mcp-remote` bridge shown on the Connections tab.)
 
@@ -215,7 +215,7 @@ A plugin that lets AI assistants act on your site through the Model Context Prot
 
 = How do I connect ChatGPT to my WordPress site? =
 
-Click **Open ChatGPT** on the ChatGPT panel of the Connections tab in Cowboy MCP; it copies your connection link. In ChatGPT on the web, go to **Plugins**, click **Add > Add custom MCP server**, paste the link as the Server URL, keep OAuth, acknowledge the risk warning and click **Create as a plugin**. Approve the sign-in on your site as an administrator, install the plugin, then pick it from the **+** menu in a chat (or type **@** and its name). It needs a Plus account or a Business, Enterprise or Edu workspace (where an admin grants the **Create plugins with MCPs** permission) and a public HTTPS site.
+Copy your connection link from the ChatGPT panel of the Connections tab in Cowboy MCP, then click **Open ChatGPT**. In ChatGPT on the web, go to **Plugins**, click **Add > Add custom MCP server**, paste the link as the Server URL, keep OAuth, acknowledge the risk warning and click **Create as a plugin**. Approve the sign-in on your site as an administrator, install the plugin, then pick it from the **+** menu in a chat (or type **@** and its name). It needs a Plus account or a Business, Enterprise or Edu workspace (where an admin grants the **Create plugins with MCPs** permission) and a public HTTPS site.
 
 = How do I connect Claude to my WordPress site? =
 
@@ -235,7 +235,7 @@ Yes. Every API key and every OAuth connection carries a scope: full access, read
 
 = Do I need to be a developer? =
 
-No. Publishing content and running your store work through plain conversation. The developer tools (WP-CLI, files, database) are there when you want them, and gated behind safe mode until you say go.
+No. Publishing content and running your store work through plain conversation. The developer tools (WP-CLI, files, database) are there when you want them; with safe mode on, WP-CLI, deletions, search-replace and plugin or theme changes wait until you say go.
 
 = Which AI agents and assistants work with it? =
 
@@ -243,7 +243,7 @@ Any MCP-compatible client over Streamable HTTP - including Claude Code, the Clau
 
 = Does it work with DeepSeek, Kimi or MiniMax? =
 
-Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code signs in through your browser (only on https sites), and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
+Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code (desktop app and CLI) signs in through your browser on https sites and on http://localhost, and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
 
 = Does it work with WooCommerce? =
 
@@ -277,7 +277,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, and to any address you ask your agent to reach. There is no hosted relay and no account with us; your AI client connects to your site directly.
 
-**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io and agent.minimax.io, plus any host an administrator has added.
+**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and opencode.ai, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
 
 **Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
 
@@ -293,11 +293,11 @@ Cowboy MCP is built for single sites and is not network-aware. On a multisite ne
 
 Start with the **Connection Doctor** on the Connections tab. It tests HTTPS, the REST API, OAuth discovery and common host blockers (Cloudflare bot rules, ModSecurity-style firewalls, LiteSpeed caching of `/wp-json/`), names the exact problem and gives you a fix. The most common cases:
 
-* **"Registration is closed"** - new AI apps can register only while "New connections" is on: on the Connections tab pick the app ("Connect another app" if the list is not shown), click "Enable for 30 minutes", then add the connector.
-* **Connector stopped after a staging sync or database restore** - click "Enable for 30 minutes", then Reconnect in the AI app and approve again. Nothing needs removing.
+* **"Registration is closed"** - new AI apps can register only while "New connections" is on. Copying or opening an app from its panel on the Connections tab turns it on for 30 minutes. If an app was already refused, the Connections tab names it with an "Enable for 30 minutes" button: click it, then add the connector again.
+* **Connector stopped after a staging sync or database restore** - Reconnect in the AI app and approve again. If the app is refused, click "Enable for 30 minutes" on the Connections tab and reconnect once more. Nothing needs removing.
 * **"Not an allowed redirect host"** - the connector only returns approvals to known AI apps and localhost; add another OAuth client's host (for example a self-hosted n8n) under Settings > Connections > Additional allowed hosts.
 * **"Missing or invalid Authorization header" although the key is right** - some hosts remove the Authorization header before WordPress sees it. The Doctor detects this and shows the server setting that passes it through. Until then, a connection that uses an API key can send it in an `X-Cowboy-MCP-Key` header instead, for example `--header "X-Cowboy-MCP-Key: mcp_..."`. The same header works on staging sites behind a password prompt (HTTP Basic login). Apps that sign in through the browser always need the Authorization header.
-* **Browser sign-in on a subfolder site or a host that blocks `/.well-known/`** - both work: Cowboy MCP notices the block and signs apps in under `/wp-json/` instead. If a host blocks that too, the Connections tab says so and shows the server rule to change.
+* **Browser sign-in on a subfolder site or a host that blocks `/.well-known/`** - both work for every app except Grok, which looks only at the domain root: Cowboy MCP notices the block and signs apps in under `/wp-json/` instead. If a host blocks that too, the Connections tab says so and shows the server rule to change.
 * **Connected, but "no tools"** - the agent sees two gateway tools and discovers the rest on demand; ask it to "discover tools for WooCommerce". If even those are missing, check the key's scope.
 
 Still stuck? Paste the Doctor report into a new topic in the [support forum](https://wordpress.org/support/plugin/cowboy-mcp/) - topics are usually answered within a day.
@@ -309,15 +309,39 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 3. Activity tab - a per-change undo journal: review every change your agents made and roll any of them back individually, plus one-click database checkpoints you can restore the whole site to.
 4. Logs tab - a structured, filterable audit log of every MCP tool call, error, and auth event, auto-pruned after 30 days.
 5. About tab - what Cowboy MCP does, with links to the project site and source.
-6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full or read-only access; no access is granted until you approve it as an administrator.
+6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full, read-only, drafts-only or hand-picked access; no access is granted until you approve it as an administrator.
 
 == Changelog ==
 
-= 1.7.9 =
-* Improved: Claude Code, Claude Desktop and Gemini CLI connect to local http sites with a one-click API key, since they can't use browser sign-in there.
-* Improved: connection steps updated for Claude's new Plugins page and ChatGPT's current steps. Claude Code now adds the site for every folder.
-* Changed: no "Add to Claude" button on sites using a port other than 443, which Claude can't reach.
-* Improved: clearer tool descriptions for agents.
+= 1.7.10 =
+* New: Cowboy Hub can connect to your site after an administrator approves it on the approval screen. Hub connections are on by default. To turn them off, clear Cowboy Hub connections under Settings > Cowboy MCP > Settings; turning them off ends every Hub connection.
+* New: wp_server_hints tool, so Cowboy Hub can pre-fill server access.
+* New: connection steps for Kimi Code (desktop app and CLI), MiniMax Code (desktop app and CLI) and DeepSeek Harness. Kimi Code installs a small plugin made for your site and signs in through your browser.
+* New: the Connections tab and the Connection Doctor warn when another plugin runs its own AI sign-in on your site's sign-in addresses.
+* Improved: Opencode 2.x signs in through your browser.
+* Improved: Muse Code sets up with two terminal commands, and the Gemini CLI steps match the current app.
+* Improved: a tidier console: fewer columns and repeated labels on the Connections, Activity and Logs tabs, and Activity fits on a phone.
+* Improved: the Logs tab names the tool an agent ran through cowboy_run, and the error when a call fails.
+* Improved: compatible with WordPress 7.2 and PHP 8.6.
+* Improved: the setup instructions an agent receives name your site's real database table prefix.
+* Changed: on n8n cloud, new browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. Existing n8n connections keep working.
+* Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
+* Fix: page caches such as Batcache no longer keep serving an old sign-in answer after you turn browser sign-in on.
+* Fix: fetching a page with wp_http_request no longer shows up as a change in Activity.
+* Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
+* Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
+* Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
+* Fix: the OpenClaw steps work with current OpenClaw, which refuses to sign in while its Gateway runs: you now sign in from OpenClaw's Settings, or the terminal commands stop and restart the Gateway around the sign-in. The API key command no longer stops while the Gateway runs, and the manual sign-in command includes the --issuer value OpenClaw needs.
+* Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
+* Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
+* Fix: WooCommerce list tools treat a page size of 0 or less as 1, instead of failing or returning everything.
+* Fix: wp_set_menu_items checks every item before replacing a menu, so a malformed list no longer leaves it empty.
+* Fix: wp_cache_flush answers an unknown scope with a clear error.
+* Fix: wp_wordfence_block_ip blocks the address you give it, for the time you set. Earlier versions saved a block that did not apply, so re-block any address you blocked with it.
+* Fix: wp_wordfence_list_blocks filters by type and shows each block's kind and when it expires.
+* Fix: wp_wordfence_block_country adds to Wordfence's own country blocking rule (Wordfence Premium) and tells the agent that the rule's login and site switches cover every country in it.
+* Fix: wp_search_replace runs when you resend it with confirm: true, as the safe-mode message says.
+* Security: hardening. Updating is recommended.
 
 = Earlier versions =
 

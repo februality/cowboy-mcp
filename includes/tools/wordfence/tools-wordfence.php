@@ -104,28 +104,37 @@ function cowboy_mcp_wordfence_decode_ips( mixed $data ): mixed {
  * Standardize a block row for output.
  */
 function cowboy_mcp_wordfence_format_block( object $block ): array {
+    $code = isset( $block->type ) ? (int) $block->type : 0;
+    [ $group, $kind ] = cowboy_mcp_wordfence_block_kind( $code );
+    $expiration = isset( $block->expiration ) ? (int) $block->expiration : null;
+
     $formatted = [
         'id'        => $block->id ?? null,
-        'type'      => $block->type ?? 'unknown',
+        'type'      => $group,
+        'kind'      => $kind,
         'reason'    => $block->reason ?? '',
-        'permanent' => ! empty( $block->permanent ),
+        'permanent' => 0 === $expiration,
     ];
 
-    // IP blocks store binary IP — convert to readable.
-    if ( ! empty( $block->IP ) && class_exists( 'wfUtils' ) && method_exists( 'wfUtils', 'inet_ntop' ) ) {
+    // wfBlock gives IP blocks a readable address; a raw table row holds it binary.
+    if ( ! empty( $block->ip ) ) {
+        $formatted['ip'] = (string) $block->ip;
+    } elseif ( ! empty( $block->IP ) && class_exists( 'wfUtils' ) && method_exists( 'wfUtils', 'inet_ntop' ) ) {
         $formatted['ip'] = wfUtils::inet_ntop( $block->IP );
-    } elseif ( ! empty( $block->ip ) ) {
-        $formatted['ip'] = $block->ip;
     }
 
     if ( ! empty( $block->blockedTime ) ) {
         $formatted['blocked_at'] = gmdate( 'Y-m-d H:i:s', (int) $block->blockedTime );
     }
-    if ( ! empty( $block->expiredAt ) ) {
-        $formatted['expires_at'] = gmdate( 'Y-m-d H:i:s', (int) $block->expiredAt );
+    if ( null !== $expiration ) {
+        $formatted['expires_at'] = 0 === $expiration ? 'never' : gmdate( 'Y-m-d H:i:s', $expiration );
     }
-    if ( isset( $block->expiredAt ) && (int) $block->expiredAt === 0 ) {
-        $formatted['expires_at'] = 'never';
+
+    // Country rule fields.
+    if ( 'country' === $group && isset( $block->parameters ) && is_array( $block->parameters ) ) {
+        $formatted['countries']   = array_values( (array) ( $block->parameters['countries'] ?? [] ) );
+        $formatted['block_login'] = ! empty( $block->parameters['blockLogin'] );
+        $formatted['block_site']  = ! empty( $block->parameters['blockSite'] );
     }
 
     // Pattern block fields.
@@ -135,6 +144,25 @@ function cowboy_mcp_wordfence_format_block( object $block ): array {
     if ( ! empty( $block->referrer ) )  $formatted['referrer']   = $block->referrer;
 
     return $formatted;
+}
+
+/**
+ * Wordfence's numeric block type (wfBlock::TYPE_*) as [ group, kind ]. The group is
+ * what wp_wordfence_list_blocks filters on: ip, country or pattern.
+ */
+function cowboy_mcp_wordfence_block_kind( int $code ): array {
+    return match ( $code ) {
+        1       => [ 'ip', 'manual' ],
+        2       => [ 'ip', 'wordfence_network_temporary' ],
+        3       => [ 'country', 'country' ],
+        4       => [ 'pattern', 'pattern' ],
+        5       => [ 'ip', 'rate_limit_block' ],
+        6       => [ 'ip', 'rate_limit_throttle' ],
+        7       => [ 'ip', 'login_lockout' ],
+        8       => [ 'ip', 'automatic_temporary' ],
+        9       => [ 'ip', 'automatic_permanent' ],
+        default => [ 'unknown', 'type_' . $code ],
+    };
 }
 
 /**
@@ -372,10 +400,10 @@ return [
             'openWorldHint'   => false,
         ] ),
 
-        Cowboy_MCP_Tools::tool( 'wp_wordfence_block_country', '[Security] Block countries from login and/or site access. Requires Wordfence Premium.', [
+        Cowboy_MCP_Tools::tool( 'wp_wordfence_block_country', '[Security] Add countries to Wordfence\'s country block rule. Wordfence keeps ONE rule: its login and site switches apply to every country in it, including countries already there. Never removes countries or switches blocking off; rule_countries in the result lists every country the rule now covers. Requires Wordfence Premium.', [
             'countries'  => [ 'type' => 'array', 'description' => 'Array of 2-letter country codes (ISO 3166-1 alpha-2)', 'items' => [ 'type' => 'string' ], 'required' => true ],
-            'block_login' => [ 'type' => 'boolean', 'description' => 'Block login from these countries', 'default' => true ],
-            'block_site'  => [ 'type' => 'boolean', 'description' => 'Block site access from these countries', 'default' => false ],
+            'block_login' => [ 'type' => 'boolean', 'description' => 'true switches login blocking on for the whole rule (every country in it). false leaves the rule\'s current login setting as it is.', 'default' => true ],
+            'block_site'  => [ 'type' => 'boolean', 'description' => 'true switches site-access blocking on for the whole rule, so countries already in it lose site access too. false leaves the rule\'s current site setting as it is.', 'default' => false ],
         ], [
             'title'           => 'Block Countries',
             'readOnlyHint'    => false,
@@ -684,17 +712,20 @@ return [
             $limit  = max( 1, min( 200, (int) ( $a['limit'] ?? 50 ) ) );
             $offset = max( 0, (int) ( $a['offset'] ?? 0 ) );
 
-            // Get all blocks and filter client-side since wfBlock API is limited.
             $type_filter = ! empty( $a['type'] ) ? sanitize_text_field( $a['type'] ) : null;
+            if ( null !== $type_filter && ! in_array( $type_filter, [ 'ip', 'country', 'pattern' ], true ) ) {
+                return new WP_Error( 'invalid_param', 'type must be ip, country or pattern.' );
+            }
+            // Wordfence's numeric types in the requested group (empty = every type).
+            $of_types = null === $type_filter ? [] : array_values( array_filter(
+                range( 1, 9 ),
+                fn( $code ) => cowboy_mcp_wordfence_block_kind( $code )[0] === $type_filter
+            ) );
 
             $all_blocks = [];
             if ( method_exists( 'wfBlock', 'allBlocks' ) ) {
-                $raw = wfBlock::allBlocks();
-                foreach ( $raw as $block ) {
-                    $formatted = cowboy_mcp_wordfence_format_block( $block );
-                    if ( $type_filter === null || $formatted['type'] === $type_filter ) {
-                        $all_blocks[] = $formatted;
-                    }
+                foreach ( wfBlock::allBlocks( true, $of_types ) as $block ) {
+                    $all_blocks[] = cowboy_mcp_wordfence_format_block( $block );
                 }
             }
 
@@ -726,26 +757,48 @@ return [
 
             $reason   = sanitize_text_field( $a['reason'] ?? 'Blocked via MCP Bridge' );
             $duration = (int) ( $a['duration'] ?? 0 );
-
-            if ( method_exists( 'wfBlock', 'createIP' ) ) {
-                $params = [
-                    'reason'    => $reason,
-                    'permanent' => ( $duration === 0 ),
-                ];
-                if ( $duration > 0 ) {
-                    $params['expiration'] = time() + $duration;
-                }
-                wfBlock::createIP( $ip, $reason, $params['permanent'], $duration > 0 ? $params['expiration'] : false );
-            } else {
-                return new WP_Error( 'wordfence_error', 'wfBlock::createIP() not available.' );
+            if ( $duration < 0 ) {
+                return new WP_Error( 'invalid_param', 'duration must be 0 (permanent) or a number of seconds.' );
             }
 
-            return [
+            if ( ! method_exists( 'wfBlock', 'createIP' ) ) {
+                return new WP_Error( 'wordfence_error', 'wfBlock::createIP() not available.' );
+            }
+            $never_blocked = 'Wordfence did not block this address. It is in a range Wordfence never blocks (an allowlisted service or a private/internal range). Nothing was changed.';
+            if ( method_exists( 'wfBlock', 'isWhitelisted' ) && wfBlock::isWhitelisted( $ip ) ) {
+                return new WP_Error( 'wordfence_error', $never_blocked );
+            }
+
+            // Blocking an address again replaces its manual block (new reason and duration).
+            // Wordfence's createIP() only updates blocks that expire, so a permanent one would be duplicated.
+            if ( method_exists( 'wfBlock', 'findIPBlock' ) && method_exists( 'wfBlock', 'removeBlockIDs' ) ) {
+                $existing = wfBlock::findIPBlock( $ip );
+                if ( is_object( $existing ) && 1 === (int) $existing->type ) { // wfBlock::TYPE_IP_MANUAL
+                    wfBlock::removeBlockIDs( [ (int) $existing->id ], false, false );
+                }
+            }
+
+            // Wordfence's order: reason, IP, duration in seconds (0 = forever).
+            wfBlock::createIP( $reason, $ip, $duration );
+
+            // Wordfence silently skips addresses it never blocks; never answer blocked: true then.
+            $block = method_exists( 'wfBlock', 'findIPBlock' ) ? wfBlock::findIPBlock( $ip ) : null;
+            if ( false === $block ) {
+                return new WP_Error( 'wordfence_error', $never_blocked );
+            }
+
+            $result = [
                 'blocked'    => true,
                 'ip'         => $ip,
                 'reason'     => $reason,
                 'duration'   => $duration === 0 ? 'permanent' : "{$duration} seconds",
             ];
+            if ( is_object( $block ) ) {
+                $formatted            = cowboy_mcp_wordfence_format_block( $block );
+                $result['block_id']   = $formatted['id'];
+                $result['expires_at'] = $formatted['expires_at'] ?? null;
+            }
+            return $result;
         },
 
         'wp_wordfence_unblock_ip' => function ( array $a ): array|WP_Error {
@@ -782,8 +835,8 @@ return [
         },
 
         'wp_wordfence_block_country' => function ( array $a ): array|WP_Error {
-            if ( ! class_exists( 'wfConfig' ) ) {
-                return new WP_Error( 'wordfence_error', 'wfConfig class not available.' );
+            if ( ! class_exists( 'wfConfig' ) || ! class_exists( 'wfBlock' ) || ! method_exists( 'wfBlock', 'createCountry' ) ) {
+                return new WP_Error( 'wordfence_error', 'wfBlock::createCountry() not available.' );
             }
 
             // Premium check.
@@ -799,39 +852,49 @@ return [
             // Validate country codes (2-char alpha).
             $valid_countries = [];
             foreach ( $countries as $code ) {
-                $code = strtoupper( sanitize_text_field( $code ) );
+                $code = strtoupper( sanitize_text_field( (string) $code ) );
                 if ( preg_match( '/^[A-Z]{2}$/', $code ) ) {
                     $valid_countries[] = $code;
                 }
             }
+            $valid_countries = array_values( array_unique( $valid_countries ) );
 
             if ( empty( $valid_countries ) ) {
                 return new WP_Error( 'invalid_param', 'No valid 2-letter country codes provided.' );
             }
 
-            $block_login = $a['block_login'] ?? true;
-            $block_site  = $a['block_site'] ?? false;
+            // Wordfence keeps one country rule: its countries and switches apply together.
+            // Merge into it the way Wordfence's Blocking page does, never switching anything off.
+            $existing = method_exists( 'wfBlock', 'countryBlocks' ) ? wfBlock::countryBlocks( true ) : [];
+            $rule     = $existing ? reset( $existing ) : null;
+            $params   = ( $rule && is_array( $rule->parameters ) ) ? $rule->parameters : [];
 
-            // Merge with existing blocked countries.
-            $existing = wfConfig::get( 'cbl_countries', '' );
-            $existing_arr = $existing ? explode( ',', $existing ) : [];
-            $merged = array_unique( array_merge( $existing_arr, $valid_countries ) );
-
-            wfConfig::set( 'cbl_countries', implode( ',', $merged ) );
-
-            if ( $block_login ) {
-                wfConfig::set( 'cbl_loginFormBlocked', 1 );
+            $block_login = ! empty( $a['block_login'] ?? true ) || ! empty( $params['blockLogin'] );
+            $block_site  = ! empty( $a['block_site'] ?? false ) || ! empty( $params['blockSite'] );
+            if ( ! $block_login && ! $block_site ) {
+                return new WP_Error( 'invalid_param', 'Nothing to block: set block_login or block_site to true.' );
             }
-            if ( $block_site ) {
-                wfConfig::set( 'cbl_restOfSiteBlocked', 1 );
+
+            $merged = array_values( array_unique( array_merge( (array) ( $params['countries'] ?? [] ), $valid_countries ) ) );
+
+            // Self-lockout prevention: never block site access from the caller's own country.
+            if ( $block_site && class_exists( 'wfUtils' ) && method_exists( 'wfUtils', 'IP2Country' ) && method_exists( 'wfUtils', 'getIP' ) ) {
+                $own_country = strtoupper( (string) wfUtils::IP2Country( (string) wfUtils::getIP() ) );
+                if ( '' !== $own_country && in_array( $own_country, $merged, true ) ) {
+                    return new WP_Error( 'self_lockout', "Cannot block site access from {$own_country}: this request comes from there and would be locked out." );
+                }
             }
+
+            $reason = ( $rule && '' !== (string) $rule->reason ) ? (string) $rule->reason : 'Blocked via MCP Bridge';
+            wfBlock::createCountry( $reason, $block_login, $block_site, $merged );
 
             return [
-                'blocked'       => true,
-                'countries'     => $valid_countries,
-                'block_login'   => (bool) $block_login,
-                'block_site'    => (bool) $block_site,
-                'total_blocked' => count( $merged ),
+                'blocked'        => true,
+                'countries'      => $valid_countries,
+                'block_login'    => $block_login,
+                'block_site'     => $block_site,
+                'rule_countries' => $merged,
+                'total_blocked'  => count( $merged ),
             ];
         },
 

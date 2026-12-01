@@ -40,7 +40,7 @@ class Cowboy_MCP_Admin_Settings {
                     <input type="hidden" name="cowboy_mcp_hub_connections_shown" value="1">
                     <?php
                     self::switch_row( 'cmcp-oauth', 'cowboy_mcp_oauth_enabled', $on( 'oauth_enabled', false ), __( 'Browser sign-in for other AI apps (OAuth)', 'cowboy-mcp' ), __( 'Used by apps that connect without an API key: Claude Code, Codex, Cursor, VS Code, claude.ai, ChatGPT and more. Cowboy Hub does not need this. Exposes public OAuth discovery, registration and token endpoints; nothing is granted until an administrator approves in the browser. The Connections tab turns this on when you connect an app.', 'cowboy-mcp' ) );
-                    $hosts_desc = esc_html__( 'Anyone can start a connection request, so the site only sends approval back to known AI apps, and to localhost for command-line tools. Turning this off accepts any https address.', 'cowboy-mcp' );
+                    $hosts_desc = esc_html__( 'Anyone can start a connection request, so the site only sends approval back to known AI apps, and to localhost for command-line tools. Turning this off sends approvals to any web address, http or https.', 'cowboy-mcp' );
                     self::switch_row( 'cmcp-allowlist', 'cowboy_mcp_oauth_redirect_allowlist', $on( 'oauth_redirect_allowlist', true ), __( 'Only allow connections from known AI apps (recommended)', 'cowboy-mcp' ), $hosts_desc, '', static function () {
                         ?>
                         <div class="cmcp-nested">

@@ -97,6 +97,10 @@ return [
             $scope    = $a['scope'] ?? 'all';
             $post_id  = isset( $a['post_id'] ) ? (int) $a['post_id'] : 0;
 
+            if ( ! in_array( $scope, [ 'all', 'post', 'home' ], true ) ) {
+                return new WP_Error( 'invalid_params', 'scope must be "all", "post" or "home".' );
+            }
+
             if ( $scope === 'post' && $post_id <= 0 ) {
                 return new WP_Error( 'invalid_params', 'post_id is required when scope is "post".' );
             }

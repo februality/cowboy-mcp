@@ -278,7 +278,7 @@ class Cowboy_MCP_Admin_Connections {
             'vscode'         => [ 'label' => 'VS Code',        'group' => 'terminal',    'type' => 'oauth-link', 'watch' => 'vscode',      'local' => 'works' ],
             'gemini-cli'     => [ 'label' => 'Gemini CLI',     'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'gemini-cli',  'local' => 'works', 'http_signin' => 'exact', 'private_signin' => false ],
             'opencode'       => [ 'label' => 'Opencode',       'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'opencode',    'local' => 'works', 'retry_step' => $cli_step( 'opencode mcp auth ' . $name ) ],
-            // Meta's terminal agent: no `mcp add` command, so the panel writes ~/.config/muse/settings.json and then runs `muse mcp login` (verified against Muse Code 1.4.8, 2026-10-14).
+            // Meta's terminal agent: `muse mcp add … --user` then `muse mcp login` (Muse Code 1.4.25, live 2026-11-28); the settings file is the fallback.
             'muse-code'      => [ 'label' => 'Muse Code',      'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'muse-code',   'local' => 'works', 'retry_step' => $cli_step( 'muse mcp login ' . $name ) ],
             // Kimi Code CLI 2.x (TypeScript @moonshot-ai/kimi-code; the Python kimi-cli is archived): no `kimi mcp` command. It installs
             // this site's plugin from the link (Cowboy_MCP_Client_Bundles::kimi_plugin_url()) with `/plugins install <url>` ("Install
@@ -1101,17 +1101,26 @@ class Cowboy_MCP_Admin_Connections {
                 ? wp_kses( sprintf( __( 'Run this in your terminal. Then start <code>claude</code>, run <code>/mcp</code>, choose <code>%s</code> and pick <strong>Authenticate</strong>: your browser opens to sign in.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] )
                 : esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
             'codex'       => esc_html__( 'Run this in your terminal. Codex opens your browser to sign in.', 'cowboy-mcp' ),
+            // Gemini CLI 0.71.1 lists a new server as "Disconnected (OAuth not authenticated)" at startup and signs in only on
+            // `/mcp auth <name>`, after a "Do you want to continue?" box (1. Yes / 2. No) (live 2026-11-28).
             /* translators: %s: the MCP server name used in the command */
-            'gemini-cli'  => wp_kses( sprintf( __( 'Run this in your terminal, then start <code>gemini</code>: it opens your browser to sign in (if it does not, run <code>/mcp auth %s</code>).', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [] ] ),
+            'gemini-cli'  => wp_kses( sprintf( __( 'Run this in your terminal. Then start <code>gemini</code>, run <code>/mcp auth %s</code> and choose <strong>Yes</strong> when it asks to continue: your browser opens to sign in.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] ),
             'opencode'    => esc_html__( 'Run these in your terminal. The second line opens your browser to sign in.', 'cowboy-mcp' ),
-            'muse-code'   => wp_kses( __( 'Start <code>muse</code> and paste this message. Muse adds the server to its settings; approve the change when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            // `muse mcp login` prints the link and waits: "Press Enter to open it in your browser" (Muse Code 1.4.25, live 2026-11-28).
+            'muse-code'   => esc_html__( 'Run these in your terminal. The second line prints a sign-in link; press Enter to open it in your browser.', 'cowboy-mcp' ),
             'minimax-code' => esc_html__( 'Paste this into a MiniMax Code chat. It adds the server to its MCP config.', 'cowboy-mcp' ),
             // mcode 0.7.8 asks before editing ~/.minimax/mcp.json ("Approval required · Apply these edits?"; live 2026-11-21); the desktop app did not.
             'minimax-code-cli' => wp_kses( __( 'Start <code>mcode</code> and paste this message. It adds the server to its MCP config; approve the edit when it asks.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'kimi-code-cli' => wp_kses( __( 'Run these in Kimi Code (type <code>kimi</code> to start it). Each line is its own message.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             // OpenClaw and Hermes are driven from chat apps, so the pasted message is the default (owner, 2026-10-17); the
             // terminal commands sit in the collapsed "Use the terminal instead" row (render_terminal_details()).
-            'openclaw'    => esc_html__( 'Paste this message into your OpenClaw chat. OpenClaw asks you to approve the config change, then sends you the sign-in link.', 'cowboy-mcp' ),
+            // `openclaw mcp login` is refused while the Gateway runs (live 2026.11.12), so the agent cannot sign in. Settings → MCP
+            // → Sign in works through the running Gateway, but only for an https authorize URL on a host that does not resolve to a
+            // private IP (live 2026.11.12); local or http sites sign in from the terminal instead ($is_local is advisory copy only).
+            'openclaw'    => ( 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && ! $is_local )
+                /* translators: %s: the MCP server name shown in OpenClaw. "Settings", "MCP" and "Sign in" are OpenClaw's own labels. */
+                ? wp_kses( sprintf( __( 'Paste this message into your OpenClaw chat and approve the config change. Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and click <strong>Sign in</strong> next to <code>%s</code>.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] )
+                : wp_kses( __( 'Paste this message into your OpenClaw chat and approve the config change. Then sign in from your terminal: run the last three lines under <strong>Use the terminal instead</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
             'hermes'      => esc_html__( 'Paste this message into your Hermes chat. Hermes adds the server and sends you a sign-in link; open it in your browser.', 'cowboy-mcp' ),
             default       => '',
         };
@@ -1146,18 +1155,14 @@ class Cowboy_MCP_Admin_Connections {
                         // 2.7.2: a session started right after the install can miss the plugin server's sign-in tool (live, 2026-11-20).
                         echo wp_kses( __( 'If Kimi answers that there is nothing to log in to, run <code>/new</code> once more and repeat this line.', 'cowboy-mcp' ), [ 'code' => [] ] );
                     ?></p>
-                <?php elseif ( in_array( $slug, [ 'muse-code', 'minimax-code', 'minimax-code-cli' ], true ) ) : ?>
+                <?php elseif ( in_array( $slug, [ 'minimax-code', 'minimax-code-cli' ], true ) ) : ?>
                     <?php
                     $msg_title = sprintf(
                         /* translators: %s: AI app name */
                         __( 'Message for %s', 'cowboy-mcp' ),
                         $label
                     );
-                    $message = match ( $slug ) {
-                        'minimax-code', 'minimax-code-cli' => self::minimax_code_message( $domain, $endpoint ),
-                        default        => self::muse_code_message( $domain, $endpoint ),
-                    };
-                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, $message, $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], true );
+                    self::render_paste_field( 'mcp-oauth-msg-' . $slug, self::minimax_code_message( $domain, $endpoint ), $msg_title, __( 'Copy message', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ], true );
                     ?>
                     <?php if ( 'minimax-code' === $slug ) : ?>
                         <p><?php
@@ -1165,11 +1170,7 @@ class Cowboy_MCP_Admin_Connections {
                         echo wp_kses( sprintf( __( 'Then sign in: in MiniMax Code open <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong>, click <strong>⋯</strong> next to <code>%s</code> and choose <strong>Test connection</strong>. Your browser opens; approve there.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] );
                         ?></p>
                     <?php else : ?>
-                        <p><?php
-                        echo 'minimax-code-cli' === $slug
-                            ? wp_kses( __( 'Then run this in your terminal to sign in (or run <code>/mcp</code> in mcode and press Enter on the server). Your browser opens; approve there.', 'cowboy-mcp' ), [ 'code' => [] ] )
-                            : esc_html__( 'Then quit Muse and run this. It opens your browser to sign in:', 'cowboy-mcp' );
-                        ?></p>
+                        <p><?php echo wp_kses( __( 'Then run this in your terminal to sign in (or run <code>/mcp</code> in mcode and press Enter on the server). Your browser opens; approve there.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                         <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
                     <?php endif; ?>
                 <?php elseif ( in_array( $slug, [ 'openclaw', 'hermes' ], true ) ) : ?>
@@ -1205,8 +1206,6 @@ class Cowboy_MCP_Admin_Connections {
                     <?php $ssh_note = __( 'Add <code>--no-browser</code> and open the printed link in a local browser.', 'cowboy-mcp' ); ?>
                 <?php elseif ( 'kimi-code-cli' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Using the Kimi Code extension in VS Code? Add the server from its MCP settings, then choose <strong>Auth</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
-                <?php elseif ( 'openclaw' === $slug ) : ?>
-                    <p class="description"><?php echo wp_kses( __( 'OpenClaw on another machine? If the sign-in cannot reach it, send OpenClaw the <code>code</code> from the address your browser ends on.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'hermes' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'If your browser ends on a <code>127.0.0.1</code> address that will not load, paste that address back into the chat; Hermes completes the sign-in from there.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php endif; ?>
@@ -1227,8 +1226,8 @@ class Cowboy_MCP_Admin_Connections {
                 $file_text = match ( $slug ) {
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
                     'muse-code' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>muse mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
-                    /* translators: 1: config file path, 2: the MCP server name used in the command */
-                    'openclaw'  => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>openclaw mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
+                    /* translators: %s: config file path */
+                    'openclaw'  => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in as above.', 'cowboy-mcp' ),
                     /* translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接). */
                     'minimax-code' => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in with <strong>Test connection</strong> as above.', 'cowboy-mcp' ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
@@ -1300,7 +1299,7 @@ class Cowboy_MCP_Admin_Connections {
             <summary><?php esc_html_e( 'Use the terminal instead', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body">
                 <?php if ( 'openclaw' === $slug ) : ?>
-                    <p><?php esc_html_e( 'Run these in your terminal where OpenClaw is installed. The second line prints a sign-in link; open it in your browser.', 'cowboy-mcp' ); ?></p>
+                    <p><?php esc_html_e( 'Run these in your terminal where OpenClaw is installed. OpenClaw signs in only while its Gateway is stopped, so the second line stops it and the last line starts it again. The third line prints a sign-in link; open it in your browser.', 'cowboy-mcp' ); ?></p>
                 <?php else : ?>
                     <?php // "press Enter again": Hermes's paste-back stdin thread (tools/mcp_oauth.py _paste_callback_reader) is still blocked in
                           // readline() after the browser callback won, so it swallows the first line typed at "Enable all" (reproduced 2026-10-16). ?>
@@ -1309,8 +1308,10 @@ class Cowboy_MCP_Admin_Connections {
                 <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
                 <?php if ( 'openclaw' === $slug ) : ?>
                     <p class="description"><?php
-                        /* translators: %s: the MCP server name used in the command */
-                        echo wp_kses( sprintf( __( 'OpenClaw running on another machine? Open the printed link in a local browser, copy the <code>code</code> from the address your browser ends on and run <code>openclaw mcp login %s --code &lt;code&gt;</code>.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [] ] );
+                        // OpenClaw rejects a pasted code without --issuer whenever the callback carried `iss` (RFC 9207;
+                        // live 2026.11.12, docs/cli/mcp/transports.md), so the command names this site's issuer.
+                        /* translators: 1: the MCP server name used in the command, 2: this site's sign-in server address */
+                        echo wp_kses( sprintf( __( 'OpenClaw running on another machine? Open the printed link in a local browser, copy the <code>code</code> from the address your browser ends on and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code> before starting the Gateway again.', 'cowboy-mcp' ), esc_html( $domain ), esc_html( Cowboy_MCP_OAuth_Address::advertised_issuer() ) ), [ 'code' => [] ] );
                     ?></p>
                 <?php else : ?>
                     <p class="description"><?php esc_html_e( 'Over SSH? Open the printed link in a local browser and paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ); ?></p>
@@ -1328,14 +1329,14 @@ class Cowboy_MCP_Admin_Connections {
     /**
      * OpenClaw: its agents carry an `openclaw` tool that proposes typed config operations (`config set`) which the owner
      * approves in the chat (Allow once / `/approve <id>`; Full Access applies them at once - docs/cli/openclaw.md
-     * "Operations and approval", 2026.10.4), and a shell-capable agent may run `openclaw mcp login <name>`
-     * (docs/cli/mcp/transports.md). The browser step still happens where the gateway runs, or through `--code`.
+     * "Operations and approval", 2026.10.4). The agent must not sign in: `openclaw mcp login` is offline-only and refused
+     * while the Gateway runs (docs/tools/mcp.md, live 2026.11.12), so the owner signs in from Settings → MCP or the terminal.
      * The model-driven turn itself was not observed live (no OpenClaw model account here); the commands in
      * render_terminal_details() are the live-verified path.
      */
     private static function openclaw_chat_message( string $domain, string $endpoint ): string {
         $json = (string) wp_json_encode( [ 'url' => $endpoint, 'transport' => 'streamable-http', 'auth' => 'oauth' ], JSON_UNESCAPED_SLASHES );
-        return 'Add an MCP server to my OpenClaw config: set mcp.servers.' . $domain . ' to ' . $json . ' (propose the config change and wait for my approval). Then run `openclaw mcp login ' . $domain . '` and send me the authorization link it prints. If the sign-in cannot reach your callback, I will send you the code to finish with `openclaw mcp login ' . $domain . ' --code <code>`.';
+        return 'Add an MCP server to my OpenClaw config: set mcp.servers.' . $domain . ' to ' . $json . ' (propose the config change and wait for my approval). Do not run `openclaw mcp login`: it cannot run while the Gateway is running. I will sign in myself once the server is saved.';
     }
 
     /**
@@ -1559,6 +1560,7 @@ class Cowboy_MCP_Admin_Connections {
             'claude-code',
             'gemini-cli',
             'opencode',
+            'muse-code',
             'vscode'     => esc_html__( 'Run this in your terminal:', 'cowboy-mcp' ),
             'codex'      => wp_kses( __( 'Run these in your terminal. Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'cursor'     => wp_kses( __( 'Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not exist), then restart Cursor:', 'cowboy-mcp' ), [ 'code' => [] ] ),
@@ -1603,7 +1605,6 @@ class Cowboy_MCP_Admin_Connections {
         }
         return match ( $slug ) {
             'cursor'    => '~/.cursor/mcp.json',
-            'muse-code' => '~/.config/muse/settings.json',
             'kimi-code', 'kimi-code-cli' => '~/.kimi-code/mcp.json',
             'minimax-code', 'minimax-code-cli' => '~/.minimax/mcp.json',
             default     => __( 'terminal', 'cowboy-mcp' ),
@@ -1655,38 +1656,23 @@ class Cowboy_MCP_Admin_Connections {
             'gemini-cli'     => 'gemini mcp add --scope user --transport http ' . $domain . ' ' . $endpoint . ' --header "' . $hname . ': ' . $hvalue . '"',
             'vscode'         => "code --add-mcp '" . wp_json_encode( [ 'name' => $domain, 'type' => 'http', 'url' => $endpoint, 'headers' => [ $hname => $hvalue ] ], JSON_UNESCAPED_SLASHES ) . "'",
             'claude-desktop' => self::bridge_command_snippet( $domain, $endpoint, $key_display ),
-            // A key never goes into the chat message (it would reach the model); the key path edits the file instead.
-            'muse-code'      => self::muse_settings_json( $domain, $endpoint, $key_display ),
+            // -H is a literal header, repeatable (muse mcp add --help, 1.4.25).
+            'muse-code'      => 'muse mcp add ' . $domain . ' --url ' . $endpoint . ' --user -H "' . $hname . ': ' . $hvalue . '"',
             'kimi-code', 'kimi-code-cli' => self::kimi_mcp_json( $domain, $endpoint, $key_display ),
             // The key goes into $DSH_HOME/.env (lowest credential layer, read at launch); the chat message only references it.
             // Rewrites the file without any earlier line for this site (a re-run with a new key, or a copied placeholder, must not
             // shadow the key), under umask 077 so it is owner-only from the start; grep also ends an unterminated last line.
             'deepseek-harness' => '( umask 077; f="${DSH_HOME:-$HOME/.dsh}/.env"; mkdir -p "${f%/*}" && touch "$f" && { grep -v \'^' . self::dsh_credential_ref() . '=\' "$f"; printf \'%s\\n\' \'' . self::dsh_credential_ref() . '=' . $key_display . '\'; } > "$f.tmp" && mv "$f.tmp" "$f" )',
             'minimax-code', 'minimax-code-cli' => self::minimax_mcp_json( $domain, $endpoint, $key_display ),
-            // `--header <key=value>`, repeatable (openclaw mcp add --help, 2026.10.4); `add` probes the server before saving.
-            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --header "' . $hname . '=' . $hvalue . '"',
+            // `--header <key=value>`, repeatable (openclaw mcp add --help, 2026.10.4). `add` probes before saving, and that probe is
+            // refused while the Gateway runs (docs/cli/mcp/registry.md, live 2026.11.12), hence --no-probe.
+            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --header "' . $hname . '=' . $hvalue . '" --no-probe',
             // `--auth header` prompts for the token (masked) and keeps it in ~/.hermes/.env, so the key is never on the command line (hermes_cli/mcp_config.py, 2026-10-16).
             // `--auth header` always writes Authorization: Bearer (hermes_cli/mcp_config.py _bearer_auth_headers); the
             // config file's `headers` map takes any name, so a stripping server gets the file instead.
             'hermes'         => $stripped ? self::hermes_config_yaml( $domain, $endpoint, $key_display ) : 'hermes mcp add ' . $domain . ' --url ' . $endpoint . ' --auth header',
             default          => '',
         };
-    }
-
-    /**
-     * The message the admin pastes into Muse Code. Muse Code has no `mcp add` command (1.4.9), but its bundled
-     * manage-settings skill makes any explicit settings change itself: it edits $XDG_CONFIG_HOME|~/.config/muse/
-     * settings.json with its file tools after the user approves, creating the file with schema_version 1 when it is
-     * missing. Its own MCP rules (bundled migrate skill): key `mcpServers`, {"type":"streamable-http", url, mode},
-     * always mode "optional" (a required server that fails aborts every run), and fold a legacy `mcp_servers` key into
-     * `mcpServers`, because a file with both keys loads no MCP server at all (`ambiguous_user_key`, reproduced with
-     * the 1.4.9 binary). New servers load on the next launch, so the panel follows with `muse mcp login`.
-     * Read from the skills bundled in the 1.4.9 binary; the model-driven edit itself is not yet observed live
-     * (needs a Muse Code model login) - the config-file fallback below covers a Muse that declines.
-     * English on purpose: it is an instruction for the assistant, like tool descriptions.
-     */
-    private static function muse_code_message( string $domain, string $endpoint ): string {
-        return 'Change my Muse Code settings: add an MCP server under mcpServers named "' . $domain . '" with type "streamable-http", url "' . $endpoint . '" and mode "optional". It signs in with OAuth, so add no headers. If the file still has a legacy mcp_servers key, move its entries into mcpServers.';
     }
 
     /**
@@ -1806,13 +1792,16 @@ class Cowboy_MCP_Admin_Connections {
             'opencode'       => 'opencode mcp add ' . $domain . ' --url ' . $endpoint . ' --global' . "\n" . 'opencode mcp auth ' . $domain,
             'vscode'         => "code --add-mcp '" . wp_json_encode( [ 'name' => $domain, 'type' => 'http', 'url' => $endpoint ], JSON_UNESCAPED_SLASHES ) . "'",
             'claude-desktop' => self::bridge_command_snippet( $domain, $endpoint, '' ),
-            'muse-code'      => 'muse mcp login ' . $domain,
+            // `muse mcp add --url` writes the same mcpServers entry as the settings file below (type streamable-http, optional);
+            // new servers load in new sessions, then `login` runs the browser sign-in (Muse Code 1.4.25, live 2026-11-28).
+            'muse-code'      => 'muse mcp add ' . $domain . ' --url ' . $endpoint . ' --user' . "\n" . 'muse mcp login ' . $domain,
             // Typed into Kimi Code after `/plugins install` and `/new`: Kimi names a plugin's server plugin-<plugin>:<server> (2.7.2, live).
             'kimi-code-cli'  => '/mcp-config login plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name(),
             // No `mcode mcp add` (0.7.8): the pasted message or the file adds the server, then `login` runs OAuth.
             'minimax-code-cli' => 'mcode mcp login ' . $domain,
-            // Saves without probing when auth is oauth, then `login` prints the sign-in link (verified live, openclaw 2026.10.4, 2026-10-16).
-            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --auth oauth' . "\n" . 'openclaw mcp login ' . $domain,
+            // `add` saves without probing when auth is oauth (works with the Gateway running), then `login` prints the sign-in link
+            // (verified live, openclaw 2026.10.4). `login` is refused while the Gateway runs (live 2026.11.12), hence stop/start around it.
+            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --auth oauth' . "\n" . 'openclaw gateway stop' . "\n" . 'openclaw mcp login ' . $domain . "\n" . 'openclaw gateway start',
             // `add --auth oauth` runs the sign-in itself (prints the link, waits for the loopback callback) and then asks which tools
             // to enable (hermes_cli/mcp_config.py, main 2026-10-16). Its probe is bounded by connect_timeout, default 30 s - too short
             // for a browser round trip (reproduced live: "timed out after 30s"), and on timeout Hermes offers to save the server
@@ -1903,8 +1892,9 @@ class Cowboy_MCP_Admin_Connections {
             // 2.7.2: the session that ran the login cannot call the new tools (live, 2026-11-20), hence /new first.
             /* translators: %s: the MCP server name shown in the client. */
             'kimi-code-cli' => sprintf( __( 'In Kimi Code, run <code>/new</code>, then <code>/mcp</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( 'plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name() ) ),
-            /* translators: %s: the MCP server name shown in the client. */
-            'openclaw'    => sprintf( __( 'Ask OpenClaw what the server can do, or run <code>openclaw mcp probe %s</code> — it should report 2 tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            // `mcp probe` is offline-only: refused while the Gateway runs (docs/cli/mcp/registry.md, live 2026.11.12).
+            /* translators: %s: the MCP server name shown in the client. "Gateway" is OpenClaw's own name for its background service. */
+            'openclaw'    => sprintf( __( 'Ask OpenClaw what the server can do — it should report 2 tools. While the OpenClaw Gateway is stopped, <code>openclaw mcp probe %s</code> also checks it from the terminal.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'hermes'      => sprintf( __( 'Hermes replies with the tools it found; to check later, run <code>hermes mcp test %s</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
             default       => '',
@@ -2073,7 +2063,7 @@ class Cowboy_MCP_Admin_Connections {
                 <?php if ( empty( $a['allowlisted'] ) && '' !== $a['host'] ) : ?>
                     <p class="description"><?php
                         /* translators: %s: host name */
-                        echo esc_html( sprintf( __( 'Its sign-in address (%s) is not on the allowed list either — add it to the extra sign-in hosts on the Settings tab.', 'cowboy-mcp' ), $a['host'] ) );
+                        echo esc_html( sprintf( __( 'Its sign-in address (%s) is not on the allowed list either — add it under Additional allowed hosts on the Settings tab.', 'cowboy-mcp' ), $a['host'] ) );
                     ?></p>
                 <?php endif; ?>
             <?php endforeach; ?>

@@ -436,7 +436,7 @@ return [
 
     'handlers' => [
         'wp_woo_list_products' => function ( array $a ): array {
-            $per_page = min( (int) ( $a['per_page'] ?? 20 ), 100 );
+            $per_page = min( max( (int) ( $a['per_page'] ?? 20 ), 1 ), 100 );
             $page     = max( (int) ( $a['page'] ?? 1 ), 1 );
 
             $args = [

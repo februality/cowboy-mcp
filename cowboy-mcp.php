@@ -3,7 +3,7 @@
  * Plugin Name: Cowboy MCP
  * Plugin URI:  https://cowboymcp.com
  * Description: Turns your WordPress site into a Model Context Protocol (MCP) server so AI agents like Claude, ChatGPT, Cursor and Claude Code can read, edit, and manage everything on the site - with per-change undo and database checkpoints.
- * Version:     1.7.9
+ * Version:     1.7.10
  * Author:      februality
  * Author URI:  https://profiles.wordpress.org/februality/
  * License:     GPL-2.0-or-later
@@ -15,12 +15,12 @@
  *
  * ── Quick Start ──────────────────────────────────────────────
  *  1. Activate the plugin.
- *  2. Go to Settings → Cowboy MCP and generate an API key.
- *  3. In your terminal:
- *     claude mcp add --transport http wordpress \
- *       https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint \
- *       --header "Authorization: Bearer YOUR_API_KEY"
- *  4. Ask Claude Code to manage your site!
+ *  2. Go to Settings → Cowboy MCP → Connections and pick your app.
+ *  3. Run its command or click its button, e.g. for Claude Code:
+ *     claude mcp add -s user --transport http your-site \
+ *       https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint
+ *     claude mcp login your-site
+ *  4. Approve the sign-in in your browser, then ask Claude to manage your site!
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -41,7 +41,7 @@ along with Cowboy MCP. If not, see https://www.gnu.org/licenses/gpl-2.0.html.
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'COWBOY_MCP_VERSION', '1.7.9' );
+define( 'COWBOY_MCP_VERSION', '1.7.10' );
 define( 'COWBOY_MCP_PATH',    plugin_dir_path( __FILE__ ) );
 define( 'COWBOY_MCP_URL',     plugin_dir_url( __FILE__ ) );
 

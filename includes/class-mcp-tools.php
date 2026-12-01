@@ -147,7 +147,7 @@ class Cowboy_MCP_Tools {
         'options'        => 'update WordPress options (with sensitive-option blocklist)',
         'files'          => 'read, write, list, delete files in wp-content',
         'database'       => 'table list, health report, process list, check and repair tables',
-        'system'         => 'site info, WP-CLI, search-replace, site health',
+        'system'         => 'site info, server hints, WP-CLI, search-replace, site health',
         'users'          => 'list, read, create, update, and delete users, including role changes (with self-protection and privileged-role gating)',
         'media'          => 'list, upload, update, and delete media library attachments, including alt text',
         'batch'          => 'multi-tool sequencing, audit log retrieval',
@@ -537,8 +537,14 @@ class Cowboy_MCP_Tools {
             ];
 
             // Add structuredContent when tool has an outputSchema and result is structured data.
+            // MCP requires a JSON object here (the TypeScript SDK rejects anything else), so a list
+            // result is sent as text only and an empty array goes out as {}.
             if ( ! is_string( $result ) && ! empty( self::$tool_map[ $name ]['outputSchema'] ) ) {
-                $response['structuredContent'] = $result;
+                if ( [] === $result ) {
+                    $response['structuredContent'] = new stdClass();
+                } elseif ( is_object( $result ) || ( is_array( $result ) && array_keys( $result ) !== range( 0, count( $result ) - 1 ) ) ) {
+                    $response['structuredContent'] = $result;
+                }
             }
 
             Cowboy_MCP_Audit_Log::set_result( $log_id, 'success' );
@@ -895,7 +901,7 @@ class Cowboy_MCP_Tools {
             'tool_scope_denied' => 'This credential\'s scope does not allow the tool. A site administrator can widen the key\'s scope on the Cowboy MCP settings page.',
             'confirmation_required' => 'Safe mode is ON. Add confirm: true to the arguments to execute this destructive tool.',
             'ability_policy_denied' => 'This tool is withheld from the Abilities API (wp_cli and wp_write_file need Power mode; other tools must be in allowed_tools). Call it through the Cowboy MCP endpoint instead.',
-            'ability_invalid_permissions' => "The ability's permission check rejected the current user (Cowboy runs as the first administrator for API keys, or as the OAuth user).",
+            'ability_invalid_permissions' => "The ability's permission check rejected the current user (Cowboy runs as the administrator who created the API key, or who approved the browser sign-in).",
             'ability_missing' => 'Call cowboy_discover(category="abilities") to refresh the list of abilities.',
             default          => null,
         };
@@ -933,7 +939,7 @@ class Cowboy_MCP_Tools {
             ),
             self::tool(
                 'cowboy_run',
-                "Execute a WordPress tool by name with arguments. Use cowboy_discover first to find the right tool and its inputSchema.\n\nExamples:\n- cowboy_run(tool=\"wp_cli\", arguments={command: \"post list --format=json --posts_per_page=5\"})\n- cowboy_run(tool=\"wp_wordfence_update_settings\", arguments={settings: {maxFailures: 8}})\n- cowboy_run(tool=\"wp_get_hooks\", arguments={hook: \"init\"})",
+                "Execute a WordPress tool by name with arguments. Use cowboy_discover first to find the right tool and its inputSchema.\n\nExamples:\n- cowboy_run(tool=\"wp_list_posts\", arguments={per_page: 5})\n- cowboy_run(tool=\"wp_wordfence_update_settings\", arguments={settings: {loginSec_maxFailures: 8}, confirm: true})\n- cowboy_run(tool=\"wp_cli\", arguments={command: \"cache flush\", confirm: true})\n- cowboy_run(tool=\"wp_get_hooks\", arguments={hook: \"init\"})",
                 [
                     'tool' => [
                         'type'        => 'string',
@@ -1227,7 +1233,7 @@ class Cowboy_MCP_Tools {
         $workflow = 'This catalog lists every tool with a one-line description. To act: find the tool here, '
             . 'then call cowboy_run(tool, arguments). Call cowboy_discover(query|category) only when you need a '
             . "tool's full inputSchema or want to search by keyword. "
-            . "Example: cowboy_run(tool='wp_wordfence_update_settings', arguments={settings: {maxFailures: 8}})";
+            . "Example: cowboy_run(tool='wp_wordfence_update_settings', arguments={settings: {loginSec_maxFailures: 8}, confirm: true})";
 
         return [
             'tool_mode'  => 'gateway',
@@ -1503,10 +1509,14 @@ class Cowboy_MCP_Tools {
                 if ( $tool['inputSchema']['properties'] instanceof \stdClass ) {
                     $tool['inputSchema']['properties'] = [];
                 }
-                $tool['inputSchema']['properties']['dry_run'] = [
-                    'type'        => 'boolean',
-                    'description' => 'If true, preview what this tool would do without making changes. While the site\'s dry-run default is on, a call without this previews too, and dry_run: false runs it.',
-                ];
+                // A tool that declares its own dry_run (wp_search_replace) keeps it: its handler
+                // treats a missing dry_run differently from the generic gate.
+                if ( ! isset( $tool['inputSchema']['properties']['dry_run'] ) ) {
+                    $tool['inputSchema']['properties']['dry_run'] = [
+                        'type'        => 'boolean',
+                        'description' => 'If true, preview what this tool would do without making changes. While the site\'s dry-run default is on, a call without this previews too, and dry_run: false runs it.',
+                    ];
+                }
             }
             if ( ! empty( $tool['annotations']['destructiveHint'] ) ) {
                 $tool['inputSchema']['properties']['confirm'] = [

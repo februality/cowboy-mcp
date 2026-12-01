@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.februality/cowboy-mcp",
   "title": "Cowboy MCP",
-  "description": "Self-hosted WordPress MCP server with 203 tools and per-change undo. OAuth sign-in or API key. Free.",
-  "version": "1.7.9",
+  "description": "Self-hosted WordPress MCP server with 206 tools and per-change undo. OAuth sign-in or API key. Free.",
+  "version": "1.7.10",
   "websiteUrl": "https://cowboymcp.com",
   "repository": {
     "url": "https://github.com/februality/cowboy-mcp",
