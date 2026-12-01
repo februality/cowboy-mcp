@@ -101,8 +101,13 @@ add_action( 'plugins_loaded', function () {
     // tables once per version bump so upgraded installs get the undo journal
     // and checkpoint tables without reactivation. All create_table() calls
     // are idempotent (CREATE TABLE IF NOT EXISTS).
-    if ( get_option( 'cowboy_mcp_db_version' ) !== COWBOY_MCP_VERSION ) {
+    $db_version = get_option( 'cowboy_mcp_db_version' );
+    if ( $db_version !== COWBOY_MCP_VERSION ) {
         Cowboy_MCP_Audit_Log::create_table();
+        // Updates from before 1.7.10: n8n cloud tenants an administrator approved stay allowed.
+        if ( is_string( $db_version ) && '' !== $db_version && version_compare( $db_version, '1.7.10', '<' ) ) {
+            Cowboy_MCP_OAuth::keep_approved_n8n_cloud_hosts();
+        }
         Cowboy_MCP_Rollback::create_table();
         Cowboy_MCP_Checkpoint::create_table();
         $schema_ok = Cowboy_MCP_Checkpoint::maybe_upgrade_schema();
