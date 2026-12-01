@@ -157,7 +157,7 @@ return [
             'replace'   => [ 'type' => 'string',  'description' => 'Replacement text', 'required' => true ],
             'post_type' => [ 'type' => 'string',  'description' => 'Limit to post type', 'default' => 'any' ],
             'post_id'   => [ 'type' => 'integer', 'description' => 'Limit to a single post or page ID (combined with post_type when supplied)', 'minimum' => 1 ],
-            'dry_run'   => [ 'type' => 'boolean', 'description' => 'Preview without making changes', 'default' => true ],
+            'dry_run'   => [ 'type' => 'boolean', 'description' => 'Preview without making changes. Left out, the call previews unless confirm: true is sent; dry_run: false runs it.' ],
             'limit'     => [ 'type' => 'integer', 'description' => 'Max posts to update per call (default 1000)', 'default' => 1000 ],
             'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit a replacement that adds script-capable markup (script/iframe/style tags, inline event handlers, javascript: URLs) to post content. Off by default: that markup runs for every visitor and admin who views the post.', 'default' => false ],
         ], [ 'title' => 'Search and Replace', 'readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false ]),
@@ -287,7 +287,8 @@ return [
 
             $search  = $a['search'];
             $replace = $a['replace'];
-            $dry_run = $a['dry_run'] ?? true;
+            // Left out, dry_run previews unless the caller confirmed (safe mode's "resend with confirm: true").
+            $dry_run = (bool) ( $a['dry_run'] ?? empty( $a['confirm'] ) );
 
             $where_sql = cowboy_mcp_search_replace_where( $a );
 
@@ -370,6 +371,9 @@ return [
                 'dry_run'        => $dry_run,
                 'executed'       => ! $dry_run,
             ];
+            if ( $dry_run ) {
+                $response['note'] = 'Preview only, nothing changed. Resend with dry_run: false (and confirm: true while safe mode is on) to apply it.';
+            }
             if ( $plan !== null ) {
                 $response = [ 'post_id' => $plan['post_id'] ] + $response;
                 $response['matched_occurrences'] = $plan['matched_occurrences'];

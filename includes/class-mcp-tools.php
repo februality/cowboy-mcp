@@ -1509,10 +1509,14 @@ class Cowboy_MCP_Tools {
                 if ( $tool['inputSchema']['properties'] instanceof \stdClass ) {
                     $tool['inputSchema']['properties'] = [];
                 }
-                $tool['inputSchema']['properties']['dry_run'] = [
-                    'type'        => 'boolean',
-                    'description' => 'If true, preview what this tool would do without making changes. While the site\'s dry-run default is on, a call without this previews too, and dry_run: false runs it.',
-                ];
+                // A tool that declares its own dry_run (wp_search_replace) keeps it: its handler
+                // treats a missing dry_run differently from the generic gate.
+                if ( ! isset( $tool['inputSchema']['properties']['dry_run'] ) ) {
+                    $tool['inputSchema']['properties']['dry_run'] = [
+                        'type'        => 'boolean',
+                        'description' => 'If true, preview what this tool would do without making changes. While the site\'s dry-run default is on, a call without this previews too, and dry_run: false runs it.',
+                    ];
+                }
             }
             if ( ! empty( $tool['annotations']['destructiveHint'] ) ) {
                 $tool['inputSchema']['properties']['confirm'] = [
