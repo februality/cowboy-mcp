@@ -331,11 +331,16 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Fix: the Connection Doctor no longer logs failed sign-ins of its own while browser sign-in is off.
 * Fix: in Edit access, category boxes show whether all or some of their tools are allowed.
 * Fix: other plugins' notices no longer appear inside the Cowboy Hub banner.
+* Fix: the OpenClaw steps work with current OpenClaw, which refuses to sign in while its Gateway runs: you now sign in from OpenClaw's Settings, or the terminal commands stop and restart the Gateway around the sign-in. The API key command no longer stops while the Gateway runs, and the manual sign-in command includes the --issuer value OpenClaw needs.
 * Fix: wp_acf_get_field_groups works in Claude Code and other apps built on the official MCP SDK.
 * Fix: the built-in prompts and tool descriptions name the right tools, settings and confirm steps.
 * Fix: WooCommerce list tools treat a page size of 0 or less as 1, instead of failing or returning everything.
 * Fix: wp_set_menu_items checks every item before replacing a menu, so a malformed list no longer leaves it empty.
 * Fix: wp_cache_flush answers an unknown scope with a clear error.
+* Fix: wp_wordfence_block_ip blocks the address you give it, for the time you set. Earlier versions saved a block that did not apply, so re-block any address you blocked with it.
+* Fix: wp_wordfence_list_blocks filters by type and shows each block's kind and when it expires.
+* Fix: wp_wordfence_block_country adds to Wordfence's own country blocking rule (Wordfence Premium) and tells the agent that the rule's login and site switches cover every country in it.
+* Fix: wp_search_replace runs when you resend it with confirm: true, as the safe-mode message says.
 * Security: hardening. Updating is recommended.
 
 = Earlier versions =
