@@ -182,7 +182,7 @@ Integrations that light up automatically: WooCommerce, Gutenberg and the Site Ed
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
 
 = Support and reviews =
 
@@ -223,7 +223,7 @@ For the Claude desktop and web apps, click **Add to Claude** on the Connections 
 
 = Is it free? =
 
-Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. There is no credit system and no usage cap beyond the per-key rate limit you set yourself. Cowboy Hub, our optional hosted service for running many sites from one agent, is separate; nothing in the plugin needs it.
+Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. There is no credit system and no usage cap beyond the per-key rate limit you set yourself.
 
 = Is it secure? Can the AI break my site? =
 
