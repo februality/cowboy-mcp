@@ -75,7 +75,7 @@ Plus 17 read-only MCP resources, 4 resource templates and 8 guided workflow prom
 
 = One-click sign-in for every app =
 
-Every app sends you to a sign-in page on your own site: the cloud apps and IDEs with one button, the terminal tools with one command. The consent screen names the app and lets you grant full access, read-only, drafts only, or a hand-picked list of tools; nothing is granted until you click **Approve**. Keys remain for scripts and CI.
+Every app sends you to a sign-in page on your own site: the cloud apps and IDEs with one button, the terminal tools with one command. The consent screen names the app and lets you grant full access, read-only or drafts only; nothing is granted until you click **Approve**. Keys remain for scripts and CI.
 
 = Connect Claude Code to WordPress =
 
@@ -231,7 +231,7 @@ It is built so a mistake can be reversed. Keys are hashed and shown once, reques
 
 = Can I limit what an AI agent is allowed to do? =
 
-Yes. Every API key and every OAuth connection carries a scope: full access, read-only, drafts only, or a custom list of allowed tools, chosen when the key is created or the connection is approved. Drafts only lets the AI write drafts and upload images but never publish: an edit to a live post goes to a draft copy that you review and publish yourself. Safe mode adds confirmation for destructive tools on top, and the most powerful operations stay locked behind Power mode, which only an administrator can enable in wp-admin.
+Yes. Every API key and every OAuth connection carries a scope: full access, read-only, drafts only, or a custom list of allowed tools. A key gets its scope when it is created; a connection gets full, read-only or drafts only when you approve it, and a custom list later through **Edit access** in Connected apps. Drafts only lets the AI write drafts and upload images but never publish: an edit to a live post goes to a draft copy that you review and publish yourself. Safe mode adds confirmation for destructive tools on top, and the most powerful operations stay locked behind Power mode, which only an administrator can enable in wp-admin.
 
 = Do I need to be a developer? =
 
@@ -309,7 +309,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 3. Activity tab - a per-change undo journal: review every change your agents made and roll any of them back individually, plus one-click database checkpoints you can restore the whole site to.
 4. Logs tab - a structured, filterable audit log of every MCP tool call, error, and auth event, auto-pruned after 30 days.
 5. About tab - what Cowboy MCP does, with links to the project site and source.
-6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full, read-only, drafts-only or hand-picked access; no access is granted until you approve it as an administrator.
+6. One-click browser sign-in - the connector opens a consent screen on your own site that names where you will be sent next and lets you choose full, read-only or drafts-only access; no access is granted until you approve it as an administrator.
 
 == Changelog ==
 
