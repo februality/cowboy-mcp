@@ -25,7 +25,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
 * 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence and SEO support. No credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
-* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw and Hermes Agent connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
+* 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code and MiniMax Code connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
 
@@ -100,7 +100,7 @@ ChatGPT connects with the same one-click sign-in on the web, from a Plus account
 
 = Connect Perplexity, Grok and Gemini =
 
-Perplexity (Pro, Max or Enterprise), Grok (free plan works) and the Gemini app (personal US Google account) each add a custom MCP server by URL: copy your connection link from the app's panel on the Connections tab, click **Open**, paste the link as the server URL and approve the sign-in on your site. All three need a public HTTPS site.
+Perplexity (Pro, Max or Enterprise), Grok (free plan works) and the Gemini app (personal US Google account) each add a custom MCP server by URL: copy your connection link from the app's panel, click **Open**, paste it as the server URL and approve the sign-in. All three need a public HTTPS site.
 
 = Connect Meta Muse =
 
@@ -112,7 +112,11 @@ Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transpo
 
 = Connect OpenClaw and Hermes Agent =
 
-Both run from a chat, so the Connections tab gives you a message to paste: the agent adds the server to its config, starts the sign-in and sends you the link to approve. Terminal commands, config files and an API-key setup are one click away.
+Both run from a chat, so the Connections tab gives you a message to paste: the agent adds the server to its config, starts the sign-in and sends you the link to approve.
+
+= Connect Kimi Code, MiniMax Code and DeepSeek Harness =
+
+Kimi Code and MiniMax Code sign in through your browser; DeepSeek Harness uses an API key. Using DeepSeek, Kimi, MiniMax, Qwen or GLM models in Claude Code, Codex, Opencode, OpenClaw or Hermes Agent? Connect through that app's panel.
 
 = Connect Cursor and VS Code =
 
@@ -243,7 +247,7 @@ Any MCP-compatible client over Streamable HTTP - including Claude Code, the Clau
 
 = Does it work with DeepSeek, Kimi or MiniMax? =
 
-Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code (desktop app and CLI) signs in through your browser on https sites and on http://localhost, and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi or MiniMax models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
+Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code (desktop app and CLI) signs in through your browser on https sites and on http://localhost, and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi, MiniMax, Qwen or GLM models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
 
 = Does it work with WooCommerce? =
 
