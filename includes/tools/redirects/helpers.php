@@ -18,6 +18,29 @@ function cowboy_mcp_redirects_home_path(): string {
     return is_string( $path ) ? untrailingslashit( $path ) : '';
 }
 
+/**
+ * Seconds the database session clock (MySQL NOW()) is ahead of UTC. Redirection writes last_access with NOW(),
+ * so its datetime columns are in DB time: neither site-local nor necessarily UTC. Cached per request.
+ */
+function cowboy_mcp_redirects_db_offset(): int {
+    static $offset = null;
+    if ( $offset === null ) {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- fixed query, no input.
+        $offset = (int) $wpdb->get_var( 'SELECT TIMESTAMPDIFF( SECOND, UTC_TIMESTAMP(), NOW() )' );
+    }
+    return $offset;
+}
+
+/** Redirection DB-time datetime string -> ISO 8601 in the site timezone; null for never. */
+function cowboy_mcp_redirects_db_time_iso( ?string $db_time ): ?string {
+    if ( ! $db_time || $db_time <= '1970-01-01 00:00:00' ) {
+        return null;
+    }
+    $utc = ( new DateTimeImmutable( $db_time, new DateTimeZone( 'UTC' ) ) )->getTimestamp() - cowboy_mcp_redirects_db_offset();
+    return ( new DateTimeImmutable( '@' . $utc ) )->setTimezone( wp_timezone() )->format( 'c' );
+}
+
 /** Bump Redirection's cache key and drop in-request memos so reads after a write see fresh data. */
 function cowboy_mcp_redirects_reset_caches(): void {
     if ( function_exists( 'red_set_options' ) && class_exists( 'Red_Options' ) ) {
@@ -90,9 +113,10 @@ function cowboy_mcp_redirects_groups(): array {
 /**
  * Agent-facing redirect shape (see the spec's "Redirect shape").
  *
- * @param Red_Item|array $item A Red_Item, or a Red_Item::to_json() array (reloaded by id for exact timestamps).
+ * @param Red_Item|array $item A Red_Item, or a Red_Item::to_json() array (reloaded by id).
+ * @param string|null    $raw_last_access Raw last_access column (DB time) when the caller has the row; read by id otherwise.
  */
-function cowboy_mcp_redirects_shape( $item ): array {
+function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): array {
     if ( is_array( $item ) ) {
         $loaded = Red_Item::get_by_id( (int) ( $item['id'] ?? 0 ) );
         if ( ! $loaded ) {
@@ -107,7 +131,11 @@ function cowboy_mcp_redirects_shape( $item ): array {
     $target = is_array( $data ) ? ( $data['url'] ?? '' ) : (string) ( $data ?? '' );
     $gid    = $item->get_group_id();
     $group  = Red_Group::get( $gid );
-    $hit    = $item->get_last_hit();
+    if ( $raw_last_access === null ) {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $raw_last_access = $wpdb->get_var( $wpdb->prepare( "SELECT last_access FROM {$wpdb->prefix}redirection_items WHERE id = %d", $item->get_id() ) );
+    }
 
     $shape = [
         'id'                    => $item->get_id(),
@@ -121,7 +149,7 @@ function cowboy_mcp_redirects_shape( $item ): array {
         'enabled'               => $item->is_enabled(),
         'title'                 => $item->get_title(),
         'hits'                  => $item->get_hits(),
-        'last_hit'              => $hit > 0 ? gmdate( 'c', $hit ) : null,
+        'last_hit'              => cowboy_mcp_redirects_db_time_iso( $raw_last_access ),
         'query'                 => (string) ( $flags['flag_query'] ?? 'exact' ),
         'case_sensitive'        => ! empty( $flags['flag_case'] ),
         'ignore_trailing_slash' => ! empty( $flags['flag_trailing'] ),

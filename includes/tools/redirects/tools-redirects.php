@@ -64,12 +64,14 @@ return [
             }
             if ( isset( $a['not_hit_since'] ) && $a['not_hit_since'] !== '' ) {
                 $since = (string) $a['not_hit_since'];
-                $dt    = DateTime::createFromFormat( '!Y-m-d', $since );
+                $dt    = DateTime::createFromFormat( '!Y-m-d', $since, wp_timezone() );
                 if ( ! $dt || $dt->format( 'Y-m-d' ) !== $since ) {
                     return new WP_Error( 'invalid_params', 'not_hit_since must be a date in YYYY-MM-DD format, e.g. 2026-01-01.' );
                 }
-                $where[] = "( last_access < %s OR last_access < '1970-01-01 00:00:01' )";
-                $args[]  = $since . ' 00:00:00';
+                // Site-local midnight -> UTC -> DB time (Redirection writes last_access with NOW()).
+                $db_since = gmdate( 'Y-m-d H:i:s', $dt->getTimestamp() + cowboy_mcp_redirects_db_offset() );
+                $where[]  = "( last_access < %s OR last_access <= '1970-01-01 00:00:00' )";
+                $args[]   = $db_since;
             }
 
             $order_cols = [ 'source' => 'url', 'hits' => 'last_count', 'last_hit' => 'last_access' ];
@@ -90,7 +92,7 @@ return [
 
             $redirects = [];
             foreach ( (array) $rows as $row ) {
-                $redirects[] = cowboy_mcp_redirects_shape( new Red_Item( $row ) );
+                $redirects[] = cowboy_mcp_redirects_shape( new Red_Item( $row ), (string) $row->last_access );
             }
 
             return [
