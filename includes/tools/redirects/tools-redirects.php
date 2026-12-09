@@ -21,6 +21,21 @@ $cowboy_mcp_redirects_ro = [
     'openWorldHint'   => false,
 ];
 
+/** One redirect's fields: create's items, and the patch wp_redirects_update takes (spec, verbatim). */
+$cowboy_mcp_redirects_fields = [
+    'source'                => [ 'type' => 'string', 'description' => 'Path to redirect from, e.g. `/old-page`. A full URL on this site is reduced to its path. With `regex: true`, a regular expression without delimiters matched against the path, e.g. `^/blog/(\d+)/(.*)$`' ],
+    'target'                => [ 'type' => 'string', 'description' => 'Where to send visitors: a path on this site (`/new-page`) or a full http(s) URL. With regex, `$1`, `$2` insert the captured parts. Leave out for codes 404 and 410' ],
+    'code'                  => [ 'type' => 'integer', 'description' => "301 permanent (default), 302 temporary, 307 or 308; or 404 'not found' / 410 'gone' to answer instead of redirecting" ],
+    'regex'                 => [ 'type' => 'boolean', 'description' => 'true when source is a regular expression (default false). Regex sources must start with ^ (e.g. ^/old/(.*)$).' ],
+    'query'                 => [ 'type' => 'string', 'description' => "How a query string (`?a=b`) is matched: `exact` (only that query), `ignore` (any query, dropped), `pass` (any query, passed on to the target). Default: Redirection's site setting" ],
+    'case_sensitive'        => [ 'type' => 'boolean', 'description' => "true: /Page and /page are different. Default: Redirection's site setting" ],
+    'ignore_trailing_slash' => [ 'type' => 'boolean', 'description' => "true: /page and /page/ match the same rule. Default: Redirection's site setting" ],
+    'title'                 => [ 'type' => 'string', 'description' => 'Note shown in wp-admin, e.g. "Moved during 2026 redesign"' ],
+    'group_id'              => [ 'type' => 'integer', 'description' => "Group to put the rule in (writable groups are marked in wp_redirects_list). Default: Redirection's default group" ],
+    'enabled'               => [ 'type' => 'boolean', 'description' => 'false saves the rule switched off (default true)' ],
+    'example_url'           => [ 'type' => 'string', 'description' => 'Optional, regex rules only: a real path the pattern should catch, e.g. `/blog/2019/hello`. Used to check for loops and for earlier rules that would catch it first' ],
+];
+
 return [
     'tools'    => [
         Cowboy_MCP_Tools::tool( 'wp_redirects_list', '[Redirects] List the redirect rules of the Redirection plugin: source, target, HTTP code, hits and last hit, plus a summary of redirect groups. Use search to find rules by source, target or title, and not_hit_since to find unused ones. To see what actually happens to a URL (rule order, regex, chains), use wp_redirects_check_url.', [
@@ -59,19 +74,7 @@ return [
                 'items'       => [
                     'type'       => 'object',
                     'required'   => [ 'source' ],
-                    'properties' => [
-                        'source'                => [ 'type' => 'string', 'description' => 'Path to redirect from, e.g. `/old-page`. A full URL on this site is reduced to its path. With `regex: true`, a regular expression without delimiters matched against the path, e.g. `^/blog/(\d+)/(.*)$`' ],
-                        'target'                => [ 'type' => 'string', 'description' => 'Where to send visitors: a path on this site (`/new-page`) or a full http(s) URL. With regex, `$1`, `$2` insert the captured parts. Leave out for codes 404 and 410' ],
-                        'code'                  => [ 'type' => 'integer', 'description' => "301 permanent (default), 302 temporary, 307 or 308; or 404 'not found' / 410 'gone' to answer instead of redirecting" ],
-                        'regex'                 => [ 'type' => 'boolean', 'description' => 'true when source is a regular expression (default false). Regex sources must start with ^ (e.g. ^/old/(.*)$).' ],
-                        'query'                 => [ 'type' => 'string', 'description' => "How a query string (`?a=b`) is matched: `exact` (only that query), `ignore` (any query, dropped), `pass` (any query, passed on to the target). Default: Redirection's site setting" ],
-                        'case_sensitive'        => [ 'type' => 'boolean', 'description' => "true: /Page and /page are different. Default: Redirection's site setting" ],
-                        'ignore_trailing_slash' => [ 'type' => 'boolean', 'description' => "true: /page and /page/ match the same rule. Default: Redirection's site setting" ],
-                        'title'                 => [ 'type' => 'string', 'description' => 'Note shown in wp-admin, e.g. "Moved during 2026 redesign"' ],
-                        'group_id'              => [ 'type' => 'integer', 'description' => "Group to put the rule in (writable groups are marked in wp_redirects_list). Default: Redirection's default group" ],
-                        'enabled'               => [ 'type' => 'boolean', 'description' => 'false saves the rule switched off (default true)' ],
-                        'example_url'           => [ 'type' => 'string', 'description' => 'Optional, regex rules only: a real path the pattern should catch, e.g. `/blog/2019/hello`. Used to check for loops and for earlier rules that would catch it first' ],
-                    ],
+                    'properties' => $cowboy_mcp_redirects_fields,
                 ],
             ],
         ], [
@@ -79,6 +82,26 @@ return [
             'readOnlyHint'    => false,
             'destructiveHint' => false,
             'idempotentHint'  => false,
+            'openWorldHint'   => false,
+        ] ),
+
+        Cowboy_MCP_Tools::tool( 'wp_redirects_update', '[Redirects] Change an existing redirect. Send only the fields to change; the others keep their stored values. enabled: false switches a rule off without deleting it, and is always allowed, also for rules that break the checks. A changed source or target is checked like a new rule. Rules with conditions (match_type other than url: login state, cookie, referrer, user agent and so on) can only be enabled, disabled, retitled or moved to another group here; edit their conditions in wp-admin › Redirection.', [
+            'redirect_id' => [ 'type' => 'integer', 'required' => true, 'description' => 'Id of the rule, from wp_redirects_list or wp_redirects_check_url' ],
+        ] + $cowboy_mcp_redirects_fields, [
+            'title'           => 'Update Redirect',
+            'readOnlyHint'    => false,
+            'destructiveHint' => false,
+            'idempotentHint'  => true,
+            'openWorldHint'   => false,
+        ] ),
+
+        Cowboy_MCP_Tools::tool( 'wp_redirects_delete', '[Redirects] Delete one redirect. To stop a rule without losing it, use wp_redirects_update with enabled: false instead. Undo with wp_undo_change restores it under the same id.', [
+            'redirect_id' => [ 'type' => 'integer', 'required' => true, 'description' => 'Id of the rule, from wp_redirects_list or wp_redirects_check_url' ],
+        ], [
+            'title'           => 'Delete Redirect',
+            'readOnlyHint'    => false,
+            'destructiveHint' => true,
+            'idempotentHint'  => true,
             'openWorldHint'   => false,
         ] ),
     ],
@@ -185,5 +208,7 @@ return [
 
         // Checked in PRE_DISPATCH (cowboy_mcp_redirects_check_create()), which adds _normalized / _warnings.
         'wp_redirects_create' => static fn( array $a ) => cowboy_mcp_redirects_create( $a ),
+        'wp_redirects_update' => static fn( array $a ) => cowboy_mcp_redirects_update( $a ),
+        'wp_redirects_delete' => static fn( array $a ) => cowboy_mcp_redirects_delete( $a ),
     ],
 ];

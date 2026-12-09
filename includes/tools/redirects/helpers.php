@@ -360,7 +360,109 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
  * Dry-run plan for the write tools (call_tool()'s preview, after PRE_DISPATCH passed): what would
  * be stored, its group and the warnings, with nothing written. Null for tools without a plan.
  */
+/**
+ * wp_redirects_update: PRE_DISPATCH (cowboy_mcp_redirects_check_update()) has merged the patch over
+ * the stored record and checked it; `_normalized[0]` is the full record in update() format. Fields go
+ * through Red_Item::update() (a full replace, hence the merge), `enabled` through enable() / disable()
+ * (update() never touches status). A conditional rule's match_data and action_data stay byte-identical:
+ * action_data isn't sent, so update() leaves it alone, and match_data is put back as stored if
+ * Redirection's sanitizer rewrote it (it drops flags equal to today's site defaults).
+ */
+function cowboy_mcp_redirects_update( array $a ): array|WP_Error {
+    $n       = (array) ( $a['_normalized'][0] ?? [] );
+    $changed = (array) ( $n['_changed'] ?? [] );
+    $id      = (int) ( $a['redirect_id'] ?? 0 );
+    $item    = Red_Item::get_by_id( $id );
+    if ( ! $item ) {
+        return new WP_Error( 'redirect_not_found', sprintf( 'Redirect #%d not found. Find ids with wp_redirects_list.', $id ) );
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . 'redirection_items';
+    if ( array_diff( $changed, [ 'enabled' ] ) ) {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; value prepared.
+        $before = $wpdb->get_var( $wpdb->prepare( "SELECT match_data FROM {$table} WHERE id = %d", $id ) );
+        $result = $item->update( cowboy_mcp_redirects_create_detail( $n ) );
+        if ( is_wp_error( $result ) || $result !== true ) {
+            cowboy_mcp_redirects_reset_caches();
+            $why = is_wp_error( $result ) ? $result->get_error_message() : 'unknown error';
+            return new WP_Error( 'redirect_update_failed', sprintf( 'Nothing was changed: Redirection could not save redirect #%d: %s', $id, $why ) );
+        }
+        if ( ( $n['match_type'] ?? 'url' ) !== 'url' ) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; value prepared.
+            $after = $wpdb->get_var( $wpdb->prepare( "SELECT match_data FROM {$table} WHERE id = %d", $id ) );
+            if ( $after !== $before ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Redirection's own table, one column of one row.
+                $wpdb->update( $table, [ 'match_data' => $before ], [ 'id' => $id ] );
+            }
+        }
+    }
+    if ( in_array( 'enabled', $changed, true ) ) {
+        if ( ! empty( $n['enabled'] ) ) {
+            $item->enable();
+        } else {
+            $item->disable();
+        }
+    }
+    cowboy_mcp_redirects_reset_caches();
+    $fresh = Red_Item::get_by_id( $id );
+    if ( ! $fresh ) {
+        return new WP_Error( 'redirect_update_failed', sprintf( 'Redirect #%d could not be read back after the update.', $id ) );
+    }
+    return [
+        'redirect' => cowboy_mcp_redirects_shape( $fresh ),
+        'warnings' => array_values( (array) ( $a['_warnings'][0] ?? [] ) ),
+    ];
+}
+
+/** wp_redirects_delete: the record as it was, then Red_Item::delete(); PRE_DISPATCH refused Apache / Nginx groups. */
+function cowboy_mcp_redirects_delete( array $a ): array|WP_Error {
+    $id   = (int) ( $a['redirect_id'] ?? 0 );
+    $item = Red_Item::get_by_id( $id );
+    if ( ! $item ) {
+        return new WP_Error( 'redirect_not_found', sprintf( 'Redirect #%d not found. Find ids with wp_redirects_list.', $id ) );
+    }
+    $shape = cowboy_mcp_redirects_shape( $item );
+    $item->delete();
+    cowboy_mcp_redirects_reset_caches();
+    if ( ! is_wp_error( cowboy_mcp_redirects_stored_row( $id ) ) ) {
+        return new WP_Error( 'redirect_delete_failed', sprintf( 'Redirect #%d is still there: Redirection could not delete it.', $id ) );
+    }
+    return [ 'deleted' => $shape ];
+}
+
+/** Dry-run previews of the write tools: the rules as they would be stored, built without writing. */
 function cowboy_mcp_redirects_dry_run_plan( string $tool, array $a ): ?array {
+    if ( $tool === 'wp_redirects_update' ) {
+        $stored = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
+        $n      = (array) ( $a['_normalized'][0] ?? [] );
+        if ( is_wp_error( $stored ) || ! $n ) {
+            return null;
+        }
+        $placed = [];
+        $row    = cowboy_mcp_redirects_item_row( $n, $stored, 0, $placed );
+        unset( $row['_cmcp_item'] );
+        $row['last_count'] = (int) $stored['last_count'];
+        $changed           = (array) ( $n['_changed'] ?? [] );
+        return [
+            'resource'     => 'redirects',
+            'description'  => $changed
+                ? sprintf( 'Would change %s of redirect #%d; nothing was saved.', implode( ', ', $changed ), (int) $stored['id'] )
+                : sprintf( 'Redirect #%d already has these values; nothing would change.', (int) $stored['id'] ),
+            'would_update' => cowboy_mcp_redirects_shape( new Red_Item( $row ), (string) $stored['last_access'] ),
+            'warnings'     => array_values( (array) ( $a['_warnings'][0] ?? [] ) ),
+        ];
+    }
+    if ( $tool === 'wp_redirects_delete' ) {
+        $stored = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
+        if ( is_wp_error( $stored ) ) {
+            return null;
+        }
+        return [
+            'resource'     => 'redirects',
+            'description'  => sprintf( 'Would delete redirect #%d; nothing was saved. Undo with wp_undo_change restores it under the same id.', (int) $stored['id'] ),
+            'would_delete' => cowboy_mcp_redirects_shape( $stored ),
+        ];
+    }
     if ( $tool !== 'wp_redirects_create' ) {
         return null;
     }

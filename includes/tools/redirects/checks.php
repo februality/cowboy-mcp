@@ -140,9 +140,11 @@ function cowboy_mcp_redirects_group_error( int $group_id, bool $missing_ok = fal
  * The first construct in a regex outside the safe subset regex sources may use, or null when
  * every part is in it. The subset: plain characters; a backslash followed by one digit, one of
  * d D w W s S h H v V b B, or one ASCII punctuation character (also inside [...]); POSIX
- * [:name:] classes; and groups opened by ( (?: (?= (?! (?<= (?<! . Everything else (\c, \K,
- * \Q…\E, \x{…}, inline options, named groups, (*VERB) items, recursion, comments…) is refused, so
- * every escape is exactly two bytes and regex_branches() reads the structure as PCRE does.
+ * [:name:] classes; and groups opened by ( (?: (?= (?! . Everything else (\c, \K, \Q…\E, \x{…},
+ * inline options, named groups, (*VERB) items, recursion, comments…) is refused, so every escape is
+ * exactly two bytes and regex_branches() reads the structure as PCRE does. Lookbehinds are not in
+ * the subset: Redirection's save turns their < into &lt; (or cuts the source there), and
+ * normalize_item() refuses them with their own message before this runs.
  */
 function cowboy_mcp_redirects_regex_unsafe( string $p ): ?string {
     $len      = strlen( $p );
@@ -168,7 +170,7 @@ function cowboy_mcp_redirects_regex_unsafe( string $p ): ?string {
         } elseif ( $c === '(' && ( $p[ $i + 1 ] ?? '' ) === '*' ) {
             preg_match( '/\G\(\*[^)]{0,30}\)?/', $p, $m, 0, $i );
             return $m[0];
-        } elseif ( $c === '(' && ( $p[ $i + 1 ] ?? '' ) === '?' && ! preg_match( '/\G\(\?(?::|=|!|<=|<!)/', $p, $m, 0, $i ) ) {
+        } elseif ( $c === '(' && ( $p[ $i + 1 ] ?? '' ) === '?' && ! preg_match( '/\G\(\?[:=!]/', $p, $m, 0, $i ) ) {
             preg_match( "/\\G\\(\\?[^)>:'|(]{0,30}[)>:'|(]?/", $p, $m, 0, $i );
             return $m[0];
         }
@@ -442,31 +444,11 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
     // Red_Regex::replace() runs an unanchored preg_replace over the whole requested URL and keeps
     // the text before the match: `/go/(.*)` → `/new/$1` turns /$/evil.example/go/x into
     // /$/evil.example/new/x, and wp_sanitize_redirect() strips the $ (Location: //evil.example/…).
-    // Judged on the pattern Redirection runs (stored form, rawurldecoded), for a new rule and
-    // whenever an update changes the source or turns the regex flag on.
+    // Judged below on the pattern Redirection runs (stored form, rawurldecoded); $source_touched
+    // says whether that pattern is the agent's (new rule, changed source, regex switched on).
     $runtime        = $new['regex'] ? rawurldecode( cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) ) : null;
     $source_touched = $stored === null || $new['regex'] !== $cur['regex']
         || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) !== $cur['source'] );
-    if ( $runtime !== null ) {
-        if ( $source_touched ) {
-            // Only a safe subset is accepted (fail closed): escapes like \c or \K, verbs like
-            // (*ACCEPT) and inline options can move or end the match where the checks below can't see.
-            $unsafe = cowboy_mcp_redirects_regex_unsafe( $runtime );
-            if ( $unsafe !== null ) {
-                return new WP_Error( 'redirect_refused', "Refused: regex sources may use only plain characters, classes like \\d \\w \\s, escaped punctuation like \\. or \\/, groups ( ) and (?: ), and lookarounds; remove {$unsafe}." );
-            }
-            $branches = cowboy_mcp_redirects_regex_branches( $runtime );
-            if ( ! str_starts_with( $runtime, '^' ) ) {
-                return new WP_Error( 'redirect_refused', "Refused: a regex source must start with ^ (e.g. ^/old/(.*)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site." );
-            }
-            foreach ( $branches as $branch ) {
-                if ( ! str_starts_with( $branch, '^' ) ) {
-                    return new WP_Error( 'redirect_refused', "Refused: a regex source must start with ^ in every alternative (e.g. ^/old-a|^/old-b, or ^/(?:old-a|old-b)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site." );
-                }
-            }
-        }
-    }
-
     if ( array_key_exists( 'query', $item ) ) {
         if ( ! in_array( $item['query'], [ 'exact', 'ignore', 'pass', 'exactorder' ], true ) ) {
             return $bad( 'query must be exact, ignore, pass or exactorder.' );
@@ -492,35 +474,91 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         $new['group_id'] = (int) $item['group_id'];
     }
 
-    if ( ! $conditional ) {
-        if ( array_key_exists( 'code', $item ) ) {
-            $code  = (int) $item['code'];
-            $codes = cowboy_mcp_redirects_codes();
-            if ( ! isset( $codes[ $code ] ) ) {
-                return $bad( "code {$code} is not supported. Use 301 (permanent), 302 (temporary), 303, 307 or 308 to redirect, or 404 / 410 to answer 'not found' / 'gone'." );
-            }
-            $new['code']        = $code;
-            $new['action_type'] = $codes[ $code ];
+    if ( ! $conditional && array_key_exists( 'code', $item ) ) {
+        $code  = (int) $item['code'];
+        $codes = cowboy_mcp_redirects_codes();
+        if ( ! isset( $codes[ $code ] ) ) {
+            return $bad( "code {$code} is not supported. Use 301 (permanent), 302 (temporary), 303, 307 or 308 to redirect, or 404 / 410 to answer 'not found' / 'gone'." );
         }
+        $new['code']        = $code;
+        $new['action_type'] = $codes[ $code ];
+    }
+
+    // Regex safety, judged on the pattern Redirection runs. It applies to a source the agent sends
+    // (new rule, changed source, regex switched on) and, Ruling T, to a stored source whenever the
+    // result is an enabled rule that redirects: an agent must not switch on, retitle or retarget a
+    // legacy unsafe rule written in wp-admin. Switching such a rule off, or deleting it, stays allowed.
+    $redirecting = $new['enabled'] && $new['action_type'] === 'url';
+    if ( $runtime !== null && ( $source_touched || $redirecting ) ) {
+        $src    = (string) $new['source'];
+        $refuse = static fn( string $agent, string $stored_why, string $fix = 'change the source' ): WP_Error => new WP_Error(
+            'redirect_refused',
+            $source_touched ? $agent : "Refused: this rule's stored source {$src} {$stored_why}; {$fix} or disable the rule (enabled: false)."
+        );
+        if ( $source_touched && preg_match( '/\(\?<[=!]/', $src ) ) {
+            return new WP_Error( 'redirect_refused', "Refused: regex sources can't use lookbehinds ((?<= or (?<!): Redirection strips the < when it saves the rule. Use a lookahead such as (?!new/) or a plain group instead." );
+        }
+        // Only a safe subset is accepted (fail closed): escapes like \c or \K, verbs like
+        // (*ACCEPT) and inline options can move or end the match where the checks below can't see.
+        $unsafe = cowboy_mcp_redirects_regex_unsafe( $runtime );
+        if ( $unsafe !== null ) {
+            return $refuse(
+                "Refused: regex sources may use only plain characters, classes like \\d \\w \\s, escaped punctuation like \\. or \\/, groups ( ) and (?: ), and lookaheads (?= ) and (?! ); remove {$unsafe}.",
+                "uses {$unsafe}, which regex sources may not use (only plain characters, classes like \\d \\w \\s, escaped punctuation, groups ( ) and (?: ), and lookaheads), so it could send visitors to another site"
+            );
+        }
+        if ( ! str_starts_with( $runtime, '^' ) ) {
+            return $refuse(
+                "Refused: a regex source must start with ^ (e.g. ^/old/(.*)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site.",
+                "doesn't start with ^, so the start of the visitor's URL is kept in front of the target and can send them to another site",
+                'change the source (e.g. ^/old/(.*)$)'
+            );
+        }
+        foreach ( cowboy_mcp_redirects_regex_branches( $runtime ) as $branch ) {
+            if ( ! str_starts_with( $branch, '^' ) ) {
+                return $refuse(
+                    "Refused: a regex source must start with ^ in every alternative (e.g. ^/old-a|^/old-b, or ^/(?:old-a|old-b)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site.",
+                    "doesn't start with ^ in every alternative, so the start of the visitor's URL is kept in front of the target and can send them to another site",
+                    'change the source (e.g. ^/(?:old-a|old-b)$)'
+                );
+            }
+        }
+    }
+
+    if ( ! $conditional ) {
         $given_target = array_key_exists( 'target', $item ) ? trim( (string) $item['target'] ) : null;
         if ( $given_target !== null ) {
             // Checked and returned as Redirection will store it; invalid UTF-8 is refused below.
             $new['target'] = $given_target === '' ? null : ( cowboy_mcp_redirects_stored_target( $given_target ) ?? $given_target );
         }
-        if ( $new['action_type'] === 'url' ) {
+        // The stored target is what's judged when the agent sends none and the action stays the same.
+        // It is checked only while the rule stays switched on (enabled: false is always allowed),
+        // and refusals then say the stored target is the problem.
+        $stored_target = $stored !== null && $given_target === null && $new['action_type'] === $cur['action_type'];
+        if ( $new['action_type'] === 'url' && ( ! $stored_target || $new['enabled'] ) ) {
             if ( $new['target'] === null ) {
+                if ( $stored_target ) {
+                    return new WP_Error( 'redirect_refused', "Refused: this rule has no stored target, so it can't redirect. Send a target (e.g. /new-page) or disable the rule (enabled: false)." );
+                }
                 return $bad( "A target is required for code {$new['code']}: where should visitors go? E.g. /new-page or https://example.com/page." );
             }
             $error = cowboy_mcp_redirects_target_error( $new['target'] );
             if ( $error !== null ) {
+                if ( $stored_target ) {
+                    $error = preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 ) . ' Send a new target, or disable the rule (enabled: false).';
+                }
                 return new WP_Error( 'redirect_refused', $error );
             }
             // Red_Regex::replace() also keeps the text after the match: ^/go/ → / turns
             // /go/$/evil.example/x into //evil.example/x, and ^/go → https://partner.example turns
             // /go.evil.example/x into https://partner.example.evil.example/x. Unless every
             // alternative ends with $, the target needs a path of its own.
-            if ( $runtime !== null && ( $source_touched || $new['target'] !== $cur['target'] )
+            // Ruling T: also for a stored source and target while the rule stays switched on.
+            if ( $runtime !== null && ( $source_touched || $new['target'] !== $cur['target'] || $new['enabled'] )
                 && ! cowboy_mcp_redirects_regex_ends_anchored( $runtime ) && ! cowboy_mcp_redirects_target_has_path( (string) $new['target'] ) ) {
+                if ( ! $source_touched && $given_target === null ) {
+                    return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$new['source']} doesn't end with $ and its stored target {$new['target']} has no path, so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $, give the target a path (e.g. /new/), or disable the rule (enabled: false)." );
+                }
                 return new WP_Error( 'redirect_refused', "Refused: this regex source doesn't end with $, so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $ (e.g. ^/old/.*$) or give the target a path (e.g. /new/ or https://example.com/)." );
             }
         } elseif ( $new['action_type'] === 'error' ) {

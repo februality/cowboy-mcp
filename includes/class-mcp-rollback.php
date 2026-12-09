@@ -175,6 +175,10 @@ class Cowboy_MCP_Rollback {
 		'wp_wordfence_set_firewall_mode' => [ 'type' => 'wf_config', 'action' => 'update' ],
 
 		'wp_search_replace' => [ 'type' => 'db_rows', 'action' => 'update', 'static_id' => 'posts:post_content' ],
+
+		// Redirection rules (wp_redirects_create journals from its handler: HANDLER_JOURNALED).
+		'wp_redirects_update' => [ 'type' => 'redirect_row', 'action' => 'update', 'id_arg' => 'redirect_id' ],
+		'wp_redirects_delete' => [ 'type' => 'redirect_row', 'action' => 'delete', 'id_arg' => 'redirect_id' ],
 	];
 
 	/**
