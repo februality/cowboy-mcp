@@ -151,7 +151,7 @@ function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): a
         'hits'                  => $item->get_hits(),
         'last_hit'              => cowboy_mcp_redirects_db_time_iso( $raw_last_access ),
         'query'                 => (string) ( $flags['flag_query'] ?? 'exact' ),
-        'case_sensitive'        => ! empty( $flags['flag_case'] ),
+        'case_sensitive'        => empty( $flags['flag_case'] ), // flag_case true = ignore case (Red_Source_Flags::is_ignore_case())
         'ignore_trailing_slash' => ! empty( $flags['flag_trailing'] ),
         'warnings'              => [],
     ];

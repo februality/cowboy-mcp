@@ -79,6 +79,7 @@ function cowboy_mcp_redirects_relative( string $url ) {
  * The protected path a URL hits, prefixed with the home path (for messages), or null.
  * Compared case-insensitively after Redirection's normalisation (Red_Url_Match: path only,
  * decoded, no trailing slash, lower case), so `/WP-LOGIN.PHP/` and `/wp-login.php?x=1` hit.
+ * The home page `/` is protected only without a query string.
  * The plain OAuth fallbacks /authorize, /token and /register are not protected: they are ordinary
  * page slugs on many sites, and Cowboy answers them only when the request carries its own marker.
  */
@@ -107,7 +108,9 @@ function cowboy_mcp_redirects_protected( string $relative ): ?string {
 
     $hit = null;
     if ( $below === '/' ) {
-        $hit = '/';
+        // The bare home page only: a source like /?page_id=12 never catches it (Redirection requires
+        // the source's query parameters), so it stays allowed. Regex probes still include /?x=1.
+        $hit = $query === '' ? '/' : null;
     } elseif ( $below === '/wp-admin' || str_starts_with( $below, '/wp-admin/' ) ) {
         $hit = '/wp-admin';
     } elseif ( $below === '/wp-json' || str_starts_with( $below, '/wp-json/' ) ) {
