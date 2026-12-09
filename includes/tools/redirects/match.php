@@ -128,19 +128,66 @@ function cowboy_mcp_redirects_protected( string $relative ): ?string {
     if ( $rest === null ) {
         return null; // outside the home path: none of the home-relative entries apply
     }
-    $hit = null;
+    $hit      = null;
+    $rest_hit = cowboy_mcp_redirects_rest_hit( $rest );
     if ( $rest === '/' ) {
         // The bare home page only: a source like /?page_id=12 never catches it (Redirection requires
         // the source's query parameters), so it stays allowed. Regex probes still include /?x=1.
         $hit = $query === '' ? '/' : null;
-    } elseif ( $rest === '/wp-json' || str_starts_with( $rest, '/wp-json/' ) ) {
-        $hit = '/wp-json';
+    } elseif ( $rest_hit !== null ) {
+        $hit = $rest_hit;
     } elseif ( $rest === strtolower( Cowboy_MCP_OAuth_Address::SITE_AUTHORIZE_PATH ) ) {
         $hit = $rest;
     } elseif ( Cowboy_MCP_OAuth::is_signin_path( $rest ) && ! in_array( $rest, [ '/authorize', '/token', '/register' ], true ) ) {
         $hit = $rest;
     }
     return $hit === null ? null : $home . $hit;
+}
+
+/**
+ * Home-relative path of the REST API from rest_url() (so a custom rest_url_prefix counts), normalised
+ * like Red_Url_Match (lower case, no trailing slash); null when the REST API is reached by query
+ * (?rest_route=, plain permalinks), which protected() covers on its own.
+ */
+function cowboy_mcp_redirects_rest_path(): ?string {
+    $parts = wp_parse_url( rest_url() );
+    if ( ! is_array( $parts ) || ! empty( $parts['query'] ) ) {
+        return null;
+    }
+    $path = (string) ( $parts['path'] ?? '' );
+    $norm = ( new Red_Url_Match( $path === '' ? '/' : $path ) )->get_url();
+    $home = cowboy_mcp_redirects_home_path();
+    if ( $home !== '' ) {
+        $home_norm = ( new Red_Url_Match( $home ) )->get_url();
+        if ( ! str_starts_with( $norm, $home_norm . '/' ) ) {
+            return null;
+        }
+        $norm = substr( $norm, strlen( $home_norm ) );
+    }
+    return $norm === '/' ? null : $norm;
+}
+
+/** REST prefixes below the home path: /wp-json, rest_url()'s path, and both behind /index.php (PATH_INFO). */
+function cowboy_mcp_redirects_rest_prefixes(): array {
+    $prefixes = [ '/wp-json' ];
+    $custom   = cowboy_mcp_redirects_rest_path();
+    if ( $custom !== null ) {
+        $prefixes[] = $custom;
+    }
+    foreach ( $prefixes as $prefix ) {
+        $prefixes[] = '/index.php' . $prefix;
+    }
+    return array_values( array_unique( $prefixes ) );
+}
+
+/** The REST prefix a normalised home-relative path falls under, or null. */
+function cowboy_mcp_redirects_rest_hit( string $rest ): ?string {
+    foreach ( cowboy_mcp_redirects_rest_prefixes() as $prefix ) {
+        if ( $rest === $prefix || str_starts_with( $rest, $prefix . '/' ) ) {
+            return $prefix;
+        }
+    }
+    return null;
 }
 
 /** Core entry files protected below both the siteurl and the home path (lower case, as normalised). */
@@ -151,19 +198,27 @@ function cowboy_mcp_redirects_core_files(): array {
 /**
  * Every protected path in four forms (as is, trailing slash toggled, with a query, upper-cased),
  * prefixed with the home path (core files and /wp-admin also with the siteurl path): the probe list
- * regex sources are tested against.
+ * regex sources are tested against. The core paths also come with the login-flow queries WordPress
+ * itself sends (redirect_to, logout, lost password…) and a generic one. Memoised per request, keyed
+ * on the home, siteurl and REST addresses.
  *
  * @return string[]
  */
 function cowboy_mcp_redirects_probe_paths(): array {
+    static $memo = [];
+    $key = home_url() . '|' . site_url() . '|' . rest_url();
+    if ( isset( $memo[ $key ] ) ) {
+        return $memo[ $key ];
+    }
     $home  = cowboy_mcp_redirects_home_path();
     $bases = [
-        '/', '/wp-admin', '/wp-login.php', '/wp-json', '/?rest_route=/', '/xmlrpc.php', '/wp-cron.php',
+        '/', '/wp-admin', '/wp-login.php', '/?rest_route=/', '/xmlrpc.php', '/wp-cron.php',
         '/wp-signup.php', '/wp-activate.php', Cowboy_MCP_OAuth_Address::SITE_AUTHORIZE_PATH,
         '/cowboy-mcp-oauth/authorize', '/cowboy-mcp-oauth/hub',
         '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server',
         '/.well-known/openid-configuration',
     ];
+    $bases = array_merge( $bases, cowboy_mcp_redirects_rest_prefixes() );
     if ( $home === '' ) {
         // RFC 9728 / RFC 8414 path-insertion forms, served only at the domain root.
         $endpoint = untrailingslashit( (string) wp_parse_url( rest_url( 'cowboy-mcp/v1/endpoint' ), PHP_URL_PATH ) );
@@ -198,7 +253,20 @@ function cowboy_mcp_redirects_probe_paths(): array {
         $out[] = $query === '' ? $path . '?x=1' : $full . '&x=1';
         $out[] = strtoupper( $full );
     }
-    return array_values( array_unique( $out ) );
+
+    $queries = [
+        '?redirect_to=%2Fwp-admin%2F&reauth=1', '?redirect_to=/wp-admin/&reauth=1', '?action=logout',
+        '?action=lostpassword', '?action=rp', '?loggedout=true', '?interim-login=1', '?cmcp_probe=1',
+    ];
+    foreach ( array_unique( [ $home, $site ] ) as $base ) {
+        foreach ( array_merge( [ '/wp-admin', '/wp-admin/' ], cowboy_mcp_redirects_core_files() ) as $core ) {
+            foreach ( $queries as $q ) {
+                $out[] = $base . $core . $q;
+            }
+        }
+    }
+    $memo[ $key ] = array_values( array_unique( $out ) );
+    return $memo[ $key ];
 }
 
 /** match_url as Redirection's sanitizer computes it (redirect-sanitizer.php: 'regex', or Red_Url_Match with/without params). */

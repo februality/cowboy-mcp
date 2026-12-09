@@ -85,16 +85,18 @@ function cowboy_mcp_redirects_regex_error( string $pattern, bool $case_sensitive
 
 /** Why a protected path matters, for messages. $hit is what cowboy_mcp_redirects_protected() returned. */
 function cowboy_mcp_redirects_protected_reason( string $hit ): string {
-    $h = strtolower( $hit );
+    $h    = strtolower( $hit );
+    $rest = str_contains( $h, 'rest_route' ) || in_array( substr( $h, strlen( cowboy_mcp_redirects_home_path() ) ), cowboy_mcp_redirects_rest_prefixes(), true );
     return match ( true ) {
         str_contains( $h, 'wp-login.php' )                                      => 'the login page, so nobody could log in',
         str_contains( $h, '/wp-admin' )                                         => 'the dashboard (wp-admin), so nobody could manage the site',
-        str_contains( $h, 'wp-json' ) || str_contains( $h, 'rest_route' )       => 'the REST API, which the block editor, plugins and this connection need',
+        $rest                                                                   => 'the REST API, which the block editor, plugins and this connection need',
         str_contains( $h, 'xmlrpc.php' )                                        => 'xmlrpc.php, which apps and services use to reach the site',
         str_contains( $h, 'wp-cron.php' )                                       => 'wp-cron.php, which runs the site\'s scheduled tasks',
         str_contains( $h, 'wp-signup.php' ) || str_contains( $h, 'wp-activate.php' ) => 'the sign-up and account activation pages',
         str_contains( $h, '.well-known' ) || str_contains( $h, 'cowboy-mcp-oauth' ) => 'one of this plugin\'s sign-in addresses, so AI apps could no longer connect',
-        default                                                                 => 'the home page, so visitors could never see it',
+        rtrim( $h, '/' ) === strtolower( cowboy_mcp_redirects_home_path() )     => 'the home page, so visitors could never see it',
+        default                                                                 => 'a protected WordPress address',
     };
 }
 
@@ -145,8 +147,15 @@ function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
     return str_starts_with( $prefix, '/' ) ? $prefix : '';
 }
 
-/** A message when a redirect target is not allowed, or null. */
+/**
+ * A message when a redirect target is not allowed, or null. A target must begin with a literal path
+ * (/, not //) or a literal http(s)://host: a back-reference at the start or in the host would let a
+ * visitor choose where the redirect leads (/go/https://evil.example → https://evil.example).
+ */
 function cowboy_mcp_redirects_target_error( string $target ): ?string {
+    if ( preg_match( '/^(?:\$\{?\d|\\\\\d)/', $target ) ) {
+        return "Refused: the target {$target} starts with a back-reference, so a visitor could choose where it leads (e.g. /go/https://evil.example). Start it with a path such as /new/\$1 or a full URL such as https://example.com/\$1.";
+    }
     // Browsers read a backslash as a slash and drop control characters and spaces.
     $check = (string) preg_replace( '/[\x00-\x20\x7F]/', '', str_replace( '\\', '/', $target ) );
     if ( str_starts_with( $check, '//' ) ) {
@@ -156,12 +165,15 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
         if ( ! in_array( strtolower( $m[1] ), [ 'http', 'https' ], true ) ) {
             return "Refused: the target {$target} is not a web address (javascript:, data: and other schemes are not allowed). Give a path such as /new-page or a full http(s) URL.";
         }
-        if ( (string) wp_parse_url( $target, PHP_URL_HOST ) === '' ) {
+        if ( ! preg_match( '#^https?://([^/?\#]+)#i', $target, $host ) ) {
             return "Refused: the target {$target} is not a valid URL. Give a path such as /new-page or a full URL such as https://example.com/page.";
+        }
+        if ( preg_match( '/[$\\\\{}]/', $host[1] ) ) {
+            return "Refused: the target {$target} builds its host from a back-reference, so a visitor could choose where it leads. Write the host out, e.g. https://example.com/\$1.";
         }
         return null;
     }
-    if ( ! str_starts_with( $target, '/' ) && ! preg_match( '/^\$\{?\d/', $target ) ) {
+    if ( ! str_starts_with( $target, '/' ) ) {
         return "The target {$target} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
     }
     return null;
@@ -296,7 +308,7 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
 
     if ( array_key_exists( 'query', $item ) ) {
         if ( ! in_array( $item['query'], [ 'exact', 'ignore', 'pass', 'exactorder' ], true ) ) {
-            return $bad( 'query must be exact, ignore or pass.' );
+            return $bad( 'query must be exact, ignore, pass or exactorder.' );
         }
         $new['query'] = $item['query'];
     }
@@ -624,9 +636,14 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         $target = $row['action_data'];
         if ( $regex ) {
             // 3b. A regex rule whose target it catches again.
-            $sample = (string) preg_replace( '/\$\{?\d+\}?/', 'cmcp-sample', $target );
-            $rel    = cowboy_mcp_redirects_relative( $sample );
-            if ( ! is_wp_error( $rel ) && $source->is_match( rawurldecode( $rel ), $red->source_flags ) ) {
+            // Back-references ($1, ${1}, \1) filled with a word and with a number (for (\d+) captures).
+            $loops = false;
+            foreach ( [ 'cmcp-sample', '1' ] as $fill ) {
+                $sample = (string) preg_replace( '/\$\{?\d+\}?|\\\\\d+/', $fill, $target );
+                $rel    = cowboy_mcp_redirects_relative( $sample );
+                $loops  = $loops || ( ! is_wp_error( $rel ) && $source->is_match( rawurldecode( $rel ), $red->source_flags ) );
+            }
+            if ( $loops ) {
                 return "Refused: `{$row['url']}` → `{$target}` redirects to a URL it catches again, so visitors would loop. Narrow the pattern so it no longer catches the target (e.g. a lookahead such as `(?!new/)`), or send the target elsewhere.";
             }
         }
