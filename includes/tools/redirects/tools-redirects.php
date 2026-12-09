@@ -11,6 +11,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 }
 
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/match.php';
 
 $cowboy_mcp_redirects_ro = [
     'readOnlyHint'    => true,
@@ -33,6 +34,10 @@ return [
             'page'          => [ 'type' => 'integer', 'description' => 'Page number from 1', 'default' => 1, 'minimum' => 1 ],
             'per_page'      => [ 'type' => 'integer', 'description' => 'Up to 200 per page (default 50)', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ],
         ], [ 'title' => 'List Redirects' ] + $cowboy_mcp_redirects_ro ),
+
+        Cowboy_MCP_Tools::tool( 'wp_redirects_check_url', '[Redirects] Show what happens when someone opens one or more URLs on this site: which redirect rule matches first (rule order, regex and query handling included), where it leads, and the whole chain to the final URL, flagging loops and protected paths. Read-only: it does not count a hit or write to the log. Use it to answer \'why does this URL go there?\' and to check URLs before and after creating redirects.', [
+            'urls' => [ 'type' => 'array', 'items' => [ 'type' => 'string' ], 'minItems' => 1, 'maxItems' => 50, 'required' => true, 'description' => '1–50 paths or full URLs on this site, e.g. `["/old-page", "https://example.com/shop?id=4"]`' ],
+        ], [ 'title' => 'Check Redirect for URL' ] + $cowboy_mcp_redirects_ro ),
     ],
 
     'handlers' => [
@@ -101,6 +106,33 @@ return [
                 'page'      => $page,
                 'groups'    => cowboy_mcp_redirects_groups(),
             ];
+        },
+
+        'wp_redirects_check_url' => function ( array $a ) {
+            $urls = $a['urls'] ?? null;
+            if ( ! is_array( $urls ) || count( $urls ) < 1 || count( $urls ) > 50 ) {
+                return new WP_Error( 'invalid_params', 'urls must be a list of 1 to 50 paths or full URLs on this site, e.g. ["/old-page"].' );
+            }
+            $shape   = static fn( array $row ): array => cowboy_mcp_redirects_shape( new Red_Item( $row ), (string) ( $row['last_access'] ?? '' ) );
+            $results = [];
+            $failed  = [];
+            foreach ( array_values( $urls ) as $url ) {
+                $relative = is_string( $url ) ? cowboy_mcp_redirects_relative( $url ) : new WP_Error( 'invalid_params', 'Each URL must be a string, e.g. /old-page.' );
+                if ( is_wp_error( $relative ) ) {
+                    $failed[]  = $relative->get_error_message();
+                    $results[] = [ 'url' => is_scalar( $url ) ? (string) $url : '', 'error' => $relative->get_error_message() ];
+                    continue;
+                }
+                $trace                = cowboy_mcp_redirects_trace( $relative );
+                $trace['url']         = $url;
+                $trace['match']       = $trace['match'] ? $shape( $trace['match'] ) : null;
+                $trace['conditional'] = array_map( $shape, $trace['conditional'] );
+                $results[]            = $trace;
+            }
+            if ( count( $failed ) === count( $results ) ) {
+                return new WP_Error( 'invalid_params', implode( ' ', array_unique( $failed ) ) );
+            }
+            return [ 'results' => $results ];
         },
     ],
 ];

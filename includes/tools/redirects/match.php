@@ -1,0 +1,367 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/* ================================================================
+ *  Redirection matching engine — a side-effect-free re-run of the
+ *  plugin's front-end lookup (Red_Item::get_for_matched_url() + the
+ *  first half of get_match()). Never call Red_Item::get_match(): it
+ *  fires redirection_visit, which counts a hit and writes a log row.
+ *
+ *  Paths are server-relative ("/blog/old-page?x=1"), as Redirection
+ *  sees REQUEST_URI and stores sources: on a subfolder install they
+ *  include the home path. The protected list is expressed below the
+ *  home path and prefixed with it.
+ *
+ *  Row shape (candidates(), first_match(), resolve_target(), trace()):
+ *  an associative array with the {prefix}redirection_items columns, as
+ *  $wpdb->get_results( …, ARRAY_A ) returns them. $extra_rows (rules
+ *  of the current call that are not saved yet) use the same keys with
+ *  values in their stored form: action_data a plain target string for
+ *  match_type url (serialized for the others), match_data the JSON
+ *  string. id 0 / absent = unsaved (sorts after saved rows of the same
+ *  position, in the order given); the id of a saved row = stands in
+ *  for that row (an update). status defaults to enabled; position is
+ *  what Redirection would store (COUNT of the group's items on
+ *  create). match_url is computed when absent. Objects are cast.
+ * ================================================================ */
+
+/** True when $host is this site's host, ignoring a leading www. on either side. */
+function cowboy_mcp_redirects_is_own_host( string $host ): bool {
+    $strip = static function ( string $h ): string {
+        $h = strtolower( rtrim( $h, '.' ) );
+        return str_starts_with( $h, 'www.' ) ? substr( $h, 4 ) : $h;
+    };
+    $own = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+    return $own !== '' && $strip( $host ) === $strip( $own );
+}
+
+/**
+ * A path or full URL → server-relative path + query (fragment dropped, not decoded).
+ * A full http(s) URL on this site (or its www. variant) loses scheme and host;
+ * one on another host is a WP_Error `foreign_host`.
+ *
+ * @return string|WP_Error
+ */
+function cowboy_mcp_redirects_relative( string $url ) {
+    $given = trim( $url );
+    $url   = $given;
+    $hash  = strpos( $url, '#' );
+    if ( $hash !== false ) {
+        $url = substr( $url, 0, $hash );
+    }
+    if ( $url === '' ) {
+        return new WP_Error( 'invalid_params', 'Empty URL. Give a path on this site, e.g. /old-page.' );
+    }
+    if ( str_starts_with( $url, '//' ) || preg_match( '#^[a-z][a-z0-9+.\-]*:#i', $url ) ) {
+        $parts  = wp_parse_url( str_starts_with( $url, '//' ) ? 'http:' . $url : $url );
+        $scheme = is_array( $parts ) ? strtolower( (string) ( $parts['scheme'] ?? '' ) ) : '';
+        if ( ! in_array( $scheme, [ 'http', 'https' ], true ) || empty( $parts['host'] ) ) {
+            return new WP_Error( 'invalid_params', sprintf( '%s is not a web address. Give a path on this site (e.g. /old-page) or a full http(s) URL on this site.', $given ) );
+        }
+        if ( ! cowboy_mcp_redirects_is_own_host( (string) $parts['host'] ) ) {
+            return new WP_Error(
+                'foreign_host',
+                sprintf(
+                    '%1$s is on another site (%2$s). Give a path on this site, e.g. /old-page, or a full URL on %3$s.',
+                    $given,
+                    (string) $parts['host'],
+                    (string) wp_parse_url( home_url(), PHP_URL_HOST )
+                )
+            );
+        }
+        $path = (string) ( $parts['path'] ?? '' );
+        $url  = ( $path === '' ? '/' : $path ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' );
+    }
+    return str_starts_with( $url, '/' ) ? $url : '/' . $url;
+}
+
+/**
+ * The protected path a URL hits, prefixed with the home path (for messages), or null.
+ * Compared case-insensitively after Redirection's normalisation (Red_Url_Match: path only,
+ * decoded, no trailing slash, lower case), so `/WP-LOGIN.PHP/` and `/wp-login.php?x=1` hit.
+ * The plain OAuth fallbacks /authorize, /token and /register are not protected: they are ordinary
+ * page slugs on many sites, and Cowboy answers them only when the request carries its own marker.
+ */
+function cowboy_mcp_redirects_protected( string $relative ): ?string {
+    $home  = cowboy_mcp_redirects_home_path();
+    $qpos  = strpos( $relative, '?' );
+    $path  = $qpos === false ? $relative : substr( $relative, 0, $qpos );
+    $query = $qpos === false ? '' : substr( $relative, $qpos + 1 );
+
+    if ( stripos( rawurldecode( $query ), 'rest_route=' ) !== false ) {
+        return $home . '/?rest_route=';
+    }
+
+    $norm  = ( new Red_Url_Match( $path === '' ? '/' : $path ) )->get_url();
+    $below = $norm;
+    if ( $home !== '' ) {
+        $home_norm = ( new Red_Url_Match( $home ) )->get_url();
+        if ( $norm === $home_norm ) {
+            $below = '/';
+        } elseif ( str_starts_with( $norm, $home_norm . '/' ) ) {
+            $below = substr( $norm, strlen( $home_norm ) );
+        } else {
+            return null; // outside this site: WordPress never serves it
+        }
+    }
+
+    $hit = null;
+    if ( $below === '/' ) {
+        $hit = '/';
+    } elseif ( $below === '/wp-admin' || str_starts_with( $below, '/wp-admin/' ) ) {
+        $hit = '/wp-admin';
+    } elseif ( $below === '/wp-json' || str_starts_with( $below, '/wp-json/' ) ) {
+        $hit = '/wp-json';
+    } elseif ( in_array( $below, [ '/wp-login.php', '/xmlrpc.php', '/wp-cron.php', '/wp-signup.php', '/wp-activate.php', strtolower( Cowboy_MCP_OAuth_Address::SITE_AUTHORIZE_PATH ) ], true ) ) {
+        $hit = $below;
+    } elseif ( Cowboy_MCP_OAuth::is_signin_path( $below ) && ! in_array( $below, [ '/authorize', '/token', '/register' ], true ) ) {
+        $hit = $below;
+    }
+    return $hit === null ? null : $home . $hit;
+}
+
+/**
+ * Every protected path in four forms (as is, trailing slash toggled, with a query, upper-cased),
+ * prefixed with the home path: the probe list regex sources are tested against.
+ *
+ * @return string[]
+ */
+function cowboy_mcp_redirects_probe_paths(): array {
+    $home  = cowboy_mcp_redirects_home_path();
+    $bases = [
+        '/', '/wp-admin', '/wp-login.php', '/wp-json', '/?rest_route=/', '/xmlrpc.php', '/wp-cron.php',
+        '/wp-signup.php', '/wp-activate.php', Cowboy_MCP_OAuth_Address::SITE_AUTHORIZE_PATH,
+        '/cowboy-mcp-oauth/authorize', '/cowboy-mcp-oauth/hub',
+        '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server',
+        '/.well-known/openid-configuration',
+    ];
+    if ( $home === '' ) {
+        // RFC 9728 / RFC 8414 path-insertion forms, served only at the domain root.
+        $endpoint = untrailingslashit( (string) wp_parse_url( rest_url( 'cowboy-mcp/v1/endpoint' ), PHP_URL_PATH ) );
+        if ( $endpoint !== '' ) {
+            $bases[] = '/.well-known/oauth-protected-resource' . $endpoint;
+        }
+        $site = Cowboy_MCP_OAuth_Address::site_issuer();
+        $site = $site ? untrailingslashit( (string) wp_parse_url( $site, PHP_URL_PATH ) ) : '';
+        if ( $site !== '' ) {
+            $bases[] = '/.well-known/oauth-authorization-server' . $site;
+        }
+    }
+
+    $out = [];
+    foreach ( $bases as $base ) {
+        $full  = $home . $base;
+        $qpos  = strpos( $full, '?' );
+        $path  = $qpos === false ? $full : substr( $full, 0, $qpos );
+        $query = $qpos === false ? '' : substr( $full, $qpos );
+        $out[] = $full;
+        $toggled = str_ends_with( $path, '/' ) ? substr( $path, 0, -1 ) : $path . '/';
+        if ( $toggled !== '' ) {
+            $out[] = $toggled . $query;
+        }
+        $out[] = $query === '' ? $path . '?x=1' : $full . '&x=1';
+        $out[] = strtoupper( $full );
+    }
+    return array_values( array_unique( $out ) );
+}
+
+/** match_url as Redirection's sanitizer computes it (redirect-sanitizer.php: 'regex', or Red_Url_Match with/without params). */
+function cowboy_mcp_redirects_match_url( array $row ): string {
+    $item = new Red_Item( $row );
+    if ( $item->is_regex() ) {
+        return 'regex';
+    }
+    $match = new Red_Url_Match( $item->get_url() );
+    return $item->source_flags && $item->source_flags->is_query_exact_order() ? $match->get_url_with_params() : $match->get_url();
+}
+
+/**
+ * Enabled rows Redirection would consider for a (decoded) request path, in its order: position, then id.
+ * The query mirrors get_for_matched_url(): match_url IN (path, path+query, 'regex'). It does not
+ * join groups (a disabled group cascades to its items) and reads the database, not the redirect cache.
+ *
+ * @param string  $relative   Decoded server-relative path + query.
+ * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ * @return array[] Rows.
+ */
+function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = [] ): array {
+    global $wpdb;
+    $match   = new Red_Url_Match( $relative );
+    $without = $match->get_url();
+    $with    = $match->get_url_with_params();
+
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; values prepared.
+    $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE match_url IN (%s, %s, 'regex') AND status = 'enabled' LIMIT %d", $without, $with, 20000 ), ARRAY_A );
+
+    $list = [];
+    foreach ( (array) $rows as $row ) {
+        $list[ 'id:' . (int) $row['id'] ] = $row;
+    }
+    $keys = [ strtolower( $without ), strtolower( $with ) ];
+    foreach ( array_values( $extra_rows ) as $n => $row ) {
+        $row = (array) $row;
+        $id  = (int) ( $row['id'] ?? 0 );
+        if ( $id > 0 ) {
+            unset( $list[ 'id:' . $id ] ); // the unsaved version stands in for the stored one
+        }
+        $row['status'] = (string) ( $row['status'] ?? 'enabled' );
+        if ( $row['status'] !== 'enabled' ) {
+            continue;
+        }
+        $row['match_url'] = isset( $row['match_url'] ) && is_string( $row['match_url'] ) && $row['match_url'] !== '' ? $row['match_url'] : cowboy_mcp_redirects_match_url( $row );
+        if ( $row['match_url'] !== 'regex' && ! in_array( strtolower( $row['match_url'] ), $keys, true ) ) {
+            continue;
+        }
+        $list[ 'extra:' . $n ] = $row;
+    }
+
+    $list = array_values( $list );
+    usort(
+        $list,
+        static function ( array $a, array $b ): int {
+            $pa = (int) ( $a['position'] ?? 0 );
+            $pb = (int) ( $b['position'] ?? 0 );
+            if ( $pa !== $pb ) {
+                return $pa <=> $pb;
+            }
+            $ia = (int) ( $a['id'] ?? 0 ) ?: PHP_INT_MAX;
+            $ib = (int) ( $b['id'] ?? 0 ) ?: PHP_INT_MAX;
+            return $ia <=> $ib; // equal (two unsaved rows) keeps input order: usort is stable on PHP 8
+        }
+    );
+    return $list;
+}
+
+/**
+ * The first rule that would fire for a (decoded) request path, without running it.
+ * Each candidate's source is tested with the pure Red_Url::is_match(). Rules with another
+ * match_type (login, cookie, referrer…) whose source matches go into `conditional`: they may or
+ * may not fire depending on the visitor, and the search goes on. A redirect rule whose target
+ * resolves empty is skipped, as Redirection skips it.
+ *
+ * @param string  $relative   Decoded server-relative path + query.
+ * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ * @return array{match: array|null, conditional: array[]}
+ */
+function cowboy_mcp_redirects_first_match( string $relative, array $extra_rows = [] ): array {
+    $conditional = [];
+    foreach ( cowboy_mcp_redirects_candidates( $relative, $extra_rows ) as $row ) {
+        $item = new Red_Item( $row );
+        if ( $item->source_flags === null || ! ( new Red_Url( $item->get_url() ) )->is_match( $relative, $item->source_flags ) ) {
+            continue;
+        }
+        if ( $item->get_match_type() !== 'url' ) {
+            $conditional[] = $row;
+            continue;
+        }
+        if ( $item->action === null || $item->match === null ) {
+            continue; // unknown action or matcher: get_match() returns false
+        }
+        if ( $item->action->needs_target() && cowboy_mcp_redirects_resolve_target( $row, $relative ) === null ) {
+            continue;
+        }
+        return [ 'match' => $row, 'conditional' => $conditional ];
+    }
+    return [ 'match' => null, 'conditional' => $conditional ];
+}
+
+/**
+ * Where a rule sends a (decoded) request path: regex back-references applied by Red_Regex
+ * (same '@…@s' delimiter rule as matching), Redirection's guard against a capture producing
+ * //other-host, and `pass` query handling. Null for rules without a target (error, nothing,
+ * random) or an empty target. The redirection_url_target filter (target shortcodes such as
+ * [userid]) is not applied: third-party filters may have side effects.
+ */
+function cowboy_mcp_redirects_resolve_target( array $row, string $relative ): ?string {
+    $item = new Red_Item( $row );
+    if ( $item->action === null || $item->match === null || $item->source_flags === null || ! $item->action->needs_target() ) {
+        return null;
+    }
+    $target = $item->match->get_target_url( $relative, $item->get_url(), $item->source_flags, true );
+    if ( ! is_string( $target ) || $target === '' ) {
+        return null;
+    }
+    $target = Red_Url_Query::add_to_target( $target, $relative, $item->source_flags );
+    return $target === '' ? null : (string) $target;
+}
+
+/** True where Redirection's front end never runs: its protected REST prefix, and wp-admin (is_admin()). */
+function cowboy_mcp_redirects_not_served( string $decoded ): bool {
+    if ( function_exists( 'red_get_rest_api' ) ) {
+        $rest = wp_parse_url( red_get_rest_api() );
+        if ( is_array( $rest ) && isset( $rest['path'] ) ) {
+            $prefix = $rest['path'] . ( isset( $rest['query'] ) ? '?' . $rest['query'] : '' );
+            if ( str_starts_with( $decoded, $prefix ) ) {
+                return true;
+            }
+        }
+    }
+    return str_starts_with( $decoded, cowboy_mcp_redirects_home_path() . '/wp-admin/' );
+}
+
+/**
+ * What happens when a visitor opens a URL: the first matching rule, then each target on this site
+ * looked up again, up to 10 hops. The URL is decoded once, as Redirection
+ * decodes REQUEST_URI. `loop` is true when a hop leads back to a URL already visited (final_url is
+ * then null). `final_code` is the HTTP code of a non-redirect rule (e.g. 410) answering the final
+ * URL, else null. match / conditional are rows (see file header); hops are
+ * {from, to, code, redirect_id}.
+ *
+ * @param string  $relative   Server-relative path + query (cowboy_mcp_redirects_relative()).
+ * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ */
+function cowboy_mcp_redirects_trace( string $relative, array $extra_rows = [] ): array {
+    $current = rawurldecode( $relative );
+    $out     = [
+        'url'         => $relative,
+        'protected'   => cowboy_mcp_redirects_protected( $current ),
+        'match'       => null,
+        'final_url'   => $current,
+        'final_code'  => null,
+        'hops'        => [],
+        'loop'        => false,
+        'conditional' => [],
+    ];
+    $seen = [ $current => true ];
+
+    while ( ! cowboy_mcp_redirects_not_served( $current ) ) {
+        $found = cowboy_mcp_redirects_first_match( $current, $extra_rows );
+        if ( ! $out['hops'] ) {
+            $out['match']       = $found['match'];
+            $out['conditional'] = $found['conditional'];
+        }
+        $row = $found['match'];
+        if ( $row === null ) {
+            break;
+        }
+        $target = ( $row['action_type'] ?? '' ) === 'url' ? cowboy_mcp_redirects_resolve_target( $row, $current ) : null;
+        if ( $target === null ) {
+            $out['final_code'] = (int) ( $row['action_code'] ?? 0 ) ?: null; // error / nothing / pass / random answer here
+            break;
+        }
+        if ( count( $out['hops'] ) >= 10 ) {
+            break;
+        }
+        $out['hops'][]    = [
+            'from'        => $current,
+            'to'          => $target,
+            'code'        => (int) ( $row['action_code'] ?? 0 ),
+            'redirect_id' => (int) ( $row['id'] ?? 0 ) ?: null,
+        ];
+        $out['final_url'] = $target;
+
+        $next = cowboy_mcp_redirects_relative( $target );
+        if ( is_wp_error( $next ) ) {
+            break; // leaves this site
+        }
+        $next = rawurldecode( $next );
+        if ( isset( $seen[ $next ] ) ) {
+            $out['loop']      = true;
+            $out['final_url'] = null;
+            break;
+        }
+        $seen[ $next ] = true;
+        $current       = $next;
+    }
+    return $out;
+}

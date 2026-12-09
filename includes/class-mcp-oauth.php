@@ -1841,7 +1841,7 @@ class Cowboy_MCP_OAuth {
     }
 
     /** A root-level sign-in address (path below the home path, no trailing slash): discovery, authorize, plain fallbacks. */
-    private static function is_signin_path( string $path ): bool {
+    public static function is_signin_path( string $path ): bool {
         return str_starts_with( $path, '/.well-known/oauth-' )
             || str_starts_with( $path, '/.well-known/openid-configuration' )
             || str_starts_with( $path, '/cowboy-mcp-oauth/' )
