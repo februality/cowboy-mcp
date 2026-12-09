@@ -176,6 +176,18 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
     if ( ! str_starts_with( $target, '/' ) ) {
         return "The target {$target} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
     }
+    // After the leading /, the agent must write a fixed character. A captured value (or a character
+    // that wp_sanitize_redirect() strips or a [shortcode] Redirection expands to nothing) could
+    // otherwise turn /$1 into //evil.example after keep_target_relative() has checked it.
+    // Non-ASCII (UTF-8) letters are fine: they are percent-encoded, never a slash.
+    if ( $target !== '/' ) {
+        $second  = $target[1];
+        $backref = (bool) preg_match( '/^\/(?:\$\{?\d|\\\\\d)/', $target );
+        $fixed   = (bool) preg_match( '/^[A-Za-z0-9._~\-?#=&+$]$/', $second ) || ord( $second ) >= 0x80;
+        if ( $backref || ! $fixed ) {
+            return 'Refused: the target must start with a fixed path segment (e.g. /new/$1); a target that begins with a captured value can send visitors to another site.';
+        }
+    }
     return null;
 }
 
