@@ -28,8 +28,8 @@ return [
             'code'          => [ 'type' => 'integer', 'description' => 'Only rules with this HTTP code, e.g. 301 or 410' ],
             'regex'         => [ 'type' => 'boolean', 'description' => 'true: only regular-expression rules; false: only plain ones' ],
             'not_hit_since' => [ 'type' => 'string', 'description' => 'Date (YYYY-MM-DD): only rules with no hit since then, including rules never hit' ],
-            'orderby'       => [ 'type' => 'string', 'description' => '`source`, `hits` or `last_hit` (default newest first)', 'enum' => [ 'source', 'hits', 'last_hit' ] ],
-            'order'         => [ 'type' => 'string', 'description' => '`asc` or `desc` (default newest first)', 'enum' => [ 'asc', 'desc' ] ],
+            'orderby'       => [ 'type' => 'string', 'description' => '`source`, `hits`, `last_hit` (default newest first)', 'enum' => [ 'source', 'hits', 'last_hit' ] ],
+            'order'         => [ 'type' => 'string', 'description' => '`asc` or `desc`', 'enum' => [ 'asc', 'desc' ] ],
             'page'          => [ 'type' => 'integer', 'description' => 'Page number from 1', 'default' => 1, 'minimum' => 1 ],
             'per_page'      => [ 'type' => 'integer', 'description' => 'Up to 200 per page (default 50)', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ],
         ], [ 'title' => 'List Redirects' ] + $cowboy_mcp_redirects_ro ),
@@ -77,7 +77,7 @@ return [
             $order_cols = [ 'source' => 'url', 'hits' => 'last_count', 'last_hit' => 'last_access' ];
             $orderby    = $order_cols[ $a['orderby'] ?? '' ] ?? null;
             $direction  = isset( $a['order'] ) ? ( strtolower( (string) $a['order'] ) === 'asc' ? 'ASC' : 'DESC' ) : ( ( $a['orderby'] ?? '' ) === 'source' ? 'ASC' : 'DESC' );
-            $order_sql  = $orderby ? "{$orderby} {$direction}, id DESC" : 'id DESC';
+            $order_sql  = $orderby ? "{$orderby} {$direction}, id DESC" : "id {$direction}";
 
             $per_page = max( 1, min( 200, (int) ( $a['per_page'] ?? 50 ) ) );
             $page     = max( 1, (int) ( $a['page'] ?? 1 ) );
