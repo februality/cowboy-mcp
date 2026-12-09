@@ -63,7 +63,7 @@ return [
                         'source'                => [ 'type' => 'string', 'description' => 'Path to redirect from, e.g. `/old-page`. A full URL on this site is reduced to its path. With `regex: true`, a regular expression without delimiters matched against the path, e.g. `^/blog/(\d+)/(.*)$`' ],
                         'target'                => [ 'type' => 'string', 'description' => 'Where to send visitors: a path on this site (`/new-page`) or a full http(s) URL. With regex, `$1`, `$2` insert the captured parts. Leave out for codes 404 and 410' ],
                         'code'                  => [ 'type' => 'integer', 'description' => "301 permanent (default), 302 temporary, 307 or 308; or 404 'not found' / 410 'gone' to answer instead of redirecting" ],
-                        'regex'                 => [ 'type' => 'boolean', 'description' => 'true when source is a regular expression (default false)' ],
+                        'regex'                 => [ 'type' => 'boolean', 'description' => 'true when source is a regular expression (default false). Regex sources must start with ^ (e.g. ^/old/(.*)$).' ],
                         'query'                 => [ 'type' => 'string', 'description' => "How a query string (`?a=b`) is matched: `exact` (only that query), `ignore` (any query, dropped), `pass` (any query, passed on to the target). Default: Redirection's site setting" ],
                         'case_sensitive'        => [ 'type' => 'boolean', 'description' => "true: /Page and /page are different. Default: Redirection's site setting" ],
                         'ignore_trailing_slash' => [ 'type' => 'boolean', 'description' => "true: /page and /page/ match the same rule. Default: Redirection's site setting" ],

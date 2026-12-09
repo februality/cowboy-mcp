@@ -1161,13 +1161,12 @@ class Cowboy_MCP_Rollback {
 			return new WP_Error( 'undo_unsupported', 'Redirection is not active; activate it, then undo again.' );
 		}
 		$table = $wpdb->prefix . 'redirection_items';
-		$fix   = " which Cowboy MCP doesn't change. Move the rule to a WordPress group in wp-admin › Redirection first.";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Redirection's own table; value prepared.
 		$live = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
 		if ( is_array( $live ) ) {
 			$module = self::redirect_group_module( (int) $live['group_id'] );
 			if ( $module !== null && $module !== 1 ) {
-				return new WP_Error( 'undo_group_not_writable', "Redirect #{$id} is now in group #{$live['group_id']}, an Apache or Nginx group,{$fix}" );
+				return new WP_Error( 'undo_group_not_writable', "Redirect #{$id} is now in group #{$live['group_id']}, an Apache or Nginx group, which Cowboy MCP doesn't change. Move it to a WordPress group in wp-admin › Redirection first." );
 			}
 		}
 
@@ -1184,7 +1183,7 @@ class Cowboy_MCP_Rollback {
 				return new WP_Error( 'undo_group_missing', "Group #{$gid} no longer exists; recreate it in wp-admin › Redirection first." );
 			}
 			if ( $module !== 1 ) {
-				return new WP_Error( 'undo_group_not_writable', "Group #{$gid} is now an Apache or Nginx group,{$fix}" );
+				return new WP_Error( 'undo_group_not_writable', "Group #{$gid} is now an Apache or Nginx group, which Cowboy MCP doesn't change, so the rule can't be put back there. Switch the group back to WordPress in wp-admin › Redirection, or recreate the rule there yourself." );
 			}
 			$row['id'] = $id;
 			if ( is_array( $live ) ) {

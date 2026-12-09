@@ -183,6 +183,27 @@ function cowboy_mcp_redirects_regex_branches( string $p ): array {
     return $branches;
 }
 
+/**
+ * Whether every top-level alternative of a regex ends with an unescaped $ (so nothing of the URL
+ * is left after the match). A branch with \Q is never counted: its $ may be literal.
+ */
+function cowboy_mcp_redirects_regex_ends_anchored( string $pattern ): bool {
+    foreach ( cowboy_mcp_redirects_regex_branches( $pattern ) as $branch ) {
+        if ( str_contains( $branch, '\\Q' ) || preg_match( '/(?<!\\\\)(?:\\\\\\\\)*\$$/', $branch ) !== 1 ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** A redirect target with a path of its own: a relative path other than a bare /, or a full URL with / right after the host. */
+function cowboy_mcp_redirects_target_has_path( string $target ): bool {
+    if ( preg_match( '#^[a-z][a-z0-9+.\-]*:#i', $target ) ) {
+        return preg_match( '#^https?://[^/?\#\\\\]+/#i', $target ) === 1;
+    }
+    return $target !== '/';
+}
+
 /** The literal start of a regex up to its first metacharacter ('' when it doesn't start with /). */
 function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
     $p      = str_starts_with( $pattern, '^' ) ? substr( $pattern, 1 ) : $pattern;
@@ -388,15 +409,20 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
     // /$/evil.example/new/x, and wp_sanitize_redirect() strips the $ (Location: //evil.example/…).
     // Judged on the pattern Redirection runs (stored form, rawurldecoded), for a new rule and
     // whenever an update changes the source or turns the regex flag on.
-    if ( $new['regex'] ) {
-        $runtime = rawurldecode( cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) );
-        $touched = $stored === null || $new['regex'] !== $cur['regex']
-            || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) !== $cur['source'] );
-        if ( $touched ) {
+    $runtime        = $new['regex'] ? rawurldecode( cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) ) : null;
+    $source_touched = $stored === null || $new['regex'] !== $cur['regex']
+        || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) !== $cur['source'] );
+    if ( $runtime !== null ) {
+        if ( $source_touched ) {
             // (?m) lets a later ^ match after a newline in the URL; (?x) comments and (?C…) callout
             // strings would hide a | from the branch scan below. Refused wherever they appear.
             if ( preg_match( '/\(\?(?:\^?[a-zA-Z-]*[mx]|C)/', $runtime ) ) {
                 return new WP_Error( 'redirect_refused', 'Refused: a regex source cannot use the (?m), (?x) or (?C) options here; they stop the ^ anchor from holding. Write the pattern without them, e.g. ^/old/(.*)$.' );
+            }
+            // \K restarts the match, so everything before it is kept in front of the target
+            // (^(?:.*)\K/go/(.*) catches /$/evil.example/go/x). Escaped backslash pairs are skipped.
+            if ( str_contains( str_replace( '\\\\', '', $runtime ), '\\K' ) ) {
+                return new WP_Error( 'redirect_refused', "Refused: a regex source cannot use \\K; it restarts the match, so the start of the visitor's URL is kept in front of the target and can send them to another site. Write the pattern without it, e.g. ^/old/(.*)$." );
             }
             $branches = cowboy_mcp_redirects_regex_branches( $runtime );
             if ( ! str_starts_with( $runtime, '^' ) ) {
@@ -457,6 +483,14 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             $error = cowboy_mcp_redirects_target_error( $new['target'] );
             if ( $error !== null ) {
                 return new WP_Error( 'redirect_refused', $error );
+            }
+            // Red_Regex::replace() also keeps the text after the match: ^/go/ → / turns
+            // /go/$/evil.example/x into //evil.example/x, and ^/go → https://partner.example turns
+            // /go.evil.example/x into https://partner.example.evil.example/x. Unless every
+            // alternative ends with $, the target needs a path of its own.
+            if ( $runtime !== null && ( $source_touched || $new['target'] !== $cur['target'] )
+                && ! cowboy_mcp_redirects_regex_ends_anchored( $runtime ) && ! cowboy_mcp_redirects_target_has_path( (string) $new['target'] ) ) {
+                return new WP_Error( 'redirect_refused', "Refused: this regex source doesn't end with $, so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $ (e.g. ^/old/.*$) or give the target a path (e.g. /new/ or https://example.com/)." );
             }
         } elseif ( $new['action_type'] === 'error' ) {
             if ( $given_target !== null && $given_target !== '' ) {

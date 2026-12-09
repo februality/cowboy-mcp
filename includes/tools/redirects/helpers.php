@@ -300,9 +300,16 @@ function cowboy_mcp_redirects_create_detail( array $item ): array {
 function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
     $items   = (array) ( $a['_normalized'] ?? [] );
     $created = [];
+    global $wpdb;
     foreach ( array_values( $items ) as $k => $item ) {
         $red = Red_Item::create( cowboy_mcp_redirects_create_detail( $item ) );
         if ( is_wp_error( $red ) || ! $red ) {
+            // "Unable to get newly added redirect": the insert worked but the re-read did not, so
+            // the row exists under $wpdb->insert_id (the last insert, nothing ran in between).
+            if ( is_wp_error( $red ) && $red->get_error_message() === 'Unable to get newly added redirect' && (int) $wpdb->insert_id > 0 ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Redirection's own table.
+                $wpdb->delete( $wpdb->prefix . 'redirection_items', [ 'id' => (int) $wpdb->insert_id ], [ '%d' ] );
+            }
             foreach ( $created as $done ) {
                 $done->delete();
             }
@@ -321,8 +328,9 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
     $batch      = Cowboy_MCP_Rollback::$batch_id;
     $shapes     = [];
     $change_ids = [];
+    $warnings   = array_values( (array) ( $a['_warnings'] ?? [] ) );
     try {
-        foreach ( $created as $red ) {
+        foreach ( $created as $k => $red ) {
             $id     = (int) $red->get_id();
             $stored = Red_Item::get_by_id( $id );
             if ( $stored ) {
@@ -331,14 +339,18 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
             $change = Cowboy_MCP_Rollback::record_create( 'wp_redirects_create', 'redirect_row', (string) $id );
             if ( $change !== null ) {
                 $change_ids[] = $change;
+            } else {
+                $warnings[ $k ]   = (array) ( $warnings[ $k ] ?? [] );
+                $warnings[ $k ][] = "Created, but no undo entry was recorded for redirect #{$id}.";
             }
         }
     } finally {
         Cowboy_MCP_Rollback::$batch_id = $prev;
     }
+    ksort( $warnings );
     return [
         'created'    => $shapes,
-        'warnings'   => cowboy_mcp_redirects_warning_list( (array) ( $a['_warnings'] ?? [] ) ),
+        'warnings'   => cowboy_mcp_redirects_warning_list( $warnings ),
         'change_ids' => $change_ids,
         'batch_id'   => $change_ids ? $batch : null,
     ];
