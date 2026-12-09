@@ -159,11 +159,8 @@ function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): a
         'query'                 => (string) ( $flags['flag_query'] ?? 'exact' ),
         'case_sensitive'        => empty( $flags['flag_case'] ), // flag_case true = ignore case (Red_Source_Flags::is_ignore_case())
         'ignore_trailing_slash' => ! empty( $flags['flag_trailing'] ),
-        'warnings'              => [],
+        'warnings'              => cowboy_mcp_redirects_stored_warnings( $item ),
     ];
-    if ( function_exists( 'cowboy_mcp_redirects_stored_warnings' ) ) {
-        $shape['warnings'] = cowboy_mcp_redirects_stored_warnings( $item );
-    }
     return $shape;
 }
 

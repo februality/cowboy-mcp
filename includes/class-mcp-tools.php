@@ -103,6 +103,9 @@ class Cowboy_MCP_Tools {
         'wp_woo_create_refund'  => 'cowboy_mcp_woo_check_order_args',
         'wp_woo_add_order_note' => 'cowboy_mcp_woo_check_order_args',
         'wp_update_mcp_settings' => 'cowboy_mcp_settings_check_args',
+        'wp_redirects_create'    => 'cowboy_mcp_redirects_check_create',
+        'wp_redirects_update'    => 'cowboy_mcp_redirects_check_update',
+        'wp_redirects_delete'    => 'cowboy_mcp_redirects_check_delete',
     ];
 
     /** Map from domain file path to category name. */

@@ -1,0 +1,800 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/* ================================================================
+ *  Write checks for wp_redirects_create / update / delete. They run
+ *  from call_tool()'s PRE_DISPATCH, so a dry run refuses exactly what
+ *  a real call refuses. See the spec's "Checks" section.
+ *
+ *  1 protected sources · 2 invalid regex · 3 loops · 4 writable
+ *  groups · 5 conditional rules; plus warnings (chains, shadowed
+ *  rules). What a call changes decides which checks run.
+ *
+ *  Agent-facing field names (source, target, code, regex, query,
+ *  case_sensitive, ignore_trailing_slash, title, group_id, enabled)
+ *  are mapped to Redirection's create()/update() detail format here.
+ *  Rows passed to the matching engine use the stored form described
+ *  in match.php; this file tags the rows of the current call with
+ *  `_cmcp_item` (the item's index) so results can name them.
+ * ================================================================ */
+
+/** Fields one redirect item may carry. */
+function cowboy_mcp_redirects_item_fields(): array {
+    return [ 'source', 'target', 'code', 'regex', 'query', 'case_sensitive', 'ignore_trailing_slash', 'title', 'group_id', 'enabled', 'example_url' ];
+}
+
+/** array_is_list() for PHP 8.0. */
+function cowboy_mcp_redirects_is_list( array $a ): bool {
+    return $a === [] || array_keys( $a ) === range( 0, count( $a ) - 1 );
+}
+
+/** Codes agents may set: redirects (action url) and the two "answer here" codes (action error). */
+function cowboy_mcp_redirects_codes(): array {
+    return [ 301 => 'url', 302 => 'url', 303 => 'url', 307 => 'url', 308 => 'url', 404 => 'error', 410 => 'error' ];
+}
+
+/** A source as Redirection will store it (Red_Item_Sanitize::sanitize_url(): kses strip, leading /, rawurldecode). */
+function cowboy_mcp_redirects_stored_url( string $url, bool $regex ): string {
+    return (string) ( new Red_Item_Sanitize() )->sanitize_url( $url, $regex );
+}
+
+/**
+ * PHP's reason a pattern fails to compile the way Redirection compiles it at runtime
+ * (Red_Regex: '@' delimiters, @ escaped, s modifier, i when case-insensitive), or null.
+ */
+function cowboy_mcp_redirects_regex_error( string $pattern, bool $case_sensitive ): ?string {
+    $regex   = '@' . str_replace( '@', '\\@', rawurldecode( $pattern ) ) . '@s' . ( $case_sensitive ? '' : 'i' );
+    $message = null;
+    // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- captures preg's compile warning, restored below.
+    set_error_handler(
+        static function ( int $errno, string $errstr ) use ( &$message ): bool {
+            $message = $errstr;
+            return true;
+        }
+    );
+    try {
+        $result = preg_match( $regex, '' );
+    } finally {
+        restore_error_handler();
+    }
+    if ( $result !== false ) {
+        return null;
+    }
+    if ( ! is_string( $message ) || $message === '' ) {
+        $message = preg_last_error_msg();
+    }
+    return (string) preg_replace( '/^(?:preg_match\(\):\s*)?(?:Compilation failed:\s*)?/i', '', $message );
+}
+
+/** Why a protected path matters, for messages. $hit is what cowboy_mcp_redirects_protected() returned. */
+function cowboy_mcp_redirects_protected_reason( string $hit ): string {
+    $h = strtolower( $hit );
+    return match ( true ) {
+        str_contains( $h, 'wp-login.php' )                                      => 'the login page, so nobody could log in',
+        str_contains( $h, '/wp-admin' )                                         => 'the dashboard (wp-admin), so nobody could manage the site',
+        str_contains( $h, 'wp-json' ) || str_contains( $h, 'rest_route' )       => 'the REST API, which the block editor, plugins and this connection need',
+        str_contains( $h, 'xmlrpc.php' )                                        => 'xmlrpc.php, which apps and services use to reach the site',
+        str_contains( $h, 'wp-cron.php' )                                       => 'wp-cron.php, which runs the site\'s scheduled tasks',
+        str_contains( $h, 'wp-signup.php' ) || str_contains( $h, 'wp-activate.php' ) => 'the sign-up and account activation pages',
+        str_contains( $h, '.well-known' ) || str_contains( $h, 'cowboy-mcp-oauth' ) => 'one of this plugin\'s sign-in addresses, so AI apps could no longer connect',
+        default                                                                 => 'the home page, so visitors could never see it',
+    };
+}
+
+/** What a conditional rule depends on, by Redirection match type. */
+function cowboy_mcp_redirects_condition_label( string $type ): string {
+    $labels = [
+        'login'    => 'the visitor\'s login state',
+        'role'     => 'the visitor\'s role',
+        'referrer' => 'the referring page',
+        'agent'    => 'the visitor\'s browser (user agent)',
+        'cookie'   => 'a cookie',
+        'header'   => 'a request header',
+        'custom'   => 'a custom filter',
+        'server'   => 'the server name',
+        'ip'       => 'the visitor\'s IP address',
+        'page'     => 'the page being a 404',
+        'language' => 'the visitor\'s language',
+    ];
+    return $labels[ $type ] ?? "a '{$type}' condition";
+}
+
+/** Refusal message for a group agents may not write to, or null for a WordPress group (and, with $missing_ok, a deleted one). */
+function cowboy_mcp_redirects_group_error( int $group_id, bool $missing_ok = false ): ?string {
+    foreach ( cowboy_mcp_redirects_group_rows() as $row ) {
+        if ( (int) $row->id !== $group_id ) {
+            continue;
+        }
+        $label = sprintf( "group %d '%s'", $group_id, (string) $row->name );
+        $fix   = ' Use a WordPress group (see wp_redirects_list) or edit it in wp-admin › Redirection.';
+        return match ( (int) $row->module_id ) {
+            1       => null,
+            2       => "Refused: {$label} writes the site's .htaccess file, which Cowboy MCP doesn't change." . $fix,
+            3       => "Refused: {$label} is an Nginx group (rules exported for the server's configuration), which Cowboy MCP doesn't change." . $fix,
+            default => "Refused: {$label} is not a WordPress group, so Cowboy MCP doesn't change it." . $fix,
+        };
+    }
+    return $missing_ok ? null : "Refused: group {$group_id} does not exist. Pick a group from the groups summary of wp_redirects_list.";
+}
+
+/** The literal start of a regex up to its first metacharacter ('' when it doesn't start with /). */
+function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
+    $p      = str_starts_with( $pattern, '^' ) ? substr( $pattern, 1 ) : $pattern;
+    $len    = strcspn( $p, '\\.*+?()[]{}|$^' );
+    $prefix = substr( $p, 0, $len );
+    if ( $len < strlen( $p ) && in_array( $p[ $len ], [ '?', '*', '{' ], true ) ) {
+        $prefix = substr( $prefix, 0, -1 ); // the quantifier makes the last literal optional
+    }
+    return str_starts_with( $prefix, '/' ) ? $prefix : '';
+}
+
+/** A message when a redirect target is not allowed, or null. */
+function cowboy_mcp_redirects_target_error( string $target ): ?string {
+    // Browsers read a backslash as a slash and drop control characters and spaces.
+    $check = (string) preg_replace( '/[\x00-\x20\x7F]/', '', str_replace( '\\', '/', $target ) );
+    if ( str_starts_with( $check, '//' ) ) {
+        return "Refused: the target {$target} starts with //, which browsers read as another site. Give a path such as /new-page or a full https:// URL.";
+    }
+    if ( preg_match( '#^([a-z][a-z0-9+.\-]*):#i', $check, $m ) ) {
+        if ( ! in_array( strtolower( $m[1] ), [ 'http', 'https' ], true ) ) {
+            return "Refused: the target {$target} is not a web address (javascript:, data: and other schemes are not allowed). Give a path such as /new-page or a full http(s) URL.";
+        }
+        if ( (string) wp_parse_url( $target, PHP_URL_HOST ) === '' ) {
+            return "Refused: the target {$target} is not a valid URL. Give a path such as /new-page or a full URL such as https://example.com/page.";
+        }
+        return null;
+    }
+    if ( ! str_starts_with( $target, '/' ) && ! preg_match( '/^\$\{?\d/', $target ) ) {
+        return "The target {$target} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
+    }
+    return null;
+}
+
+/**
+ * Merge an agent's item over a stored record (update) or the defaults (create) and return it in
+ * Redirection's create()/update() detail format, plus `_changed` (agent field names) and, for regex
+ * items, `_example_url`. Defaults: code 301, regex false, enabled true, the default group, query /
+ * case / trailing slash from Redirection's site settings. A same-site full URL source keeps its path
+ * and query. Updates carry the stored position, match_data options and (for conditional rules)
+ * leave action_data out, so Redirection keeps it as it is.
+ *
+ * @param array      $item   Agent fields.
+ * @param array|null $stored Stored {prefix}redirection_items row (ARRAY_A) for an update.
+ * @return array|WP_Error
+ */
+function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null ): array|WP_Error {
+    $bad = static fn( string $message ): WP_Error => new WP_Error( 'invalid_params', $message );
+
+    $unknown = array_diff( array_keys( $item ), cowboy_mcp_redirects_item_fields() );
+    if ( $unknown ) {
+        return $bad( 'Unknown field(s): ' . implode( ', ', $unknown ) . '. A redirect takes: ' . implode( ', ', cowboy_mcp_redirects_item_fields() ) . '.' );
+    }
+    foreach ( [ 'regex', 'case_sensitive', 'ignore_trailing_slash', 'enabled' ] as $key ) {
+        if ( array_key_exists( $key, $item ) && ! is_bool( $item[ $key ] ) ) {
+            return $bad( "{$key} must be true or false." );
+        }
+    }
+    foreach ( [ 'source', 'query', 'example_url' ] as $key ) {
+        if ( array_key_exists( $key, $item ) && ! is_string( $item[ $key ] ) ) {
+            return $bad( "{$key} must be a string." );
+        }
+    }
+    foreach ( [ 'target', 'title' ] as $key ) {
+        if ( array_key_exists( $key, $item ) && $item[ $key ] !== null && ! is_string( $item[ $key ] ) ) {
+            return $bad( "{$key} must be a string." );
+        }
+    }
+    foreach ( [ 'code', 'group_id' ] as $key ) {
+        if ( array_key_exists( $key, $item ) && ! is_int( $item[ $key ] ) && ! ( is_string( $item[ $key ] ) && ctype_digit( $item[ $key ] ) ) ) {
+            return $bad( "{$key} must be a number." );
+        }
+    }
+
+    // Current values: the stored record, or the defaults for a new rule.
+    $site = Red_Options::get();
+    if ( $stored === null ) {
+        if ( ! isset( $item['source'] ) ) {
+            return $bad( 'source is required: the path to redirect from, e.g. /old-page.' );
+        }
+        $group = cowboy_mcp_redirects_default_group();
+        if ( $group === null && ! isset( $item['group_id'] ) ) {
+            return new WP_Error( 'redirect_refused', 'Refused: there is no WordPress redirect group to put the rule in. Create one in wp-admin › Redirection, then try again.' );
+        }
+        $cur = [
+            'source'                => null,
+            'regex'                 => false,
+            'query'                 => (string) ( $site['flag_query'] ?? 'exact' ),
+            'case_sensitive'        => empty( $site['flag_case'] ),
+            'ignore_trailing_slash' => ! empty( $site['flag_trailing'] ),
+            'target'                => null,
+            'code'                  => 301,
+            'action_type'           => 'url',
+            'title'                 => null,
+            'group_id'              => (int) $group,
+            'enabled'               => true,
+            'match_type'            => 'url',
+            'options'               => null,
+        ];
+    } else {
+        $red   = new Red_Item( $stored );
+        $flags = $red->source_flags ? $red->source_flags->get_json() : [];
+        $data  = json_decode( (string) ( $stored['match_data'] ?? '' ), true );
+        $cur   = [
+            'source'                => (string) $stored['url'],
+            'regex'                 => (bool) $stored['regex'],
+            'query'                 => (string) ( $flags['flag_query'] ?? 'exact' ),
+            'case_sensitive'        => empty( $flags['flag_case'] ),
+            'ignore_trailing_slash' => ! empty( $flags['flag_trailing'] ),
+            'target'                => ( $stored['match_type'] === 'url' && in_array( $stored['action_type'], [ 'url', 'pass' ], true ) && (string) $stored['action_data'] !== '' ) ? (string) $stored['action_data'] : null,
+            'code'                  => (int) $stored['action_code'],
+            'action_type'           => (string) $stored['action_type'],
+            'title'                 => isset( $stored['title'] ) && $stored['title'] !== '' ? (string) $stored['title'] : null,
+            'group_id'              => (int) $stored['group_id'],
+            'enabled'               => $stored['status'] === 'enabled',
+            'match_type'            => (string) $stored['match_type'],
+            'options'               => is_array( $data ) && isset( $data['options'] ) && is_array( $data['options'] ) ? $data['options'] : null,
+        ];
+    }
+    $new = $cur;
+
+    $conditional = $cur['match_type'] !== 'url';
+    if ( $conditional ) {
+        // Only enabled, title and group_id may change (check 5). Anything else is listed in _changed
+        // without being applied, so validate() refuses it with the conditional-rule message.
+        $other = array_diff( array_keys( $item ), [ 'enabled', 'title', 'group_id', 'example_url' ] );
+        $item  = array_intersect_key( $item, array_flip( [ 'enabled', 'title', 'group_id' ] ) );
+    }
+
+    if ( array_key_exists( 'regex', $item ) ) {
+        $new['regex'] = $item['regex'];
+    }
+
+    if ( array_key_exists( 'source', $item ) ) {
+        $source = trim( $item['source'] );
+        if ( $source === '' ) {
+            return $bad( 'source must not be empty: give the path to redirect from, e.g. /old-page.' );
+        }
+        if ( $new['regex'] ) {
+            if ( preg_match( '#^\^?https?:#i', $source ) ) {
+                return $bad( "A regex source is matched against the path only: leave out the scheme and host, e.g. ^/blog/(.*)$ instead of {$source}." );
+            }
+        } else {
+            if ( str_starts_with( $source, '//' ) ) {
+                return $bad( "The source {$source} must start with a single /, e.g. /old-page (// would be read as another site)." );
+            }
+            $relative = cowboy_mcp_redirects_relative( $source );
+            if ( is_wp_error( $relative ) ) {
+                if ( $relative->get_error_code() === 'foreign_host' ) {
+                    return new WP_Error( 'redirect_refused', 'Refused: ' . $relative->get_error_message() . ' Redirection only redirects addresses on this site.' );
+                }
+                return $bad( $relative->get_error_message() );
+            }
+            $source = $relative;
+        }
+        $new['source'] = $source;
+    }
+    if ( $new['source'] === null || cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) === '' ) {
+        return $bad( 'source is not a usable path. Give the path to redirect from, e.g. /old-page.' );
+    }
+
+    if ( array_key_exists( 'query', $item ) ) {
+        if ( ! in_array( $item['query'], [ 'exact', 'ignore', 'pass', 'exactorder' ], true ) ) {
+            return $bad( 'query must be exact, ignore or pass.' );
+        }
+        $new['query'] = $item['query'];
+    }
+    if ( $new['regex'] && $new['query'] !== 'exact' ) {
+        if ( array_key_exists( 'query', $item ) ) {
+            return $bad( 'query applies to plain sources only: a regex source is matched against the path and query string together. Leave query out, or match the query in the pattern.' );
+        }
+        $new['query'] = 'exact'; // what Red_Source_Flags forces for regex rules
+    }
+    foreach ( [ 'case_sensitive', 'ignore_trailing_slash', 'enabled' ] as $key ) {
+        if ( array_key_exists( $key, $item ) ) {
+            $new[ $key ] = $item[ $key ];
+        }
+    }
+    if ( array_key_exists( 'title', $item ) ) {
+        $title        = trim( (string) $item['title'] );
+        $new['title'] = $title === '' ? null : $title;
+    }
+    if ( array_key_exists( 'group_id', $item ) ) {
+        $new['group_id'] = (int) $item['group_id'];
+    }
+
+    if ( ! $conditional ) {
+        if ( array_key_exists( 'code', $item ) ) {
+            $code  = (int) $item['code'];
+            $codes = cowboy_mcp_redirects_codes();
+            if ( ! isset( $codes[ $code ] ) ) {
+                return $bad( "code {$code} is not supported. Use 301 (permanent), 302 (temporary), 303, 307 or 308 to redirect, or 404 / 410 to answer 'not found' / 'gone'." );
+            }
+            $new['code']        = $code;
+            $new['action_type'] = $codes[ $code ];
+        }
+        $given_target = array_key_exists( 'target', $item ) ? trim( (string) $item['target'] ) : null;
+        if ( $given_target !== null ) {
+            $new['target'] = $given_target === '' ? null : $given_target;
+        }
+        if ( $new['action_type'] === 'url' ) {
+            if ( $new['target'] === null ) {
+                return $bad( "A target is required for code {$new['code']}: where should visitors go? E.g. /new-page or https://example.com/page." );
+            }
+            $error = cowboy_mcp_redirects_target_error( $new['target'] );
+            if ( $error !== null ) {
+                return new WP_Error( 'redirect_refused', $error );
+            }
+        } elseif ( $new['action_type'] === 'error' ) {
+            if ( $given_target !== null && $given_target !== '' ) {
+                return $bad( "Code {$new['code']} answers '" . ( $new['code'] === 410 ? 'gone' : 'not found' ) . "' itself, so it takes no target. Leave target out, or use 301 or 302 to redirect." );
+            }
+            $new['target'] = null;
+        } elseif ( $given_target !== null ) {
+            return $bad( "Rule #{$stored['id']} uses Redirection's '{$new['action_type']}' action. Send code with the target (301, 302, 307 or 308 to redirect), or edit it in wp-admin › Redirection." );
+        }
+    }
+
+    $changed = [];
+    if ( $stored === null ) {
+        $changed = array_values( array_diff( array_keys( $item ), [ 'example_url' ] ) );
+    } else {
+        foreach ( [ 'regex', 'query', 'case_sensitive', 'ignore_trailing_slash', 'target', 'code', 'title', 'group_id', 'enabled' ] as $key ) {
+            if ( $new[ $key ] !== $cur[ $key ] ) {
+                $changed[] = $key;
+            }
+        }
+        if ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) !== $cur['source'] ) {
+            array_unshift( $changed, 'source' );
+        }
+        if ( $conditional ) {
+            $changed = array_values( array_unique( array_merge( $changed, $other ) ) );
+        }
+    }
+
+    $detail = [
+        'url'         => (string) $new['source'],
+        'regex'       => $new['regex'],
+        'match_type'  => $new['match_type'],
+        'action_type' => $new['action_type'],
+        'action_code' => $new['code'],
+        'match_data'  => [
+            'source' => [
+                'flag_query'    => $new['query'],
+                'flag_case'     => ! $new['case_sensitive'],
+                'flag_trailing' => $new['ignore_trailing_slash'],
+                'flag_regex'    => $new['regex'],
+            ],
+        ],
+        'title'       => $new['title'],
+        'group_id'    => $new['group_id'],
+        'enabled'     => $new['enabled'],
+    ];
+    if ( $new['options'] !== null ) {
+        $detail['match_data']['options'] = $new['options'];
+    }
+    if ( ! $conditional ) {
+        // Redirection writes action_data only when given an array; [] clears it for actions without a target.
+        $detail['action_data'] = in_array( $new['action_type'], [ 'url', 'pass' ], true ) ? [ 'url' => (string) $new['target'] ] : [];
+    }
+    if ( $stored !== null ) {
+        $detail['position'] = (int) $stored['position']; // update() would otherwise reset it to 0
+    }
+    if ( $new['regex'] && isset( $item['example_url'] ) && trim( $item['example_url'] ) !== '' ) {
+        $detail['_example_url'] = trim( $item['example_url'] );
+    }
+    $detail['_changed'] = $changed;
+    return $detail;
+}
+
+/**
+ * Stored-form row for a normalised item (see match.php), tagged with `_cmcp_item`.
+ * A new rule's position is what Redirection's create() stores: the group's item count, plus the
+ * items of this call already placed in that group.
+ */
+function cowboy_mcp_redirects_item_row( array $item, ?array $stored, int $index, array &$placed ): array {
+    $regex = ! empty( $item['regex'] );
+    $gid   = (int) $item['group_id'];
+    if ( $stored !== null ) {
+        $position = (int) $stored['position'];
+    } else {
+        if ( ! isset( $placed[ $gid ] ) ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; value prepared.
+            $placed[ $gid ] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}redirection_items WHERE group_id = %d", $gid ) );
+        }
+        $position = $placed[ $gid ]++;
+    }
+    $conditional = ( $item['match_type'] ?? 'url' ) !== 'url';
+    return [
+        'id'          => $stored !== null ? (int) $stored['id'] : 0,
+        'url'         => cowboy_mcp_redirects_stored_url( (string) $item['url'], $regex ),
+        'regex'       => $regex ? 1 : 0,
+        'match_type'  => (string) ( $item['match_type'] ?? 'url' ),
+        'action_type' => (string) $item['action_type'],
+        'action_code' => (int) $item['action_code'],
+        'action_data' => $conditional ? ( $stored['action_data'] ?? null ) : ( $item['action_data']['url'] ?? null ),
+        'match_data'  => (string) wp_json_encode( $item['match_data'], JSON_UNESCAPED_SLASHES ),
+        'status'      => ! empty( $item['enabled'] ) ? 'enabled' : 'disabled',
+        'group_id'    => $gid,
+        'position'    => $position,
+        'title'       => $item['title'] ?? null,
+        '_cmcp_item'  => $index,
+    ];
+}
+
+/** "rule #12 /a → /b", "item 3 /a → /b", or just "/a → /b" for the rule being checked. */
+function cowboy_mcp_redirects_hop_label( array $hop, int $self ): string {
+    $arrow = $hop['from'] . ' → ' . $hop['to'];
+    $row   = $hop['row'];
+    if ( isset( $row['_cmcp_item'] ) ) {
+        return (int) $row['_cmcp_item'] === $self ? $arrow : 'item ' . ( (int) $row['_cmcp_item'] + 1 ) . ' ' . $arrow;
+    }
+    return 'the existing rule #' . (int) $row['id'] . ' ' . $arrow;
+}
+
+/**
+ * Follow a rule's target through the rules Redirection would run, in its order (first_match():
+ * stored rules plus this call's rows), up to 20 steps, without trace()'s 10-hop cap.
+ *
+ * @param array  $rows  This call's rows; the checked rule is the one tagged $self (forced enabled).
+ * @param string $from  The URL the checked rule catches (for labels).
+ * @param string $start The checked rule's target.
+ * @return array{loop: bool, existing_loop: bool, hops: array[]}
+ */
+function cowboy_mcp_redirects_walk( array $rows, int $self, string $from, string $start ): array {
+    $out     = [ 'loop' => false, 'existing_loop' => false, 'hops' => [ [ 'from' => $from, 'to' => $start, 'row' => $rows[ $self ] ] ] ];
+    $current = $start;
+    $seen    = [];
+    for ( $step = 0; $step < 20; $step++ ) {
+        $relative = cowboy_mcp_redirects_relative( $current );
+        if ( is_wp_error( $relative ) ) {
+            break; // leaves this site
+        }
+        $decoded = rawurldecode( $relative );
+        if ( isset( $seen[ $decoded ] ) ) {
+            $out['existing_loop'] = true;
+            break;
+        }
+        $seen[ $decoded ] = true;
+        if ( cowboy_mcp_redirects_not_served( $decoded ) ) {
+            break;
+        }
+        $row = cowboy_mcp_redirects_first_match( $decoded, $rows )['match'];
+        if ( $row === null ) {
+            break;
+        }
+        if ( isset( $row['_cmcp_item'] ) && (int) $row['_cmcp_item'] === $self ) {
+            $out['loop'] = true;
+            break;
+        }
+        $next = ( $row['action_type'] ?? '' ) === 'url' ? cowboy_mcp_redirects_resolve_target( $row, $decoded ) : null;
+        if ( $next === null ) {
+            break; // answered here (404, 410, pass…)
+        }
+        $out['hops'][] = [ 'from' => $decoded, 'to' => $next, 'row' => $row ];
+        $current       = $next;
+    }
+    return $out;
+}
+
+/**
+ * Run the checks on normalised items. Items of one create call are validated together: each one's
+ * row joins the others' loop and shadow analysis.
+ *
+ * @param array $items   Normalised items keyed by their index in the call.
+ * @param array $context {tool: create|update, stored: row|null, changed?: string[]} (changed defaults to each item's _changed).
+ * @return array{errors: array<int,string>, warnings: array<int,string[]>}
+ */
+function cowboy_mcp_redirects_validate( array $items, array $context ): array {
+    $stored = $context['stored'] ?? null;
+    $placed = [];
+    $rows   = [];
+    foreach ( $items as $k => $item ) {
+        $rows[ $k ] = cowboy_mcp_redirects_item_row( $item, $stored, (int) $k, $placed );
+    }
+    $errors   = [];
+    $warnings = [];
+    foreach ( $items as $k => $item ) {
+        $warnings[ $k ] = [];
+        $changed        = $context['changed'] ?? ( $item['_changed'] ?? [] );
+        $error          = cowboy_mcp_redirects_check_item( $item, $rows, (int) $k, (string) ( $context['tool'] ?? 'create' ), $stored, $changed, $warnings[ $k ] );
+        if ( $error !== null ) {
+            $errors[ $k ] = $error;
+        }
+    }
+    return [ 'errors' => $errors, 'warnings' => $warnings ];
+}
+
+/** One item's checks; returns the refusal (first problem) or null, and adds warnings. */
+function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, string $tool, ?array $stored, array $changed, array &$warnings ): ?string {
+    // 4. Writable groups: the target group, and the stored row's group (when it still exists).
+    $error = cowboy_mcp_redirects_group_error( (int) $item['group_id'] );
+    if ( $error !== null ) {
+        return $error;
+    }
+    if ( $stored !== null && (int) $stored['group_id'] !== (int) $item['group_id'] ) {
+        $error = cowboy_mcp_redirects_group_error( (int) $stored['group_id'], true );
+        if ( $error !== null ) {
+            return $error;
+        }
+    }
+
+    $reenable  = $stored !== null && in_array( 'enabled', $changed, true ) && ! empty( $item['enabled'] );
+    $all       = $tool === 'create' || $reenable;
+    $run_12    = $all || array_intersect( $changed, [ 'source', 'regex', 'query', 'case_sensitive', 'ignore_trailing_slash' ] );
+    $run_3     = $run_12 || array_intersect( $changed, [ 'target', 'code' ] );
+    $row       = $rows[ $k ];
+    $regex     = ! empty( $row['regex'] );
+    $red       = new Red_Item( $row );
+    $source    = new Red_Url( $row['url'] );
+    $type      = (string) $row['match_type'];
+
+    // 5. Conditional rules: only enabled, title and group_id here.
+    if ( $type !== 'url' ) {
+        $other = array_diff( $changed, [ 'enabled', 'title', 'group_id' ] );
+        if ( $other ) {
+            $id = $stored !== null ? (int) $stored['id'] : 0;
+            return "Rule #{$id} depends on " . cowboy_mcp_redirects_condition_label( $type ) . '; only enabled, title and group_id can be changed here. Edit its conditions in wp-admin › Redirection.';
+        }
+        $run_3 = false; // its targets depend on the visitor
+    }
+
+    if ( $run_12 ) {
+        // 2. Invalid regex (before 1: a pattern that never compiles never matches a probe).
+        if ( $regex ) {
+            $reason = cowboy_mcp_redirects_regex_error( $row['url'], ! $red->source_flags->is_ignore_case() );
+            if ( $reason !== null ) {
+                $as = $row['url'] !== trim( (string) $item['url'] ) ? " (as Redirection would save `{$item['url']}`)" : '';
+                return "Refused: `{$row['url']}`{$as} is not a valid regular expression ({$reason}). Redirection would save it and it would never match.";
+            }
+        }
+        // 1. Protected sources.
+        if ( $regex ) {
+            foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
+                if ( $source->is_match( $probe, $red->source_flags ) ) {
+                    $hit = cowboy_mcp_redirects_protected( $probe ) ?? cowboy_mcp_redirects_home_path() . '/';
+                    return "Refused: the source `{$row['url']}` would also catch {$probe}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '. Narrow the pattern, e.g. `^/blog/(.*)$`.';
+                }
+            }
+        } else {
+            $hit = cowboy_mcp_redirects_protected( $row['url'] );
+            if ( $hit !== null ) {
+                $reason = cowboy_mcp_redirects_protected_reason( $hit );
+                return ( ( new Red_Url_Match( $row['url'] ) )->get_url() === $hit ? "Refused: {$row['url']} is {$reason}." : "Refused: the source {$row['url']} would catch {$hit}, {$reason}." ) . ' Choose a different source.';
+            }
+        }
+    }
+
+    // Probe for the loop walk of a regex rule and for shadowing: the source itself, or for a
+    // regex its example_url / literal prefix, as long as the rule really catches it.
+    $probe   = null;
+    $example = null;
+    if ( $regex ) {
+        if ( isset( $item['_example_url'] ) ) {
+            $rel = cowboy_mcp_redirects_relative( (string) $item['_example_url'] );
+            if ( is_wp_error( $rel ) ) {
+                return 'example_url must be a path on this site, e.g. /blog/2019/hello. ' . $rel->get_error_message();
+            }
+            $example = rawurldecode( $rel );
+            if ( $source->is_match( $example, $red->source_flags ) ) {
+                $probe = $example;
+            } else {
+                $warnings[] = "example_url {$item['_example_url']} is not caught by the source pattern, so it was not used to check for loops or earlier rules.";
+                $example    = null;
+            }
+        } else {
+            $prefix = cowboy_mcp_redirects_literal_prefix( $row['url'] );
+            if ( $prefix !== '' && $source->is_match( $prefix, $red->source_flags ) ) {
+                $probe = $prefix;
+            }
+        }
+    } else {
+        $probe = $row['url'];
+    }
+
+    // The checked rule takes part in its own analysis even when it is saved switched off.
+    $analysis               = $rows;
+    $analysis[ $k ]['status'] = 'enabled';
+
+    // 3. Loops (rules that redirect).
+    if ( $run_3 && $row['action_type'] === 'url' && is_string( $row['action_data'] ) && $row['action_data'] !== '' ) {
+        $target = $row['action_data'];
+        if ( $regex ) {
+            // 3b. A regex rule whose target it catches again.
+            $sample = (string) preg_replace( '/\$\{?\d+\}?/', 'cmcp-sample', $target );
+            $rel    = cowboy_mcp_redirects_relative( $sample );
+            if ( ! is_wp_error( $rel ) && $source->is_match( rawurldecode( $rel ), $red->source_flags ) ) {
+                return "Refused: `{$row['url']}` → `{$target}` redirects to a URL it catches again, so visitors would loop. Narrow the pattern so it no longer catches the target (e.g. a lookahead such as `(?!new/)`), or send the target elsewhere.";
+            }
+        }
+        // 3a. Walk the chain from the target (a regex rule only from its example_url).
+        $walk = null;
+        if ( ! $regex ) {
+            $walk = cowboy_mcp_redirects_walk( $analysis, $k, $row['url'], $target );
+        } elseif ( $example !== null ) {
+            $resolved = cowboy_mcp_redirects_resolve_target( $analysis[ $k ], $example );
+            if ( $resolved !== null ) {
+                $walk = cowboy_mcp_redirects_walk( $analysis, $k, $example, $resolved );
+            }
+        }
+        if ( $walk !== null ) {
+            $first = $walk['hops'][0];
+            if ( $walk['loop'] ) {
+                if ( count( $walk['hops'] ) === 1 ) {
+                    return "Refused: {$first['from']} → {$first['to']} leads straight back to a URL this rule catches, so visitors would loop. Point it at a different page.";
+                }
+                $others = array_map( static fn( array $hop ): string => cowboy_mcp_redirects_hop_label( $hop, $k ), array_slice( $walk['hops'], 1 ) );
+                $change = $walk['hops'][1]['row'];
+                $change = isset( $change['_cmcp_item'] ) ? 'item ' . ( (int) $change['_cmcp_item'] + 1 ) : '#' . (int) $change['id'];
+                return "Refused: {$first['from']} → {$first['to']} and " . implode( ', then ', $others ) . " would send visitors in a loop. Point {$first['from']} at the final page instead, or change {$change}.";
+            }
+            $path = array_merge( [ $first['from'] ], array_column( $walk['hops'], 'to' ) );
+            if ( $walk['existing_loop'] ) {
+                $warnings[] = "The target {$first['to']} runs into an existing redirect loop (" . implode( ' → ', $path ) . ' → …). Fix that loop (see wp_redirects_check_url) or point this rule elsewhere.';
+            } elseif ( count( $walk['hops'] ) >= 2 ) {
+                $final      = end( $path );
+                $warnings[] = 'This makes a redirect chain of ' . count( $walk['hops'] ) . ' hops: ' . implode( ' → ', $path ) . ". Point {$first['from']} straight at {$final} so visitors skip the extra redirects.";
+            }
+        }
+    }
+
+    // Shadowed rules (warning): an earlier rule already catches the probe.
+    if ( $run_12 && $type === 'url' && $probe !== null ) {
+        $match = cowboy_mcp_redirects_first_match( $probe, $analysis )['match'];
+        if ( $match !== null && ! ( isset( $match['_cmcp_item'] ) && (int) $match['_cmcp_item'] === $k ) ) {
+            if ( isset( $match['_cmcp_item'] ) ) {
+                $n          = (int) $match['_cmcp_item'] + 1;
+                $warnings[] = "Item {$n} of this call ({$match['url']}) runs first and already catches {$probe}, so this rule will never apply. Remove or change one of the two.";
+            } else {
+                $id         = (int) $match['id'];
+                $warnings[] = "Rule #{$id} (`{$match['url']}`) runs first and already catches {$probe}, so this rule will never apply. Change or disable #{$id}, or ask the owner to reorder the rules in wp-admin › Redirection.";
+            }
+        }
+    }
+    return null;
+}
+
+/** One WP_Error for every problem of a call: the item's own message, or the spec's batch form. */
+function cowboy_mcp_redirects_refusal( array $problems, array $items ): WP_Error {
+    ksort( $problems );
+    if ( count( $items ) === 1 ) {
+        return new WP_Error( 'redirect_refused', (string) reset( $problems ) );
+    }
+    $parts = [];
+    foreach ( $problems as $k => $message ) {
+        $source  = is_array( $items[ $k ] ?? null ) && isset( $items[ $k ]['source'] ) && is_scalar( $items[ $k ]['source'] ) ? (string) $items[ $k ]['source'] : '?';
+        $parts[] = sprintf( 'item %d (%s): %s', (int) $k + 1, $source, rtrim( $message, '. ' ) );
+    }
+    return new WP_Error(
+        'redirect_refused',
+        sprintf( 'Nothing was saved. %d of %d redirects have problems: %s.', count( $problems ), count( $items ), implode( '; ', $parts ) )
+    );
+}
+
+/** The stored row for a redirect_id argument, or a WP_Error. */
+function cowboy_mcp_redirects_stored_row( $id ): array|WP_Error {
+    if ( ! ( is_int( $id ) || ( is_string( $id ) && ctype_digit( $id ) ) ) || (int) $id < 1 ) {
+        return new WP_Error( 'invalid_params', 'redirect_id must be the id of a redirect, from wp_redirects_list or wp_redirects_check_url.' );
+    }
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; value prepared.
+    $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE id = %d", (int) $id ), ARRAY_A );
+    if ( ! is_array( $row ) ) {
+        return new WP_Error( 'redirect_not_found', sprintf( 'Redirect #%d not found. Find ids with wp_redirects_list.', (int) $id ) );
+    }
+    return $row;
+}
+
+/**
+ * PRE_DISPATCH for wp_redirects_create: all items normalised and checked before any write.
+ * Returns the args plus `_normalized` (detail items) and `_warnings` (string[] per item, same order).
+ */
+function cowboy_mcp_redirects_check_create( array $a ): array|WP_Error {
+    $list = $a['redirects'] ?? null;
+    if ( ! is_array( $list ) || ! cowboy_mcp_redirects_is_list( $list ) || count( $list ) < 1 || count( $list ) > 100 ) {
+        return new WP_Error( 'invalid_params', 'redirects must be a list of 1 to 100 redirects, e.g. [{"source":"/old-page","target":"/new-page"}].' );
+    }
+    $problems   = [];
+    $normalized = [];
+    foreach ( $list as $k => $item ) {
+        if ( ! is_array( $item ) || ( $item !== [] && cowboy_mcp_redirects_is_list( $item ) ) ) {
+            $problems[ $k ] = 'Each redirect must be an object such as {"source":"/old-page","target":"/new-page"}.';
+            continue;
+        }
+        $n = cowboy_mcp_redirects_normalize_item( $item );
+        if ( is_wp_error( $n ) ) {
+            $problems[ $k ] = $n->get_error_message();
+            continue;
+        }
+        $normalized[ $k ] = $n;
+    }
+    $checked   = cowboy_mcp_redirects_validate( $normalized, [ 'tool' => 'create', 'stored' => null ] );
+    $problems += $checked['errors'];
+    if ( $problems ) {
+        return cowboy_mcp_redirects_refusal( $problems, $list );
+    }
+    $a['_normalized'] = array_values( $normalized );
+    $a['_warnings']   = array_values( $checked['warnings'] );
+    return $a;
+}
+
+/** PRE_DISPATCH for wp_redirects_update: the patch merged over the stored record, checked by what it changes. */
+function cowboy_mcp_redirects_check_update( array $a ): array|WP_Error {
+    $row = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
+    if ( is_wp_error( $row ) ) {
+        return $row;
+    }
+    $patch = [];
+    foreach ( $a as $key => $value ) {
+        if ( ! in_array( $key, [ 'redirect_id', 'dry_run', 'confirm' ], true ) && ! str_starts_with( (string) $key, '_' ) ) {
+            $patch[ $key ] = $value;
+        }
+    }
+    if ( ! array_diff( array_keys( $patch ), [ 'example_url' ] ) ) {
+        return new WP_Error( 'invalid_params', 'Give at least one field to change: source, target, code, regex, query, case_sensitive, ignore_trailing_slash, title, group_id or enabled.' );
+    }
+    $n = cowboy_mcp_redirects_normalize_item( $patch, $row );
+    if ( is_wp_error( $n ) ) {
+        return $n;
+    }
+    $checked = cowboy_mcp_redirects_validate( [ $n ], [ 'tool' => 'update', 'stored' => $row, 'changed' => $n['_changed'] ] );
+    if ( $checked['errors'] ) {
+        return new WP_Error( 'redirect_refused', (string) reset( $checked['errors'] ) );
+    }
+    $a['_normalized'] = [ $n ];
+    $a['_warnings']   = [ $checked['warnings'][0] ];
+    return $a;
+}
+
+/** PRE_DISPATCH for wp_redirects_delete: always allowed except in Apache / Nginx groups. `_normalized` = [ stored row ]. */
+function cowboy_mcp_redirects_check_delete( array $a ): array|WP_Error {
+    $row = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
+    if ( is_wp_error( $row ) ) {
+        return $row;
+    }
+    $error = cowboy_mcp_redirects_group_error( (int) $row['group_id'], true );
+    if ( $error !== null ) {
+        return new WP_Error( 'redirect_refused', $error );
+    }
+    $a['_normalized'] = [ $row ];
+    $a['_warnings']   = [ [] ];
+    return $a;
+}
+
+/**
+ * Warnings for a stored rule, shown in the list / check-url shapes: rules that break today's checks.
+ *
+ * @param Red_Item|array $row A Red_Item or a stored row (ARRAY_A).
+ * @return string[]
+ */
+function cowboy_mcp_redirects_stored_warnings( Red_Item|array $row ): array {
+    $item     = is_array( $row ) ? new Red_Item( $row ) : $row;
+    $flags    = $item->source_flags;
+    $url      = (string) $item->get_url();
+    $warnings = [];
+    if ( $flags === null || $url === '' ) {
+        return $warnings;
+    }
+    if ( $item->is_regex() ) {
+        if ( cowboy_mcp_redirects_regex_error( $url, ! $flags->is_ignore_case() ) !== null ) {
+            $warnings[] = 'invalid regex: never matches';
+        } else {
+            $source = new Red_Url( $url );
+            foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
+                if ( $source->is_match( $probe, $flags ) ) {
+                    $warnings[] = 'catches a protected path: ' . ( cowboy_mcp_redirects_protected( $probe ) ?? cowboy_mcp_redirects_home_path() . '/' );
+                    break;
+                }
+            }
+        }
+    } else {
+        $hit = cowboy_mcp_redirects_protected( $url );
+        if ( $hit !== null ) {
+            $warnings[] = 'catches a protected path: ' . $hit;
+        }
+    }
+    if ( $item->get_match_type() !== 'url' ) {
+        $warnings[] = 'conditional rule: depends on ' . cowboy_mcp_redirects_condition_label( (string) $item->get_match_type() );
+    }
+    return $warnings;
+}

@@ -12,6 +12,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/match.php';
+require_once __DIR__ . '/checks.php';
 
 $cowboy_mcp_redirects_ro = [
     'readOnlyHint'    => true,
