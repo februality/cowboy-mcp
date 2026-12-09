@@ -148,11 +148,31 @@ function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
 }
 
 /**
- * A message when a redirect target is not allowed, or null. A target must begin with a literal path
- * (/, not //) or a literal http(s)://host: a back-reference at the start or in the host would let a
- * visitor choose where the redirect leads (/go/https://evil.example → https://evil.example).
+ * A target as Redirection's URL matcher stores it (URL_Match::save() → Red_Match::sanitize_url(),
+ * after the sanitizer's trim): cut at the first CR/LF/TAB, Unicode control and format characters
+ * (U+00AD, U+200B, U+FEFF…) removed. Null when it is not valid UTF-8 (Redirection would store '').
+ */
+function cowboy_mcp_redirects_stored_target( string $target ): ?string {
+    $target = (string) preg_replace( "/[\r\n\t].*?$/s", '', trim( $target ) );
+    $clean  = preg_replace( '/[^\PC\s]/u', '', $target );
+    return is_string( $clean ) ? $clean : null;
+}
+
+/**
+ * A message when a redirect target is not allowed, or null. The target is judged as Redirection will
+ * store it (cowboy_mcp_redirects_stored_target()). It must begin with a literal path (/, not //) or a
+ * literal http(s)://host: a back-reference at the start or in the host would let a visitor choose
+ * where the redirect leads (/go/https://evil.example → https://evil.example).
  */
 function cowboy_mcp_redirects_target_error( string $target ): ?string {
+    $stored = cowboy_mcp_redirects_stored_target( $target );
+    if ( $stored === null ) {
+        return 'Refused: the target is not valid UTF-8 text. Give a path such as /new-page or a full http(s) URL.';
+    }
+    if ( $stored === '' ) {
+        return 'The target is empty once Redirection removes line breaks and invisible characters. Give a path such as /new-page or a full http(s) URL.';
+    }
+    $target = $stored;
     if ( preg_match( '/^(?:\$\{?\d|\\\\\d)/', $target ) ) {
         return "Refused: the target {$target} starts with a back-reference, so a visitor could choose where it leads (e.g. /go/https://evil.example). Start it with a path such as /new/\$1 or a full URL such as https://example.com/\$1.";
     }
@@ -176,15 +196,14 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
     if ( ! str_starts_with( $target, '/' ) ) {
         return "The target {$target} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
     }
-    // After the leading /, the agent must write a fixed character. A captured value (or a character
-    // that wp_sanitize_redirect() strips or a [shortcode] Redirection expands to nothing) could
-    // otherwise turn /$1 into //evil.example after keep_target_relative() has checked it.
-    // Non-ASCII (UTF-8) letters are fine: they are percent-encoded, never a slash.
+    // After the leading /, the agent must write a fixed character that survives every later cleanup:
+    // an ASCII character from [A-Za-z0-9._~-?#=&+] or a Unicode letter or number (percent-encoded by
+    // wp_sanitize_redirect(), never a slash). Anything else could vanish after keep_target_relative()
+    // has checked the target and turn /$1 into //evil.example: a captured value, a character that
+    // wp_sanitize_redirect() strips (", <, ^, {, |, and $ as in /$$1), or a [shortcode] Redirection
+    // expands to nothing. The /u match fails closed on invalid UTF-8.
     if ( $target !== '/' ) {
-        $second  = $target[1];
-        $backref = (bool) preg_match( '/^\/(?:\$\{?\d|\\\\\d)/', $target );
-        $fixed   = (bool) preg_match( '/^[A-Za-z0-9._~\-?#=&+$]$/', $second ) || ord( $second ) >= 0x80;
-        if ( $backref || ! $fixed ) {
+        if ( preg_match( '/^\/(?:[A-Za-z0-9._~\-?#=&+]|[\p{L}\p{N}])/u', $target ) !== 1 ) {
             return 'Refused: the target must start with a fixed path segment (e.g. /new/$1); a target that begins with a captured value can send visitors to another site.';
         }
     }
@@ -355,7 +374,8 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         }
         $given_target = array_key_exists( 'target', $item ) ? trim( (string) $item['target'] ) : null;
         if ( $given_target !== null ) {
-            $new['target'] = $given_target === '' ? null : $given_target;
+            // Checked and returned as Redirection will store it; invalid UTF-8 is refused below.
+            $new['target'] = $given_target === '' ? null : ( cowboy_mcp_redirects_stored_target( $given_target ) ?? $given_target );
         }
         if ( $new['action_type'] === 'url' ) {
             if ( $new['target'] === null ) {
