@@ -256,21 +256,22 @@ function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
  * A target as Redirection's URL matcher stores it (URL_Match::save() → Red_Match::sanitize_url(),
  * after the sanitizer's trim): cut at the first CR/LF/TAB, Unicode control and format characters
  * (U+00AD, U+200B, U+FEFF…) removed. Null when it is not valid UTF-8 (Redirection would store '').
+ * With $cut false nothing is cut: the raw stored bytes, as they run until Redirection re-saves the rule.
  */
-function cowboy_mcp_redirects_stored_target( string $target ): ?string {
-    $target = (string) preg_replace( "/[\r\n\t].*?$/s", '', trim( $target ) );
+function cowboy_mcp_redirects_stored_target( string $target, bool $cut = true ): ?string {
+    $target = $cut ? (string) preg_replace( "/[\r\n\t].*?$/s", '', trim( $target ) ) : trim( $target );
     $clean  = preg_replace( '/[^\PC\s]/u', '', $target );
     return is_string( $clean ) ? $clean : null;
 }
 
 /**
  * A message when a redirect target is not allowed, or null. The target is judged as Redirection will
- * store it (cowboy_mcp_redirects_stored_target()). It must begin with a literal path (/, not //) or a
- * literal http(s)://host: a back-reference at the start or in the host would let a visitor choose
- * where the redirect leads (/go/https://evil.example → https://evil.example).
+ * store it (cowboy_mcp_redirects_stored_target()), or with $cut false as the raw bytes. It must begin
+ * with a literal path (/, not //) or a literal http(s)://host: a back-reference at the start or in the
+ * host would let a visitor choose where the redirect leads (/go/https://evil.example → https://evil.example).
  */
-function cowboy_mcp_redirects_target_error( string $target ): ?string {
-    $stored = cowboy_mcp_redirects_stored_target( $target );
+function cowboy_mcp_redirects_target_error( string $target, bool $cut = true ): ?string {
+    $stored = cowboy_mcp_redirects_stored_target( $target, $cut );
     if ( $stored === null ) {
         return 'Refused: the target is not valid UTF-8 text. Give a path such as /new-page or a full http(s) URL.';
     }
@@ -278,28 +279,29 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
         return 'The target is empty once Redirection removes line breaks and invisible characters. Give a path such as /new-page or a full http(s) URL.';
     }
     $target = $stored;
+    $label  = addcslashes( $target, "\0..\37\177" ); // a raw target may hold a tab or line break
     if ( preg_match( '/^(?:\$\{?\d|\\\\\d)/', $target ) ) {
-        return "Refused: the target {$target} starts with a back-reference, so a visitor could choose where it leads (e.g. /go/https://evil.example). Start it with a path such as /new/\$1 or a full URL such as https://example.com/\$1.";
+        return "Refused: the target {$label} starts with a back-reference, so a visitor could choose where it leads (e.g. /go/https://evil.example). Start it with a path such as /new/\$1 or a full URL such as https://example.com/\$1.";
     }
     // Browsers read a backslash as a slash and drop control characters and spaces.
     $check = (string) preg_replace( '/[\x00-\x20\x7F]/', '', str_replace( '\\', '/', $target ) );
     if ( str_starts_with( $check, '//' ) ) {
-        return "Refused: the target {$target} starts with //, which browsers read as another site. Give a path such as /new-page or a full https:// URL.";
+        return "Refused: the target {$label} starts with //, which browsers read as another site. Give a path such as /new-page or a full https:// URL.";
     }
     if ( preg_match( '#^([a-z][a-z0-9+.\-]*):#i', $check, $m ) ) {
         if ( ! in_array( strtolower( $m[1] ), [ 'http', 'https' ], true ) ) {
-            return "Refused: the target {$target} is not a web address (javascript:, data: and other schemes are not allowed). Give a path such as /new-page or a full http(s) URL.";
+            return "Refused: the target {$label} is not a web address (javascript:, data: and other schemes are not allowed). Give a path such as /new-page or a full http(s) URL.";
         }
         if ( ! preg_match( '#^https?://([^/?\#]+)#i', $target, $host ) ) {
-            return "Refused: the target {$target} is not a valid URL. Give a path such as /new-page or a full URL such as https://example.com/page.";
+            return "Refused: the target {$label} is not a valid URL. Give a path such as /new-page or a full URL such as https://example.com/page.";
         }
         if ( preg_match( '/[$\\\\{}]/', $host[1] ) ) {
-            return "Refused: the target {$target} builds its host from a back-reference, so a visitor could choose where it leads. Write the host out, e.g. https://example.com/\$1.";
+            return "Refused: the target {$label} builds its host from a back-reference, so a visitor could choose where it leads. Write the host out, e.g. https://example.com/\$1.";
         }
         return null;
     }
     if ( ! str_starts_with( $target, '/' ) ) {
-        return "The target {$target} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
+        return "The target {$label} must be a path starting with / (e.g. /new-page) or a full http(s) URL.";
     }
     // After the leading /, the agent must write a fixed character that survives every later cleanup:
     // an ASCII character from [A-Za-z0-9._~-?#=&+] or a Unicode letter or number (percent-encoded by
@@ -316,19 +318,41 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
 }
 
 /**
+ * target_error() for a target already stored in a rule: judged both as Redirection re-saves it on any
+ * change but `enabled` and as the raw bytes enable() leaves running (wp_sanitize_redirect() then strips
+ * a tab or line break: /<TAB>/evil.example → //evil.example). Refusals name the stored target.
+ */
+function cowboy_mcp_redirects_stored_target_error( string $target ): ?string {
+    $error = cowboy_mcp_redirects_target_error( $target ) ?? cowboy_mcp_redirects_target_error( $target, false );
+    return $error === null ? null : (string) preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 );
+}
+
+/**
  * The URL targets in a conditional rule's stored action_data (serialized by Redirection's matchers):
  * url (page), url_from / url_notfrom (the from/not-from matchers: referrer, agent, header, cookie,
  * custom, role, server, ip, language) and logged_in / logged_out (login). Empty values are left out.
+ * Read the way the matchers' load() reads it (@unserialize(), trailing bytes ignored, no
+ * is_serialized() gate). Null (fail closed) when non-empty action_data isn't an array or a target
+ * key holds something other than a string: the caller can't tell what would run.
  */
-function cowboy_mcp_redirects_conditional_targets( string $action_data ): array {
-    // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Redirection stores match data serialized; no objects allowed.
-    $data = is_serialized( $action_data ) ? unserialize( $action_data, [ 'allowed_classes' => false ] ) : null;
-    if ( ! is_array( $data ) ) {
+function cowboy_mcp_redirects_conditional_targets( string $action_data ): ?array {
+    if ( trim( $action_data ) === '' ) {
         return [];
+    }
+    // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- read as Redirection reads it (@unserialize); no objects allowed.
+    $data = @unserialize( $action_data, [ 'allowed_classes' => false ] );
+    if ( ! is_array( $data ) ) {
+        return null;
     }
     $targets = [];
     foreach ( [ 'url', 'url_from', 'url_notfrom', 'logged_in', 'logged_out' ] as $key ) {
-        if ( isset( $data[ $key ] ) && is_string( $data[ $key ] ) && trim( $data[ $key ] ) !== '' ) {
+        if ( ! isset( $data[ $key ] ) ) {
+            continue;
+        }
+        if ( ! is_string( $data[ $key ] ) ) {
+            return null;
+        }
+        if ( trim( $data[ $key ] ) !== '' ) {
             $targets[] = trim( $data[ $key ] );
         }
     }
@@ -611,12 +635,9 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
                 }
                 return $bad( "A target is required for code {$new['code']}: where should visitors go? E.g. /new-page or https://example.com/page." );
             }
-            $error = cowboy_mcp_redirects_target_error( $new['target'] );
+            $error = $stored_target ? cowboy_mcp_redirects_stored_target_error( (string) $new['target'] ) : cowboy_mcp_redirects_target_error( $new['target'] );
             if ( $error !== null ) {
-                if ( $stored_target ) {
-                    $error = preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 ) . ' Send a new target, or disable the rule (enabled: false).';
-                }
-                return new WP_Error( 'redirect_refused', $error );
+                return new WP_Error( 'redirect_refused', $stored_target ? $error . ' Send a new target, or disable the rule (enabled: false).' : $error );
             }
             if ( $new['action_type'] === 'pass' ) {
                 $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], (string) $new['target'] );
@@ -649,13 +670,14 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         // Red_Regex::replace() (Red_Match::get_target_regex_url()), so while one stays switched on
         // every URL target gets the full target check (a `$1` target is a visitor-chosen redirect,
         // or a proxy for pass) plus the pass and tail checks. Only wp-admin can change them.
-        foreach ( cowboy_mcp_redirects_conditional_targets( (string) ( $stored['action_data'] ?? '' ) ) as $target ) {
-            $error = cowboy_mcp_redirects_target_error( $target );
+        $targets = cowboy_mcp_redirects_conditional_targets( (string) ( $stored['action_data'] ?? '' ) );
+        if ( $targets === null ) {
+            return new WP_Error( 'redirect_refused', "Refused: this rule's stored targets can't be read; disable or delete it, or edit it in wp-admin › Redirection." );
+        }
+        foreach ( $targets as $target ) {
+            $error = cowboy_mcp_redirects_stored_target_error( $target );
             if ( $error !== null ) {
-                return new WP_Error(
-                    'redirect_refused',
-                    preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 ) . ' Disable the rule (enabled: false) or edit it in wp-admin › Redirection.'
-                );
+                return new WP_Error( 'redirect_refused', $error . ' Disable the rule (enabled: false) or edit it in wp-admin › Redirection.' );
             }
             if ( $new['action_type'] === 'pass' ) {
                 $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $target );
