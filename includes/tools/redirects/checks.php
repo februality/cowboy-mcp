@@ -137,10 +137,49 @@ function cowboy_mcp_redirects_group_error( int $group_id, bool $missing_ok = fal
 }
 
 /**
+ * The first construct in a regex outside the safe subset regex sources may use, or null when
+ * every part is in it. The subset: plain characters; a backslash followed by one digit, one of
+ * d D w W s S h H v V b B, or one ASCII punctuation character (also inside [...]); POSIX
+ * [:name:] classes; and groups opened by ( (?: (?= (?! (?<= (?<! . Everything else (\c, \K,
+ * \Q…\E, \x{…}, inline options, named groups, (*VERB) items, recursion, comments…) is refused, so
+ * every escape is exactly two bytes and regex_branches() reads the structure as PCRE does.
+ */
+function cowboy_mcp_redirects_regex_unsafe( string $p ): ?string {
+    $len      = strlen( $p );
+    $in_class = false;
+    for ( $i = 0; $i < $len; $i++ ) {
+        $c = $p[ $i ];
+        if ( $c === '\\' ) {
+            $n = $p[ $i + 1 ] ?? '';
+            if ( $n === '' || ! ( ctype_digit( $n ) || str_contains( 'dDwWsShHvVbB', $n ) || ctype_punct( $n ) ) ) {
+                return preg_match( '/\G\\\\./su', $p, $m, 0, $i ) ? $m[0] : '\\' . $n;
+            }
+            $i++;
+        } elseif ( $in_class ) {
+            if ( $c === ']' ) {
+                $in_class = false;
+            } elseif ( $c === '[' && preg_match( '/\G\[:\^?[a-z]+:\]/', $p, $m, 0, $i ) ) {
+                $i += strlen( $m[0] ) - 1;
+            }
+        } elseif ( $c === '[' ) {
+            $in_class = true;
+            $i       += ( $p[ $i + 1 ] ?? '' ) === '^' ? 1 : 0;
+            $i       += ( $p[ $i + 1 ] ?? '' ) === ']' ? 1 : 0; // a leading ] is literal
+        } elseif ( $c === '(' && ( $p[ $i + 1 ] ?? '' ) === '*' ) {
+            preg_match( '/\G\(\*[^)]{0,30}\)?/', $p, $m, 0, $i );
+            return $m[0];
+        } elseif ( $c === '(' && ( $p[ $i + 1 ] ?? '' ) === '?' && ! preg_match( '/\G\(\?(?::|=|!|<=|<!)/', $p, $m, 0, $i ) ) {
+            preg_match( "/\\G\\(\\?[^)>:'|(]{0,30}[)>:'|(]?/", $p, $m, 0, $i );
+            return $m[0];
+        }
+    }
+    return null;
+}
+
+/**
  * The top-level alternatives of a regex: split at | outside groups, character classes (with a
- * leading ] and POSIX [:name:]), escapes, \Q…\E, (?#…) comments and (*VERB…) items. A construct
- * this misreads can only make it split more than PCRE does (more refusals), never hide a |, as
- * long as the (?x) and (?C) forms are refused first (normalize_item() does).
+ * leading ] and POSIX [:name:]) and escapes. Exact for patterns in the safe subset
+ * (regex_unsafe() returns null), where every escape is two bytes; callers check that first.
  */
 function cowboy_mcp_redirects_regex_branches( string $p ): array {
     $branches = [];
@@ -150,12 +189,7 @@ function cowboy_mcp_redirects_regex_branches( string $p ): array {
     for ( $i = 0; $i < $len; $i++ ) {
         $c = $p[ $i ];
         if ( $c === '\\' ) {
-            if ( ( $p[ $i + 1 ] ?? '' ) === 'Q' ) {
-                $end = strpos( $p, '\\E', $i + 2 );
-                $i   = $end === false ? $len : $end + 1;
-            } else {
-                $i++;
-            }
+            $i++;
         } elseif ( $c === '[' ) {
             $i++;
             $i += ( $p[ $i ] ?? '' ) === '^' ? 1 : 0;
@@ -167,9 +201,6 @@ function cowboy_mcp_redirects_regex_branches( string $p ): array {
                     $i += strlen( $m[0] ) - 1;
                 }
             }
-        } elseif ( $c === '(' && ( substr( $p, $i, 3 ) === '(?#' || substr( $p, $i, 2 ) === '(*' ) ) {
-            $end = strpos( $p, ')', $i ); // both end at the first ), with no escapes inside
-            $i   = $end === false ? $len : $end;
         } elseif ( $c === '(' ) {
             $depth++;
         } elseif ( $c === ')' ) {
@@ -185,11 +216,15 @@ function cowboy_mcp_redirects_regex_branches( string $p ): array {
 
 /**
  * Whether every top-level alternative of a regex ends with an unescaped $ (so nothing of the URL
- * is left after the match). A branch with \Q is never counted: its $ may be literal.
+ * is left after the match). A pattern outside the safe subset is never counted: its last $ may
+ * not be an anchor (\c$, (*ACCEPT)$).
  */
 function cowboy_mcp_redirects_regex_ends_anchored( string $pattern ): bool {
+    if ( cowboy_mcp_redirects_regex_unsafe( $pattern ) !== null ) {
+        return false;
+    }
     foreach ( cowboy_mcp_redirects_regex_branches( $pattern ) as $branch ) {
-        if ( str_contains( $branch, '\\Q' ) || preg_match( '/(?<!\\\\)(?:\\\\\\\\)*\$$/', $branch ) !== 1 ) {
+        if ( preg_match( '/(?<!\\\\)(?:\\\\\\\\)*\$$/', $branch ) !== 1 ) {
             return false;
         }
     }
@@ -414,15 +449,11 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) !== $cur['source'] );
     if ( $runtime !== null ) {
         if ( $source_touched ) {
-            // (?m) lets a later ^ match after a newline in the URL; (?x) comments and (?C…) callout
-            // strings would hide a | from the branch scan below. Refused wherever they appear.
-            if ( preg_match( '/\(\?(?:\^?[a-zA-Z-]*[mx]|C)/', $runtime ) ) {
-                return new WP_Error( 'redirect_refused', 'Refused: a regex source cannot use the (?m), (?x) or (?C) options here; they stop the ^ anchor from holding. Write the pattern without them, e.g. ^/old/(.*)$.' );
-            }
-            // \K restarts the match, so everything before it is kept in front of the target
-            // (^(?:.*)\K/go/(.*) catches /$/evil.example/go/x). Escaped backslash pairs are skipped.
-            if ( str_contains( str_replace( '\\\\', '', $runtime ), '\\K' ) ) {
-                return new WP_Error( 'redirect_refused', "Refused: a regex source cannot use \\K; it restarts the match, so the start of the visitor's URL is kept in front of the target and can send them to another site. Write the pattern without it, e.g. ^/old/(.*)$." );
+            // Only a safe subset is accepted (fail closed): escapes like \c or \K, verbs like
+            // (*ACCEPT) and inline options can move or end the match where the checks below can't see.
+            $unsafe = cowboy_mcp_redirects_regex_unsafe( $runtime );
+            if ( $unsafe !== null ) {
+                return new WP_Error( 'redirect_refused', "Refused: regex sources may use only plain characters, classes like \\d \\w \\s, escaped punctuation like \\. or \\/, groups ( ) and (?: ), and lookarounds; remove {$unsafe}." );
             }
             $branches = cowboy_mcp_redirects_regex_branches( $runtime );
             if ( ! str_starts_with( $runtime, '^' ) ) {
