@@ -28,6 +28,23 @@ function cowboy_mcp_redirects_is_list( array $a ): bool {
     return $a === [] || array_keys( $a ) === range( 0, count( $a ) - 1 );
 }
 
+/**
+ * Values that stay the same for one check (group rows, the default group), loaded once and reused
+ * for every item. The check entry points and validate() start with a fresh memo (pass null), so a
+ * later check never sees groups from before a write.
+ */
+function cowboy_mcp_redirects_check_memo( ?string $key, ?callable $load = null ): mixed {
+    static $memo = [];
+    if ( $key === null ) {
+        $memo = [];
+        return null;
+    }
+    if ( ! array_key_exists( $key, $memo ) ) {
+        $memo[ $key ] = $load ? $load() : null;
+    }
+    return $memo[ $key ];
+}
+
 /** Codes agents may set: redirects (action url) and the two "answer here" codes (action error). */
 function cowboy_mcp_redirects_codes(): array {
     return [ 301 => 'url', 302 => 'url', 303 => 'url', 307 => 'url', 308 => 'url', 404 => 'error', 410 => 'error' ];
@@ -101,7 +118,7 @@ function cowboy_mcp_redirects_condition_label( string $type ): string {
 
 /** Refusal message for a group agents may not write to, or null for a WordPress group (and, with $missing_ok, a deleted one). */
 function cowboy_mcp_redirects_group_error( int $group_id, bool $missing_ok = false ): ?string {
-    foreach ( cowboy_mcp_redirects_group_rows() as $row ) {
+    foreach ( cowboy_mcp_redirects_check_memo( 'groups', 'cowboy_mcp_redirects_group_rows' ) as $row ) {
         if ( (int) $row->id !== $group_id ) {
             continue;
         }
@@ -196,7 +213,7 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         if ( ! isset( $item['source'] ) ) {
             return $bad( 'source is required: the path to redirect from, e.g. /old-page.' );
         }
-        $group = cowboy_mcp_redirects_default_group();
+        $group = cowboy_mcp_redirects_check_memo( 'default_group', 'cowboy_mcp_redirects_default_group' );
         if ( $group === null && ! isset( $item['group_id'] ) ) {
             return new WP_Error( 'redirect_refused', 'Refused: there is no WordPress redirect group to put the rule in. Create one in wp-admin › Redirection, then try again.' );
         }
@@ -434,14 +451,18 @@ function cowboy_mcp_redirects_hop_label( array $hop, int $self ): string {
 
 /**
  * Follow a rule's target through the rules Redirection would run, in its order (first_match():
- * stored rules plus this call's rows), up to 20 steps, without trace()'s 10-hop cap.
+ * every enabled stored rule, plain and regex, plus this call's rows), up to 20 steps, without
+ * trace()'s 10-hop cap. This is a superset of a plain-rules-only walk: where a plain rule is what
+ * Redirection runs the result is the same, and it also follows a stored regex rule's resolved
+ * target, so every loop it finds is one visitors would really hit.
  *
- * @param array  $rows  This call's rows; the checked rule is the one tagged $self (forced enabled).
- * @param string $from  The URL the checked rule catches (for labels).
- * @param string $start The checked rule's target.
+ * @param array        $rows       This call's rows; the checked rule is the one tagged $self (forced enabled).
+ * @param string       $from       The URL the checked rule catches (for labels).
+ * @param string       $start      The checked rule's target.
+ * @param array[]|null $regex_rows Preloaded enabled regex rows (cowboy_mcp_redirects_regex_rows()).
  * @return array{loop: bool, existing_loop: bool, hops: array[]}
  */
-function cowboy_mcp_redirects_walk( array $rows, int $self, string $from, string $start ): array {
+function cowboy_mcp_redirects_walk( array $rows, int $self, string $from, string $start, ?array $regex_rows = null ): array {
     $out     = [ 'loop' => false, 'existing_loop' => false, 'hops' => [ [ 'from' => $from, 'to' => $start, 'row' => $rows[ $self ] ] ] ];
     $current = $start;
     $seen    = [];
@@ -459,7 +480,7 @@ function cowboy_mcp_redirects_walk( array $rows, int $self, string $from, string
         if ( cowboy_mcp_redirects_not_served( $decoded ) ) {
             break;
         }
-        $row = cowboy_mcp_redirects_first_match( $decoded, $rows )['match'];
+        $row = cowboy_mcp_redirects_first_match( $decoded, $rows, $regex_rows )['match'];
         if ( $row === null ) {
             break;
         }
@@ -486,7 +507,9 @@ function cowboy_mcp_redirects_walk( array $rows, int $self, string $from, string
  * @return array{errors: array<int,string>, warnings: array<int,string[]>}
  */
 function cowboy_mcp_redirects_validate( array $items, array $context ): array {
-    $stored = $context['stored'] ?? null;
+    cowboy_mcp_redirects_check_memo( null );
+    $regex_rows = cowboy_mcp_redirects_regex_rows(); // once for every loop step, shadow probe and item
+    $stored     = $context['stored'] ?? null;
     $placed = [];
     $rows   = [];
     foreach ( $items as $k => $item ) {
@@ -497,7 +520,7 @@ function cowboy_mcp_redirects_validate( array $items, array $context ): array {
     foreach ( $items as $k => $item ) {
         $warnings[ $k ] = [];
         $changed        = $context['changed'] ?? ( $item['_changed'] ?? [] );
-        $error          = cowboy_mcp_redirects_check_item( $item, $rows, (int) $k, (string) ( $context['tool'] ?? 'create' ), $stored, $changed, $warnings[ $k ] );
+        $error          = cowboy_mcp_redirects_check_item( $item, $rows, (int) $k, (string) ( $context['tool'] ?? 'create' ), $stored, $changed, $warnings[ $k ], $regex_rows );
         if ( $error !== null ) {
             $errors[ $k ] = $error;
         }
@@ -506,7 +529,7 @@ function cowboy_mcp_redirects_validate( array $items, array $context ): array {
 }
 
 /** One item's checks; returns the refusal (first problem) or null, and adds warnings. */
-function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, string $tool, ?array $stored, array $changed, array &$warnings ): ?string {
+function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, string $tool, ?array $stored, array $changed, array &$warnings, ?array $regex_rows = null ): ?string {
     // 4. Writable groups: the target group, and the stored row's group (when it still exists).
     $error = cowboy_mcp_redirects_group_error( (int) $item['group_id'] );
     if ( $error !== null ) {
@@ -610,11 +633,11 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         // 3a. Walk the chain from the target (a regex rule only from its example_url).
         $walk = null;
         if ( ! $regex ) {
-            $walk = cowboy_mcp_redirects_walk( $analysis, $k, $row['url'], $target );
+            $walk = cowboy_mcp_redirects_walk( $analysis, $k, $row['url'], $target, $regex_rows );
         } elseif ( $example !== null ) {
             $resolved = cowboy_mcp_redirects_resolve_target( $analysis[ $k ], $example );
             if ( $resolved !== null ) {
-                $walk = cowboy_mcp_redirects_walk( $analysis, $k, $example, $resolved );
+                $walk = cowboy_mcp_redirects_walk( $analysis, $k, $example, $resolved, $regex_rows );
             }
         }
         if ( $walk !== null ) {
@@ -640,7 +663,7 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
 
     // Shadowed rules (warning): an earlier rule already catches the probe.
     if ( $run_12 && $type === 'url' && $probe !== null ) {
-        $match = cowboy_mcp_redirects_first_match( $probe, $analysis )['match'];
+        $match = cowboy_mcp_redirects_first_match( $probe, $analysis, $regex_rows )['match'];
         if ( $match !== null && ! ( isset( $match['_cmcp_item'] ) && (int) $match['_cmcp_item'] === $k ) ) {
             if ( isset( $match['_cmcp_item'] ) ) {
                 $n          = (int) $match['_cmcp_item'] + 1;
@@ -690,6 +713,7 @@ function cowboy_mcp_redirects_stored_row( $id ): array|WP_Error {
  * Returns the args plus `_normalized` (detail items) and `_warnings` (string[] per item, same order).
  */
 function cowboy_mcp_redirects_check_create( array $a ): array|WP_Error {
+    cowboy_mcp_redirects_check_memo( null );
     $list = $a['redirects'] ?? null;
     if ( ! is_array( $list ) || ! cowboy_mcp_redirects_is_list( $list ) || count( $list ) < 1 || count( $list ) > 100 ) {
         return new WP_Error( 'invalid_params', 'redirects must be a list of 1 to 100 redirects, e.g. [{"source":"/old-page","target":"/new-page"}].' );
@@ -720,6 +744,7 @@ function cowboy_mcp_redirects_check_create( array $a ): array|WP_Error {
 
 /** PRE_DISPATCH for wp_redirects_update: the patch merged over the stored record, checked by what it changes. */
 function cowboy_mcp_redirects_check_update( array $a ): array|WP_Error {
+    cowboy_mcp_redirects_check_memo( null );
     $row = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
     if ( is_wp_error( $row ) ) {
         return $row;
@@ -748,6 +773,7 @@ function cowboy_mcp_redirects_check_update( array $a ): array|WP_Error {
 
 /** PRE_DISPATCH for wp_redirects_delete: always allowed except in Apache / Nginx groups. `_normalized` = [ stored row ]. */
 function cowboy_mcp_redirects_check_delete( array $a ): array|WP_Error {
+    cowboy_mcp_redirects_check_memo( null );
     $row = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
     if ( is_wp_error( $row ) ) {
         return $row;

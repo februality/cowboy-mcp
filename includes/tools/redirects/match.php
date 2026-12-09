@@ -212,22 +212,44 @@ function cowboy_mcp_redirects_match_url( array $row ): string {
 }
 
 /**
+ * Every enabled regex row (match_url 'regex'), the part of Redirection's lookup that is the same for
+ * every URL. Callers that look up many URLs in one go (the write checks) load it once and pass it to
+ * candidates() / first_match().
+ *
+ * @return array[] Rows.
+ */
+function cowboy_mcp_redirects_regex_rows(): array {
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; value prepared.
+    $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE match_url = 'regex' AND status = 'enabled' LIMIT %d", 20000 ), ARRAY_A );
+    return is_array( $rows ) ? $rows : [];
+}
+
+/**
  * Enabled rows Redirection would consider for a (decoded) request path, in its order: position, then id.
  * The query mirrors get_for_matched_url(): match_url IN (path, path+query, 'regex'). It does not
  * join groups (a disabled group cascades to its items) and reads the database, not the redirect cache.
  *
- * @param string  $relative   Decoded server-relative path + query.
- * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ * @param string       $relative   Decoded server-relative path + query.
+ * @param array[]      $extra_rows Unsaved rows, same shape (see file header).
+ * @param array[]|null $regex_rows Preloaded cowboy_mcp_redirects_regex_rows(): only the plain rows (indexed
+ *                                 match_url lookup) are then read here. Null reads both, as before.
  * @return array[] Rows.
  */
-function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = [] ): array {
+function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = [], ?array $regex_rows = null ): array {
     global $wpdb;
     $match   = new Red_Url_Match( $relative );
     $without = $match->get_url();
     $with    = $match->get_url_with_params();
 
-    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; values prepared.
-    $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE match_url IN (%s, %s, 'regex') AND status = 'enabled' LIMIT %d", $without, $with, 20000 ), ARRAY_A );
+    if ( $regex_rows === null ) {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; values prepared.
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE match_url IN (%s, %s, 'regex') AND status = 'enabled' LIMIT %d", $without, $with, 20000 ), ARRAY_A );
+    } else {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redirection's own table; values prepared.
+        $plain = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE match_url IN (%s, %s) AND status = 'enabled' LIMIT %d", $without, $with, 20000 ), ARRAY_A );
+        $rows  = array_merge( is_array( $plain ) ? $plain : [], $regex_rows );
+    }
 
     $list = [];
     foreach ( (array) $rows as $row ) {
@@ -275,13 +297,14 @@ function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = 
  * may not fire depending on the visitor, and the search goes on. A redirect rule whose target
  * resolves empty is skipped, as Redirection skips it.
  *
- * @param string  $relative   Decoded server-relative path + query.
- * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ * @param string       $relative   Decoded server-relative path + query.
+ * @param array[]      $extra_rows Unsaved rows, same shape (see file header).
+ * @param array[]|null $regex_rows Preloaded enabled regex rows (see candidates()); null reads them.
  * @return array{match: array|null, conditional: array[]}
  */
-function cowboy_mcp_redirects_first_match( string $relative, array $extra_rows = [] ): array {
+function cowboy_mcp_redirects_first_match( string $relative, array $extra_rows = [], ?array $regex_rows = null ): array {
     $conditional = [];
-    foreach ( cowboy_mcp_redirects_candidates( $relative, $extra_rows ) as $row ) {
+    foreach ( cowboy_mcp_redirects_candidates( $relative, $extra_rows, $regex_rows ) as $row ) {
         $item = new Red_Item( $row );
         if ( $item->source_flags === null || ! ( new Red_Url( $item->get_url() ) )->is_match( $relative, $item->source_flags ) ) {
             continue;
