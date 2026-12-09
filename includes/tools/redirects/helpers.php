@@ -166,3 +166,114 @@ function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): a
     }
     return $shape;
 }
+
+/**
+ * Grouped 404 log (Redirection stores `created` in site-local time).
+ * uncovered_only is applied before paging by scanning grouped URLs in chunks of 500.
+ */
+function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
+    global $wpdb;
+    $table  = $wpdb->prefix . 'redirection_404';
+    $bounds = Cowboy_MCP_Tools::date_bounds(
+        isset( $args['since'] ) ? (string) $args['since'] : null,
+        isset( $args['until'] ) ? (string) $args['until'] : null,
+        false
+    );
+    if ( is_wp_error( $bounds ) ) {
+        return $bounds;
+    }
+    $where = [ '1=1' ];
+    $vals  = [];
+    if ( $bounds[0] !== null ) {
+        $where[] = 'created >= %s';
+        $vals[]  = $bounds[0];
+    }
+    if ( $bounds[1] !== null ) {
+        $where[] = 'created <= %s';
+        $vals[]  = $bounds[1];
+    }
+    $search = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
+    if ( $search !== '' ) {
+        $where[] = 'url LIKE %s';
+        $vals[]  = '%' . $wpdb->esc_like( $search ) . '%';
+    }
+    $where_sql = implode( ' AND ', $where );
+    $per_page  = max( 1, min( 200, (int) ( $args['per_page'] ?? 50 ) ) );
+    $page      = max( 1, (int) ( $args['page'] ?? 1 ) );
+    $uncovered = ! empty( $args['uncovered_only'] );
+
+    $covered_by = static function ( string $url ): ?int {
+        $relative = cowboy_mcp_redirects_relative( $url );
+        if ( is_wp_error( $relative ) ) {
+            return null;
+        }
+        $found = cowboy_mcp_redirects_first_match( rawurldecode( $relative ) );
+        return $found['match'] ? ( (int) ( $found['match']['id'] ?? 0 ) ?: null ) : null;
+    };
+    $fetch = static function ( int $offset, int $limit ) use ( $wpdb, $table, $where_sql, $vals ): array {
+        $sql  = "SELECT url, COUNT(*) AS hits, MAX(created) AS last_seen FROM {$table} WHERE {$where_sql} GROUP BY url ORDER BY hits DESC, last_seen DESC, url ASC LIMIT %d, %d"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $vals, [ $offset, $limit ] ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        return is_array( $rows ) ? $rows : [];
+    };
+
+    if ( $uncovered ) {
+        $kept   = [];
+        $offset = 0;
+        while ( true ) {
+            $chunk = $fetch( $offset, 500 );
+            foreach ( $chunk as $row ) {
+                if ( $covered_by( (string) $row['url'] ) === null ) {
+                    $row['covered_by'] = null;
+                    $kept[]            = $row;
+                }
+            }
+            if ( count( $chunk ) < 500 ) {
+                break;
+            }
+            $offset += 500;
+        }
+        $total = count( $kept );
+        $rows  = array_slice( $kept, ( $page - 1 ) * $per_page, $per_page );
+    } else {
+        $count_sql = "SELECT COUNT(DISTINCT url) FROM {$table} WHERE {$where_sql}"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $total     = (int) ( $vals ? $wpdb->get_var( $wpdb->prepare( $count_sql, $vals ) ) : $wpdb->get_var( $count_sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $rows      = $fetch( ( $page - 1 ) * $per_page, $per_page );
+        foreach ( $rows as &$row ) {
+            $row['covered_by'] = $covered_by( (string) $row['url'] );
+        }
+        unset( $row );
+    }
+
+    $referrers = [];
+    if ( $rows ) {
+        $urls = array_column( $rows, 'url' );
+        $in   = implode( ',', array_fill( 0, count( $urls ), '%s' ) );
+        $sql  = "SELECT url, referrer, COUNT(*) AS n FROM {$table} WHERE {$where_sql} AND url IN ({$in}) AND referrer IS NOT NULL AND referrer <> '' GROUP BY url, referrer ORDER BY n DESC, referrer ASC"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $refs = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $vals, $urls ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        foreach ( (array) $refs as $r ) {
+            if ( count( $referrers[ $r['url'] ] ?? [] ) < 3 ) {
+                $referrers[ $r['url'] ][] = (string) $r['referrer'];
+            }
+        }
+    }
+
+    $tz  = wp_timezone();
+    $out = [];
+    foreach ( $rows as $row ) {
+        $out[] = [
+            'url'           => (string) $row['url'],
+            'count'         => (int) $row['hits'],
+            'last_seen'     => ( new DateTimeImmutable( (string) $row['last_seen'], $tz ) )->format( 'c' ),
+            'top_referrers' => $referrers[ $row['url'] ] ?? [],
+            'covered_by'    => $row['covered_by'],
+        ];
+    }
+
+    $expire = (int) ( Red_Options::get()['expire_404'] ?? 7 );
+    return [
+        'urls'    => $out,
+        'total'   => $total,
+        'page'    => $page,
+        'logging' => [ 'enabled' => $expire >= 0, 'keeps_days' => $expire > 0 ? $expire : null ],
+    ];
+}

@@ -596,6 +596,35 @@ class Cowboy_MCP_Tools {
      * ================================================================ */
 
     /**
+     * Inclusive date range from two YYYY-MM-DD strings in the site timezone:
+     * since at 00:00:00, until at 23:59:59, as Y-m-d H:i:s (UTC when $utc,
+     * else site-local wall time). Shared by the redirects, forms and email tools.
+     *
+     * @return array|WP_Error [ ?string $from, ?string $to ] or `invalid_date`.
+     */
+    public static function date_bounds( ?string $since, ?string $until, bool $utc = true ): array|WP_Error {
+        $bounds = [];
+        foreach ( [ [ $since, '00:00:00' ], [ $until, '23:59:59' ] ] as [ $day, $clock ] ) {
+            if ( $day === null || $day === '' ) {
+                $bounds[] = null;
+                continue;
+            }
+            if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $day, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+                return new WP_Error( 'invalid_date', 'Dates must be YYYY-MM-DD (e.g. 2026-03-05).' );
+            }
+            $dt = new DateTimeImmutable( $day . ' ' . $clock, wp_timezone() );
+            if ( $utc ) {
+                $dt = $dt->setTimezone( new DateTimeZone( 'UTC' ) );
+            }
+            $bounds[] = $dt->format( 'Y-m-d H:i:s' );
+        }
+        if ( $since !== null && $since !== '' && $until !== null && $until !== '' && $since > $until ) {
+            return new WP_Error( 'invalid_date', 'Dates must be YYYY-MM-DD (e.g. 2026-03-05).' );
+        }
+        return $bounds;
+    }
+
+    /**
      * Build a single MCP tool definition array.
      * Public so domain files can call Cowboy_MCP_Tools::tool().
      */

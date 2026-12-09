@@ -38,6 +38,15 @@ return [
         Cowboy_MCP_Tools::tool( 'wp_redirects_check_url', '[Redirects] Show what happens when someone opens one or more URLs on this site: which redirect rule matches first (rule order, regex and query handling included), where it leads, and the whole chain to the final URL, flagging loops and protected paths. Read-only: it does not count a hit or write to the log. Use it to answer \'why does this URL go there?\' and to check URLs before and after creating redirects.', [
             'urls' => [ 'type' => 'array', 'items' => [ 'type' => 'string' ], 'minItems' => 1, 'maxItems' => 50, 'required' => true, 'description' => '1–50 paths or full URLs on this site, e.g. `["/old-page", "https://example.com/shop?id=4"]`' ],
         ], [ 'title' => 'Check Redirect for URL' ] + $cowboy_mcp_redirects_ro ),
+
+        Cowboy_MCP_Tools::tool( 'wp_redirects_get_404s', "[Redirects] List the URLs visitors opened that returned 'not found', from Redirection's 404 log, grouped by URL with hit count, last seen and top referrers. covered_by is the redirect that now handles the URL, if any. Use it to find broken links worth redirecting, then create redirects with wp_redirects_create. Redirection keeps 404s for a limited number of days (shown in logging), so older hits are gone.", [
+            'since'          => [ 'type' => 'string', 'description' => 'Dates (YYYY-MM-DD), inclusive, site timezone: first day' ],
+            'until'          => [ 'type' => 'string', 'description' => 'Dates (YYYY-MM-DD), inclusive, site timezone: last day' ],
+            'search'         => [ 'type' => 'string', 'description' => 'Text to find in the URL' ],
+            'uncovered_only' => [ 'type' => 'boolean', 'description' => 'true: only URLs no redirect handles yet' ],
+            'page'           => [ 'type' => 'integer', 'description' => 'Page number from 1', 'default' => 1, 'minimum' => 1 ],
+            'per_page'       => [ 'type' => 'integer', 'description' => 'Up to 200 per page (default 50)', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ],
+        ], [ 'title' => 'List 404 Log' ] + $cowboy_mcp_redirects_ro ),
     ],
 
     'handlers' => [
@@ -133,6 +142,11 @@ return [
                 return new WP_Error( 'invalid_params', implode( ' ', array_unique( $failed ) ) );
             }
             return [ 'results' => $results ];
+        },
+
+        'wp_redirects_get_404s' => static function ( array $a ) {
+            $r = cowboy_mcp_redirects_404s( $a );
+            return is_wp_error( $r ) ? new WP_Error( 'invalid_params', $r->get_error_message() ) : $r;
         },
     ],
 ];
