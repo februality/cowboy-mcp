@@ -18,6 +18,12 @@ function cowboy_mcp_redirects_home_path(): string {
     return is_string( $path ) ? untrailingslashit( $path ) : '';
 }
 
+/** Path of site_url() (where WordPress itself lives) without a trailing slash ('' at the host root). */
+function cowboy_mcp_redirects_site_path(): string {
+    $path = wp_parse_url( site_url(), PHP_URL_PATH );
+    return is_string( $path ) ? untrailingslashit( $path ) : '';
+}
+
 /**
  * Seconds the database session clock (MySQL NOW()) is ahead of UTC. Redirection writes last_access with NOW(),
  * so its datetime columns are in DB time: neither site-local nor necessarily UTC. Cached per request.
