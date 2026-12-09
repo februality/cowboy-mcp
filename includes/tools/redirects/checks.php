@@ -316,6 +316,38 @@ function cowboy_mcp_redirects_target_error( string $target ): ?string {
 }
 
 /**
+ * The URL targets in a conditional rule's stored action_data (serialized by Redirection's matchers):
+ * url (page), url_from / url_notfrom (the from/not-from matchers: referrer, agent, header, cookie,
+ * custom, role, server, ip, language) and logged_in / logged_out (login). Empty values are left out.
+ */
+function cowboy_mcp_redirects_conditional_targets( string $action_data ): array {
+    // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Redirection stores match data serialized; no objects allowed.
+    $data = is_serialized( $action_data ) ? unserialize( $action_data, [ 'allowed_classes' => false ] ) : null;
+    if ( ! is_array( $data ) ) {
+        return [];
+    }
+    $targets = [];
+    foreach ( [ 'url', 'url_from', 'url_notfrom', 'logged_in', 'logged_out' ] as $key ) {
+        if ( isset( $data[ $key ] ) && is_string( $data[ $key ] ) && trim( $data[ $key ] ) !== '' ) {
+            $targets[] = trim( $data[ $key ] );
+        }
+    }
+    return $targets;
+}
+
+/**
+ * Refusal for a pass rule whose target is a full URL on another host, or null. Redirection's pass
+ * action fetches such a URL server-side and echoes it (Pass_Action::process_external()), which
+ * makes this site a proxy for another site's pages (spec anti-goal). Create never makes pass rules.
+ */
+function cowboy_mcp_redirects_pass_proxy_error( int $id, string $target ): ?string {
+    if ( ! preg_match( '#^https?://#i', trim( $target ) ) || ! is_wp_error( cowboy_mcp_redirects_relative( trim( $target ) ) ) ) {
+        return null;
+    }
+    return "Refused: rule #{$id} uses Redirection's pass action with {$target}, which makes this site fetch and serve another site's page; disable or delete the rule, or edit it in wp-admin › Redirection.";
+}
+
+/**
  * Merge an agent's item over a stored record (update) or the defaults (create) and return it in
  * Redirection's create()/update() detail format, plus `_changed` (agent field names) and, for regex
  * items, `_example_url`. Defaults: code 301, regex false, enabled true, the default group, query /
@@ -444,11 +476,13 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
     // Red_Regex::replace() runs an unanchored preg_replace over the whole requested URL and keeps
     // the text before the match: `/go/(.*)` → `/new/$1` turns /$/evil.example/go/x into
     // /$/evil.example/new/x, and wp_sanitize_redirect() strips the $ (Location: //evil.example/…).
-    // Judged below on the pattern Redirection runs (stored form, rawurldecoded); $source_touched
-    // says whether that pattern is the agent's (new rule, changed source, regex switched on).
-    $runtime        = $new['regex'] ? rawurldecode( cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) ) : null;
+    // Judged below on the pattern Redirection runs, rawurldecoded: a source the agent sends (new rule,
+    // changed source, regex switched on: $source_touched) as Redirection will store it, otherwise the
+    // stored bytes as they are. sanitize_url() isn't idempotent (it cuts at a tab or newline), so a
+    // re-sanitized copy of a SQL-imported `^/ok<TAB>|/go/(.*)` would be judged as `^/ok`.
     $source_touched = $stored === null || $new['regex'] !== $cur['regex']
         || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) !== $cur['source'] );
+    $runtime        = ! $new['regex'] ? null : rawurldecode( $source_touched ? cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) : (string) $stored['url'] );
     if ( array_key_exists( 'query', $item ) ) {
         if ( ! in_array( $item['query'], [ 'exact', 'ignore', 'pass', 'exactorder' ], true ) ) {
             return $bad( 'query must be exact, ignore, pass or exactorder.' );
@@ -488,7 +522,9 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
     // (new rule, changed source, regex switched on) and, Ruling T, to a stored source whenever the
     // result is an enabled rule that redirects: an agent must not switch on, retitle or retarget a
     // legacy unsafe rule written in wp-admin. Switching such a rule off, or deleting it, stays allowed.
-    $redirecting = $new['enabled'] && $new['action_type'] === 'url';
+    // Ruling V: Redirection's pass action builds its target with the same Red_Regex::replace().
+    $redirect_action = in_array( $new['action_type'], [ 'url', 'pass' ], true );
+    $redirecting     = $new['enabled'] && $redirect_action;
     if ( $runtime !== null && ( $source_touched || $redirecting ) ) {
         $src    = (string) $new['source'];
         $refuse = static fn( string $agent, string $stored_why, string $fix = 'change the source' ): WP_Error => new WP_Error(
@@ -534,8 +570,9 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         // The stored target is what's judged when the agent sends none and the action stays the same.
         // It is checked only while the rule stays switched on (enabled: false is always allowed),
         // and refusals then say the stored target is the problem.
+        // A pass rule's target can't be sent here (refused below), so for pass only the stored one is judged.
         $stored_target = $stored !== null && $given_target === null && $new['action_type'] === $cur['action_type'];
-        if ( $new['action_type'] === 'url' && ( ! $stored_target || $new['enabled'] ) ) {
+        if ( $redirect_action && ( $new['action_type'] === 'url' || $stored_target ) && ( ! $stored_target || $new['enabled'] ) ) {
             if ( $new['target'] === null ) {
                 if ( $stored_target ) {
                     return new WP_Error( 'redirect_refused', "Refused: this rule has no stored target, so it can't redirect. Send a target (e.g. /new-page) or disable the rule (enabled: false)." );
@@ -548,6 +585,12 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
                     $error = preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 ) . ' Send a new target, or disable the rule (enabled: false).';
                 }
                 return new WP_Error( 'redirect_refused', $error );
+            }
+            if ( $new['action_type'] === 'pass' ) {
+                $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], (string) $new['target'] );
+                if ( $proxy !== null ) {
+                    return new WP_Error( 'redirect_refused', $proxy );
+                }
             }
             // Red_Regex::replace() also keeps the text after the match: ^/go/ → / turns
             // /go/$/evil.example/x into //evil.example/x, and ^/go → https://partner.example turns
@@ -568,6 +611,21 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             $new['target'] = null;
         } elseif ( $given_target !== null ) {
             return $bad( "Rule #{$stored['id']} uses Redirection's '{$new['action_type']}' action. Send code with the target (301, 302, 307 or 308 to redirect), or edit it in wp-admin › Redirection." );
+        }
+    } elseif ( $redirecting ) {
+        // Conditional rules keep their targets in action_data and run them through the same
+        // Red_Regex::replace() (Red_Match::get_target_regex_url()), so while one stays switched on
+        // every URL target gets the pass and tail checks. Only wp-admin can change them.
+        foreach ( cowboy_mcp_redirects_conditional_targets( (string) ( $stored['action_data'] ?? '' ) ) as $target ) {
+            if ( $new['action_type'] === 'pass' ) {
+                $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $target );
+                if ( $proxy !== null ) {
+                    return new WP_Error( 'redirect_refused', $proxy );
+                }
+            }
+            if ( $runtime !== null && ! cowboy_mcp_redirects_regex_ends_anchored( $runtime ) && ! cowboy_mcp_redirects_target_has_path( $target ) ) {
+                return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$new['source']} doesn't end with $ and its stored target {$target} has no path, so the rest of the visitor's URL is added after the target and can send them to another site; disable the rule (enabled: false) or edit it in wp-admin › Redirection." );
+            }
         }
     }
 

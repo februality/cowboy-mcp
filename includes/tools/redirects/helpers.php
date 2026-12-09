@@ -357,10 +357,6 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
 }
 
 /**
- * Dry-run plan for the write tools (call_tool()'s preview, after PRE_DISPATCH passed): what would
- * be stored, its group and the warnings, with nothing written. Null for tools without a plan.
- */
-/**
  * wp_redirects_update: PRE_DISPATCH (cowboy_mcp_redirects_check_update()) has merged the patch over
  * the stored record and checked it; `_normalized[0]` is the full record in update() format. Fields go
  * through Red_Item::update() (a full replace, hence the merge), `enabled` through enable() / disable()
@@ -392,7 +388,10 @@ function cowboy_mcp_redirects_update( array $a ): array|WP_Error {
             $after = $wpdb->get_var( $wpdb->prepare( "SELECT match_data FROM {$table} WHERE id = %d", $id ) );
             if ( $after !== $before ) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Redirection's own table, one column of one row.
-                $wpdb->update( $table, [ 'match_data' => $before ], [ 'id' => $id ] );
+                if ( $wpdb->update( $table, [ 'match_data' => $before ], [ 'id' => $id ] ) === false ) {
+                    cowboy_mcp_redirects_reset_caches();
+                    return new WP_Error( 'redirect_update_failed', sprintf( "Redirect #%d was saved, but restoring its stored conditions failed (%s), so Redirection's rewritten copy of its match settings is in place. Check the rule in wp-admin › Redirection.", $id, $wpdb->last_error !== '' ? $wpdb->last_error : 'database error' ) );
+                }
             }
         }
     }
@@ -430,7 +429,10 @@ function cowboy_mcp_redirects_delete( array $a ): array|WP_Error {
     return [ 'deleted' => $shape ];
 }
 
-/** Dry-run previews of the write tools: the rules as they would be stored, built without writing. */
+/**
+ * Dry-run plan for the write tools (call_tool()'s preview, after PRE_DISPATCH passed): what would
+ * be stored, its group and the warnings, with nothing written. Null for tools without a plan.
+ */
 function cowboy_mcp_redirects_dry_run_plan( string $tool, array $a ): ?array {
     if ( $tool === 'wp_redirects_update' ) {
         $stored = cowboy_mcp_redirects_stored_row( $a['redirect_id'] ?? null );
