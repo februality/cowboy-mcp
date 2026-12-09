@@ -76,6 +76,9 @@ class Cowboy_MCP_Rollback {
 		'comment_approved', 'comment_agent', 'comment_type', 'comment_parent', 'user_id',
 	];
 
+	/** Tools that journal from inside their handler (begin() bypass), besides the installer tools. */
+	private const HANDLER_JOURNALED = [ 'wp_delete_media', 'wp_redirects_create' ];
+
 	/** @var array|null Current capture handle (between begin() and commit()/discard()). */
 	private static ?array $pending = null;
 
@@ -214,15 +217,15 @@ class Cowboy_MCP_Rollback {
 
 	/**
 	 * Whether wp_undo_change can revert what a tool does. Strategy-backed tools,
-	 * the installer tools and wp_delete_media (both journal from inside their
-	 * handlers) are undoable; NOT_UNDOABLE and read-only/unknown tools are not.
-	 * The Abilities bridge advertises this per ability.
+	 * the installer tools, wp_delete_media and wp_redirects_create (all journal
+	 * from inside their handlers) are undoable; NOT_UNDOABLE and read-only/unknown
+	 * tools are not. The Abilities bridge advertises this per ability.
 	 */
 	public static function is_undoable_tool( string $tool ): bool {
 		if ( isset( self::NOT_UNDOABLE[ $tool ] ) ) {
 			return false;
 		}
-		if ( isset( self::STRATEGIES[ $tool ] ) || 'wp_delete_media' === $tool ) {
+		if ( isset( self::STRATEGIES[ $tool ] ) || in_array( $tool, self::HANDLER_JOURNALED, true ) ) {
 			return true;
 		}
 		return class_exists( 'Cowboy_MCP_Installer' ) && in_array( $tool, Cowboy_MCP_Installer::TOOLS, true );
@@ -254,8 +257,9 @@ class Cowboy_MCP_Rollback {
 			}
 			// wp_delete_media journals from inside the handler too: the before-state
 			// records the trash directory the handler creates, which does not exist
-			// at dispatch time.
-			if ( $tool === 'wp_delete_media' ) {
+			// at dispatch time. wp_redirects_create makes up to 100 redirects per call,
+			// one journal row each (record_create()).
+			if ( in_array( $tool, self::HANDLER_JOURNALED, true ) ) {
 				return null;
 			}
 
@@ -581,8 +585,44 @@ class Cowboy_MCP_Rollback {
 			'wf_config' => 'Wordfence settings (' . substr( (string) $id, strlen( 'wfconfig:' ) ) . ')',
 			'wf_block'  => $id !== null ? "Wordfence block #{$id}" : null,
 			'tec_event' => $state['post']['post']['post_title'] ?? ( $id !== null ? "event #{$id}" : 'event' ),
+			'redirect_row' => self::redirect_label( $id, $state ),
 			default     => $id,
 		};
+	}
+
+	/** "Redirect #12 /old → /new"; rules that answer themselves (404, 410, conditions) show the code. */
+	private static function redirect_label( ?string $id, ?array $state ): string {
+		$label = 'Redirect #' . ( $id ?? '?' );
+		$row   = $state['row'] ?? null;
+		if ( ! is_array( $row ) ) {
+			return $label;
+		}
+		$target = (string) ( $row['action_data'] ?? '' );
+		$to     = ( ( $row['match_type'] ?? 'url' ) === 'url' && in_array( $row['action_type'] ?? '', [ 'url', 'pass' ], true ) && $target !== '' )
+			? $target
+			: (string) ( $row['action_code'] ?? '' );
+		return $label . ' ' . ( $row['url'] ?? '' ) . ' → ' . $to;
+	}
+
+	/**
+	 * Journal one object a handler created (begin() bypass, for tools that create several
+	 * objects per call: wp_redirects_create). Undo deletes it. Rows carry self::$batch_id when
+	 * the caller sets one. Null when undo is off or the insert failed.
+	 */
+	public static function record_create( string $tool, string $type, string $id ): ?int {
+		if ( empty( Cowboy_MCP_Tools::get_settings()['undo_enabled'] ?? true ) ) {
+			return null;
+		}
+		$after = self::snapshot( $type, $id );
+		return self::insert_row( [
+			'tool'         => $tool,
+			'action'       => 'create',
+			'object_type'  => $type,
+			'object_id'    => $id,
+			'object_label' => self::object_label( $type, $id, $after, [] ),
+			'before_state' => null,
+			'after_hash'   => self::state_hash( $after ),
+		] );
 	}
 
 	/* ── Snapshots (extended per-type in Tasks 4-9) ────────── */
@@ -809,8 +849,31 @@ class Cowboy_MCP_Rollback {
 				$theme = wp_get_theme( $id );
 				return $theme->exists() ? [ 'version' => (string) $theme->get( 'Version' ) ] : null;
 			}
+
+			// A Redirection rule: its whole {prefix}redirection_items row. Hit counters are
+			// left out of hashes and verification (redirect_counters_out()).
+			case 'redirect_row': {
+				if ( (int) $id < 1 ) {
+					return null;
+				}
+				global $wpdb;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Redirection's own table; value prepared.
+				$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}redirection_items WHERE id = %d", (int) $id ), ARRAY_A );
+				if ( ! is_array( $row ) ) {
+					return null;
+				}
+				return [ 'row' => $row, 'group_exists' => self::redirect_group_module( (int) $row['group_id'] ) !== null ];
+			}
 		}
 		return null;
+	}
+
+	/** A Redirection group's module id (1 WordPress, 2 Apache, 3 Nginx), or null when the group is gone. */
+	private static function redirect_group_module( int $group_id ): ?int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Redirection's own table; value prepared.
+		$module = $wpdb->get_var( $wpdb->prepare( "SELECT module_id FROM {$wpdb->prefix}redirection_groups WHERE id = %d", $group_id ) );
+		return $module === null ? null : (int) $module;
 	}
 
 	private static function wc_get_object( string $kind, int $id ): ?object {
@@ -866,6 +929,9 @@ class Cowboy_MCP_Rollback {
 
 			case 'seo_row':
 				return self::restore_seo_row( (int) $id, $state );
+
+			case 'redirect_row':
+				return self::restore_redirect_row( (int) $id, $state );
 
 			case 'post':
 				$r = self::restore_post( (int) $id, $state );
@@ -1078,6 +1144,69 @@ class Cowboy_MCP_Rollback {
 			foreach ( (array) $values as $v ) {
 				add_post_meta( $post_id, $k, wp_slash( maybe_unserialize( $v ) ) );
 			}
+		}
+		return true;
+	}
+
+	/**
+	 * Put a Redirection rule back: null state deletes it (Red_Item::delete(), so Redirection's
+	 * own hook runs); otherwise DELETE + INSERT of the captured row under its original id, in one
+	 * transaction (restore_seo_row() pattern). Hit counters a live row has gathered since are kept.
+	 * Never touches a rule in, or puts one into, an Apache or Nginx group (their rules live in
+	 * .htaccess / server config); refuses when the rule's group is gone.
+	 */
+	private static function restore_redirect_row( int $id, ?array $state ): bool|WP_Error {
+		global $wpdb;
+		if ( ! class_exists( 'Red_Item' ) ) {
+			return new WP_Error( 'undo_unsupported', 'Redirection is not active; activate it, then undo again.' );
+		}
+		$table = $wpdb->prefix . 'redirection_items';
+		$fix   = " which Cowboy MCP doesn't change. Move the rule to a WordPress group in wp-admin › Redirection first.";
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Redirection's own table; value prepared.
+		$live = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+		if ( is_array( $live ) ) {
+			$module = self::redirect_group_module( (int) $live['group_id'] );
+			if ( $module !== null && $module !== 1 ) {
+				return new WP_Error( 'undo_group_not_writable', "Redirect #{$id} is now in group #{$live['group_id']}, an Apache or Nginx group,{$fix}" );
+			}
+		}
+
+		if ( $state === null ) {
+			$item = is_array( $live ) ? Red_Item::get_by_id( $id ) : false;
+			if ( $item ) {
+				$item->delete();
+			}
+		} else {
+			$row    = (array) ( $state['row'] ?? [] );
+			$gid    = (int) ( $row['group_id'] ?? 0 );
+			$module = self::redirect_group_module( $gid );
+			if ( $module === null ) {
+				return new WP_Error( 'undo_group_missing', "Group #{$gid} no longer exists; recreate it in wp-admin › Redirection first." );
+			}
+			if ( $module !== 1 ) {
+				return new WP_Error( 'undo_group_not_writable', "Group #{$gid} is now an Apache or Nginx group,{$fix}" );
+			}
+			$row['id'] = $id;
+			if ( is_array( $live ) ) {
+				$row['last_count']  = $live['last_count'];
+				$row['last_access'] = $live['last_access'];
+			}
+			$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+			if ( false === $wpdb->delete( $table, [ 'id' => $id ], [ '%d' ] ) ) {
+				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+				return new WP_Error( 'undo_failed', "Could not clear redirect #{$id}; nothing was changed: {$wpdb->last_error}" );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,PluginCheck.Security.DirectDB.UnescapedDBParameter
+			if ( false === $wpdb->insert( $table, $row ) ) {
+				$error = $wpdb->last_error;
+				$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+				return new WP_Error( 'undo_failed', "Could not restore redirect #{$id}; the current rule was kept and nothing was changed: {$error}" );
+			}
+			$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		}
+		if ( function_exists( 'cowboy_mcp_redirects_reset_caches' ) ) {
+			cowboy_mcp_redirects_reset_caches();
 		}
 		return true;
 	}
@@ -2211,7 +2340,19 @@ class Cowboy_MCP_Rollback {
 		// `_volatile`: captured and restored, but rewritten by third-party code on
 		// its own (e.g. TEC's shutdown re-sync) — never evidence of a later edit.
 		unset( $state['_volatile'] );
-		return hash( 'sha256', (string) wp_json_encode( self::canonical( $state ) ) );
+		return hash( 'sha256', (string) wp_json_encode( self::canonical( self::redirect_counters_out( $state ) ) ) );
+	}
+
+	/**
+	 * A redirect_row snapshot without its hit counters: every visit rewrites last_count and
+	 * last_access, so traffic between a change and its undo is never a conflict or a difference.
+	 * Other states pass through (redirect_row is the only shape with row + group_exists).
+	 */
+	private static function redirect_counters_out( array $state ): array {
+		if ( isset( $state['row'] ) && is_array( $state['row'] ) && array_key_exists( 'group_exists', $state ) ) {
+			unset( $state['row']['last_count'], $state['row']['last_access'] );
+		}
+		return $state;
 	}
 
 	/**
@@ -2280,6 +2421,7 @@ class Cowboy_MCP_Rollback {
 	private static function verifiable( array $state ): array {
 		// reassigned_to records what a user delete did; a live user snapshot always has null.
 		unset( $state['_volatile'], $state['reassigned_to'] );
+		$state = self::redirect_counters_out( $state );
 		// WooCommerce stamps date_modified on every save, the undo's own included.
 		if ( isset( $state['class'], $state['data'] ) && is_array( $state['data'] ) ) {
 			unset( $state['data']['date_modified'] );

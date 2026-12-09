@@ -274,3 +274,97 @@ function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
         'logging' => [ 'enabled' => $expire >= 0, 'keeps_days' => $expire > 0 ? $expire : null ],
     ];
 }
+
+/** Per-item warnings from a check, as the agent sees them: [{item (1-based), messages}], items without warnings left out. */
+function cowboy_mcp_redirects_warning_list( array $warnings ): array {
+    $out = [];
+    foreach ( array_values( $warnings ) as $k => $messages ) {
+        if ( $messages ) {
+            $out[] = [ 'item' => $k + 1, 'messages' => array_values( $messages ) ];
+        }
+    }
+    return $out;
+}
+
+/** A normalised item (cowboy_mcp_redirects_check_create()) in Red_Item::create()'s detail format. */
+function cowboy_mcp_redirects_create_detail( array $item ): array {
+    return array_diff_key( $item, [ '_changed' => true, '_example_url' => true ] );
+}
+
+/**
+ * Create the redirects PRE_DISPATCH checked (`_normalized`), all or nothing: when Redirection
+ * refuses item k, items 0…k-1 are deleted again and its error is returned. Each created rule gets
+ * its own undo journal row; with more than one they share a batch id (the caller's, e.g.
+ * wp_batch_execute's, or a new one), so wp_undo_change { batch_id } undoes the whole call.
+ */
+function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
+    $items   = (array) ( $a['_normalized'] ?? [] );
+    $created = [];
+    foreach ( array_values( $items ) as $k => $item ) {
+        $red = Red_Item::create( cowboy_mcp_redirects_create_detail( $item ) );
+        if ( is_wp_error( $red ) || ! $red ) {
+            foreach ( $created as $done ) {
+                $done->delete();
+            }
+            cowboy_mcp_redirects_reset_caches();
+            $why = is_wp_error( $red ) ? $red->get_error_message() : 'unknown error';
+            return new WP_Error( 'redirect_create_failed', sprintf( 'Nothing was saved: Redirection could not save item %d (%s): %s', $k + 1, (string) $item['url'], $why ) );
+        }
+        $created[] = $red;
+    }
+    cowboy_mcp_redirects_reset_caches();
+
+    $prev = Cowboy_MCP_Rollback::$batch_id;
+    if ( $prev === null && count( $created ) > 1 ) {
+        Cowboy_MCP_Rollback::$batch_id = wp_generate_uuid4();
+    }
+    $batch      = Cowboy_MCP_Rollback::$batch_id;
+    $shapes     = [];
+    $change_ids = [];
+    try {
+        foreach ( $created as $red ) {
+            $id     = (int) $red->get_id();
+            $stored = Red_Item::get_by_id( $id );
+            if ( $stored ) {
+                $shapes[] = cowboy_mcp_redirects_shape( $stored );
+            }
+            $change = Cowboy_MCP_Rollback::record_create( 'wp_redirects_create', 'redirect_row', (string) $id );
+            if ( $change !== null ) {
+                $change_ids[] = $change;
+            }
+        }
+    } finally {
+        Cowboy_MCP_Rollback::$batch_id = $prev;
+    }
+    return [
+        'created'    => $shapes,
+        'warnings'   => cowboy_mcp_redirects_warning_list( (array) ( $a['_warnings'] ?? [] ) ),
+        'change_ids' => $change_ids,
+        'batch_id'   => $change_ids ? $batch : null,
+    ];
+}
+
+/**
+ * Dry-run plan for the write tools (call_tool()'s preview, after PRE_DISPATCH passed): what would
+ * be stored, its group and the warnings, with nothing written. Null for tools without a plan.
+ */
+function cowboy_mcp_redirects_dry_run_plan( string $tool, array $a ): ?array {
+    if ( $tool !== 'wp_redirects_create' ) {
+        return null;
+    }
+    $placed = [];
+    $would  = [];
+    foreach ( array_values( (array) ( $a['_normalized'] ?? [] ) ) as $k => $item ) {
+        $row          = cowboy_mcp_redirects_item_row( $item, null, $k, $placed );
+        unset( $row['_cmcp_item'] );
+        $shape        = cowboy_mcp_redirects_shape( new Red_Item( $row ), '' );
+        $shape['id']  = null;
+        $would[]      = $shape;
+    }
+    return [
+        'resource'     => 'redirects',
+        'description'  => sprintf( 'Would create %d redirect%s; nothing was saved.', count( $would ), count( $would ) === 1 ? '' : 's' ),
+        'would_create' => $would,
+        'warnings'     => cowboy_mcp_redirects_warning_list( (array) ( $a['_warnings'] ?? [] ) ),
+    ];
+}

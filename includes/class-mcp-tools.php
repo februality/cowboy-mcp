@@ -873,6 +873,17 @@ class Cowboy_MCP_Tools {
             }
         }
 
+        // Redirects writes: PRE_DISPATCH already refused what the handler would refuse and added
+        // _normalized / _warnings; show the rules as they would be stored instead of those internals.
+        if ( str_starts_with( $name, 'wp_redirects_' ) ) {
+            unset( $preview['parameters']['_normalized'], $preview['parameters']['_warnings'] );
+            self::boot_domains();
+            $plan = function_exists( 'cowboy_mcp_redirects_dry_run_plan' ) ? cowboy_mcp_redirects_dry_run_plan( $name, $filtered_args ) : null;
+            if ( $plan !== null ) {
+                $preview = array_merge( $preview, $plan );
+            }
+        }
+
         // Events writes: mirror the handlers' refusal rules and report the plan.
         if ( in_array( $name, [ 'wp_events_update', 'wp_events_delete', 'wp_events_exclude_date' ], true ) ) {
             self::boot_domains();

@@ -48,6 +48,39 @@ return [
             'page'           => [ 'type' => 'integer', 'description' => 'Page number from 1', 'default' => 1, 'minimum' => 1 ],
             'per_page'       => [ 'type' => 'integer', 'description' => 'Up to 200 per page (default 50)', 'default' => 50, 'minimum' => 1, 'maximum' => 200 ],
         ], [ 'title' => 'List 404 Log' ] + $cowboy_mcp_redirects_ro ),
+
+        Cowboy_MCP_Tools::tool( 'wp_redirects_create', "[Redirects] Create one or more redirects (up to 100 per call). Each sends visitors from a source path to a target, or answers 404 or 410 for removed pages. All items are checked first and nothing is saved if any fails; the error lists each problem. Refused: rules that would catch the home page, login, wp-admin, the REST API or this plugin's sign-in addresses; invalid regex; redirect loops; Apache or Nginx groups. The result warns when an earlier rule already catches the source, since the new rule would then never apply. Use code 302 while testing: browsers remember a 301, so an undo cannot reach visitors who already followed it. Run wp_redirects_check_url on the source first: if Redirection monitors post changes, it may already have added a redirect when a slug changed. Undo with wp_undo_change.", [
+            'redirects' => [
+                'type'        => 'array',
+                'description' => 'List of 1–100 redirects, each with the fields below',
+                'minItems'    => 1,
+                'maxItems'    => 100,
+                'required'    => true,
+                'items'       => [
+                    'type'       => 'object',
+                    'required'   => [ 'source' ],
+                    'properties' => [
+                        'source'                => [ 'type' => 'string', 'description' => 'Path to redirect from, e.g. `/old-page`. A full URL on this site is reduced to its path. With `regex: true`, a regular expression without delimiters matched against the path, e.g. `^/blog/(\d+)/(.*)$`' ],
+                        'target'                => [ 'type' => 'string', 'description' => 'Where to send visitors: a path on this site (`/new-page`) or a full http(s) URL. With regex, `$1`, `$2` insert the captured parts. Leave out for codes 404 and 410' ],
+                        'code'                  => [ 'type' => 'integer', 'description' => "301 permanent (default), 302 temporary, 307 or 308; or 404 'not found' / 410 'gone' to answer instead of redirecting" ],
+                        'regex'                 => [ 'type' => 'boolean', 'description' => 'true when source is a regular expression (default false)' ],
+                        'query'                 => [ 'type' => 'string', 'description' => "How a query string (`?a=b`) is matched: `exact` (only that query), `ignore` (any query, dropped), `pass` (any query, passed on to the target). Default: Redirection's site setting" ],
+                        'case_sensitive'        => [ 'type' => 'boolean', 'description' => "true: /Page and /page are different. Default: Redirection's site setting" ],
+                        'ignore_trailing_slash' => [ 'type' => 'boolean', 'description' => "true: /page and /page/ match the same rule. Default: Redirection's site setting" ],
+                        'title'                 => [ 'type' => 'string', 'description' => 'Note shown in wp-admin, e.g. "Moved during 2026 redesign"' ],
+                        'group_id'              => [ 'type' => 'integer', 'description' => "Group to put the rule in (writable groups are marked in wp_redirects_list). Default: Redirection's default group" ],
+                        'enabled'               => [ 'type' => 'boolean', 'description' => 'false saves the rule switched off (default true)' ],
+                        'example_url'           => [ 'type' => 'string', 'description' => 'Optional, regex rules only: a real path the pattern should catch, e.g. `/blog/2019/hello`. Used to check for loops and for earlier rules that would catch it first' ],
+                    ],
+                ],
+            ],
+        ], [
+            'title'           => 'Create Redirects',
+            'readOnlyHint'    => false,
+            'destructiveHint' => false,
+            'idempotentHint'  => false,
+            'openWorldHint'   => false,
+        ] ),
     ],
 
     'handlers' => [
@@ -149,5 +182,8 @@ return [
             $r = cowboy_mcp_redirects_404s( $a );
             return is_wp_error( $r ) ? new WP_Error( 'invalid_params', $r->get_error_message() ) : $r;
         },
+
+        // Checked in PRE_DISPATCH (cowboy_mcp_redirects_check_create()), which adds _normalized / _warnings.
+        'wp_redirects_create' => static fn( array $a ) => cowboy_mcp_redirects_create( $a ),
     ],
 ];

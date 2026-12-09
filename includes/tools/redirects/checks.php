@@ -136,6 +136,53 @@ function cowboy_mcp_redirects_group_error( int $group_id, bool $missing_ok = fal
     return $missing_ok ? null : "Refused: group {$group_id} does not exist. Pick a group from the groups summary of wp_redirects_list.";
 }
 
+/**
+ * The top-level alternatives of a regex: split at | outside groups, character classes (with a
+ * leading ] and POSIX [:name:]), escapes, \Q…\E, (?#…) comments and (*VERB…) items. A construct
+ * this misreads can only make it split more than PCRE does (more refusals), never hide a |, as
+ * long as the (?x) and (?C) forms are refused first (normalize_item() does).
+ */
+function cowboy_mcp_redirects_regex_branches( string $p ): array {
+    $branches = [];
+    $start    = 0;
+    $depth    = 0;
+    $len      = strlen( $p );
+    for ( $i = 0; $i < $len; $i++ ) {
+        $c = $p[ $i ];
+        if ( $c === '\\' ) {
+            if ( ( $p[ $i + 1 ] ?? '' ) === 'Q' ) {
+                $end = strpos( $p, '\\E', $i + 2 );
+                $i   = $end === false ? $len : $end + 1;
+            } else {
+                $i++;
+            }
+        } elseif ( $c === '[' ) {
+            $i++;
+            $i += ( $p[ $i ] ?? '' ) === '^' ? 1 : 0;
+            $i += ( $p[ $i ] ?? '' ) === ']' ? 1 : 0; // a leading ] is literal
+            for ( ; $i < $len && $p[ $i ] !== ']'; $i++ ) {
+                if ( $p[ $i ] === '\\' ) {
+                    $i++;
+                } elseif ( $p[ $i ] === '[' && preg_match( '/\G\[:\^?[a-z]+:\]/', $p, $m, 0, $i ) ) {
+                    $i += strlen( $m[0] ) - 1;
+                }
+            }
+        } elseif ( $c === '(' && ( substr( $p, $i, 3 ) === '(?#' || substr( $p, $i, 2 ) === '(*' ) ) {
+            $end = strpos( $p, ')', $i ); // both end at the first ), with no escapes inside
+            $i   = $end === false ? $len : $end;
+        } elseif ( $c === '(' ) {
+            $depth++;
+        } elseif ( $c === ')' ) {
+            $depth = max( 0, $depth - 1 );
+        } elseif ( $c === '|' && $depth === 0 ) {
+            $branches[] = substr( $p, $start, $i - $start );
+            $start      = $i + 1;
+        }
+    }
+    $branches[] = (string) substr( $p, $start );
+    return $branches;
+}
+
 /** The literal start of a regex up to its first metacharacter ('' when it doesn't start with /). */
 function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
     $p      = str_starts_with( $pattern, '^' ) ? substr( $pattern, 1 ) : $pattern;
@@ -258,7 +305,7 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         }
         $group = cowboy_mcp_redirects_check_memo( 'default_group', 'cowboy_mcp_redirects_default_group' );
         if ( $group === null && ! isset( $item['group_id'] ) ) {
-            return new WP_Error( 'redirect_refused', 'Refused: there is no WordPress redirect group to put the rule in. Create one in wp-admin › Redirection, then try again.' );
+            return new WP_Error( 'redirect_refused', 'Refused: there is no WordPress redirect group to put the rule in; create a group in wp-admin › Redirection, then try again.' );
         }
         $cur = [
             'source'                => null,
@@ -335,6 +382,32 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
     }
     if ( $new['source'] === null || cowboy_mcp_redirects_stored_url( (string) $new['source'], $new['regex'] ) === '' ) {
         return $bad( 'source is not a usable path. Give the path to redirect from, e.g. /old-page.' );
+    }
+    // Red_Regex::replace() runs an unanchored preg_replace over the whole requested URL and keeps
+    // the text before the match: `/go/(.*)` → `/new/$1` turns /$/evil.example/go/x into
+    // /$/evil.example/new/x, and wp_sanitize_redirect() strips the $ (Location: //evil.example/…).
+    // Judged on the pattern Redirection runs (stored form, rawurldecoded), for a new rule and
+    // whenever an update changes the source or turns the regex flag on.
+    if ( $new['regex'] ) {
+        $runtime = rawurldecode( cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) );
+        $touched = $stored === null || $new['regex'] !== $cur['regex']
+            || ( array_key_exists( 'source', $item ) && cowboy_mcp_redirects_stored_url( (string) $new['source'], true ) !== $cur['source'] );
+        if ( $touched ) {
+            // (?m) lets a later ^ match after a newline in the URL; (?x) comments and (?C…) callout
+            // strings would hide a | from the branch scan below. Refused wherever they appear.
+            if ( preg_match( '/\(\?(?:\^?[a-zA-Z-]*[mx]|C)/', $runtime ) ) {
+                return new WP_Error( 'redirect_refused', 'Refused: a regex source cannot use the (?m), (?x) or (?C) options here; they stop the ^ anchor from holding. Write the pattern without them, e.g. ^/old/(.*)$.' );
+            }
+            $branches = cowboy_mcp_redirects_regex_branches( $runtime );
+            if ( ! str_starts_with( $runtime, '^' ) ) {
+                return new WP_Error( 'redirect_refused', "Refused: a regex source must start with ^ (e.g. ^/old/(.*)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site." );
+            }
+            foreach ( $branches as $branch ) {
+                if ( ! str_starts_with( $branch, '^' ) ) {
+                    return new WP_Error( 'redirect_refused', "Refused: a regex source must start with ^ in every alternative (e.g. ^/old-a|^/old-b, or ^/(?:old-a|old-b)$); without it the start of the visitor's URL is kept in front of the target and can send them to another site." );
+                }
+            }
+        }
     }
 
     if ( array_key_exists( 'query', $item ) ) {
