@@ -20,16 +20,24 @@ class Cowboy_MCP_Privacy {
     private const FILE_KEEP = [ 'field', 'name', 'type' ];
 
     /**
-     * Phone-shaped runs: an optional +, then digits or bracketed digit groups with at most one
-     * space, tab, dot or dash between them. Not glued to a word, an address or a time (12:30).
+     * A phone: one whole sequence of at most 8 digit groups (an optional +, groups of up to 15
+     * digits or a bracketed code), with one or two spaces, tabs, dots, dashes or slashes between
+     * them. A sequence that goes on longer (a price list, a long id) is not a phone and is left
+     * whole, which also keeps the regex bounded on 10,000-character values. It may sit right
+     * after a letter or a period (Tel.5551234567, WhatsApp+7…); it may not continue a number, an
+     * address, or end in a time (12:30).
      */
-    private const PHONE_RE = '/(?<![\w+@.])\+?(?:\(\d+\)|\d)(?:[ \t.\-]?(?:\(\d+\)|\d))*(?![\w:])/u';
+    private const PHONE_RE = '/(?<![\p{N}+@])(?<!\p{N}[ \t.\-\/])(?<!\p{N}[ \t.\-\/]{2})\+?(?:\(\d{1,5}\)|\d{1,15})(?:[ \t.\-\/]{1,2}(?:\(\d{1,5}\)|\d{1,15})|\(\d{1,5}\)|(?<=\))\d{1,15}){0,7}(?!\p{N}|[ \t.\-\/]{1,2}\(?\d|\(\d|:\d)/u';
 
-    /** Email addresses, Unicode letters allowed; the domain needs a dot. */
-    private const EMAIL_RE = '/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}](?:[\p{L}\p{N}\-]*[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]*[\p{L}\p{N}])?)+/u';
+    /**
+     * Email addresses, Unicode letters allowed. Starts at the first character of the local part
+     * (an apostrophe may sit inside it, as in o'brien), lengths bounded (64 / 63 per label), and
+     * the domain may have no dot (jane@localhost).
+     */
+    private const EMAIL_RE = '/(?<![\p{L}\p{N}._%+\-])[\p{L}\p{N}._%+\-][\p{L}\p{N}._%+\-\']{0,63}@[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?){0,9}/u';
 
-    /** Dates a phone run must not eat: 2026-12-09, 09.12.1990, 9-12-26. */
-    private const DATE_RE = '/\A(?:\d{4}[.\-]\d{1,2}[.\-]\d{1,2}|\d{1,2}[.\-]\d{1,2}[.\-](?:\d{2}|\d{4}))\z/';
+    /** Dates a phone run must not eat: 2026-12-09, 2026/12/09, 09.12.1990, 12/09/2026, 9-12-26. */
+    private const DATE_RE = '/\A(?:\d{4}[.\-\/]\d{1,2}[.\-\/]\d{1,2}|\d{1,2}[.\-\/]\d{1,2}[.\-\/](?:\d{2}|\d{4}))\z/';
 
     /** Whether the owner turned masking on. Read fresh each call: only wp-admin writes it. */
     public static function enabled(): bool {
@@ -65,11 +73,10 @@ class Cowboy_MCP_Privacy {
             return self::HIDDEN;
         }
         $text = preg_replace_callback( self::PHONE_RE, static function ( array $m ): string {
-            $run = rtrim( $m[0], " \t" );
-            if ( strlen( preg_replace( '/\D/', '', $run ) ) < 7 || 1 === preg_match( self::DATE_RE, $run ) ) {
+            if ( strlen( (string) preg_replace( '/\D/', '', $m[0] ) ) < 7 || 1 === preg_match( self::DATE_RE, $m[0] ) ) {
                 return $m[0];
             }
-            return self::mask_phone( $run ) . substr( $m[0], strlen( $run ) );
+            return self::mask_phone( $m[0] );
         }, $text );
         return null === $text ? self::HIDDEN : $text;
     }

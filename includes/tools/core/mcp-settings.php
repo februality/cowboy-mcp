@@ -98,7 +98,7 @@ function cowboy_mcp_settings_plan( array $args ): array {
 
 return [
     'tools' => [
-        Cowboy_MCP_Tools::tool( 'wp_get_mcp_settings', "[Settings] Read this site's Cowboy MCP guardrails: Safe mode, Power mode, the undo journal, the dry-run default and this connection's own access level.", [], [
+        Cowboy_MCP_Tools::tool( 'wp_get_mcp_settings', "[Settings] Read this site's Cowboy MCP guardrails: Safe mode, Power mode, the undo journal, the dry-run default, Mask personal details (mask_personal_data, changed only in wp-admin) and this connection's own access level.", [], [
             'title'           => 'Get Cowboy MCP Settings',
             'readOnlyHint'    => true,
             'destructiveHint' => false,
