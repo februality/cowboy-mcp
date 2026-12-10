@@ -47,6 +47,7 @@ define( 'COWBOY_MCP_URL',     plugin_dir_url( __FILE__ ) );
 
 /* ── Autoload ─────────────────────────────────────────────── */
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-security.php';
+require_once COWBOY_MCP_PATH . 'includes/class-mcp-privacy.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-drafts.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-compat.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-audit-log.php';

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-30 18:12-0800\n"
+"POT-Creation-Date: 2026-12-09 22:20-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Ukrainian\n"
@@ -1204,14 +1204,20 @@ msgid ""
 "Paste this message into your OpenClaw chat and approve the config change. "
 "Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and "
 "click <strong>Sign in</strong> next to <code>%s</code>."
-msgstr "Вставте це повідомлення в чат з OpenClaw і підтвердьте зміну конфігурації. Потім відкрийте в OpenClaw <strong>Settings</strong> → <strong>MCP</strong> і натисніть <strong>Sign in</strong> поруч із <code>%s</code>."
+msgstr ""
+"Вставте це повідомлення в чат з OpenClaw і підтвердьте зміну конфігурації. "
+"Потім відкрийте в OpenClaw <strong>Settings</strong> → <strong>MCP</strong> "
+"і натисніть <strong>Sign in</strong> поруч із <code>%s</code>."
 
 #: admin/class-mcp-admin-connections.php:1123
 msgid ""
 "Paste this message into your OpenClaw chat and approve the config change. "
 "Then sign in from your terminal: run the last three lines under <strong>Use "
 "the terminal instead</strong>."
-msgstr "Вставте це повідомлення в чат з OpenClaw і підтвердьте зміну конфігурації. Потім увійдіть через термінал: виконайте три останні рядки з розділу <strong>Через термінал</strong>."
+msgstr ""
+"Вставте це повідомлення в чат з OpenClaw і підтвердьте зміну конфігурації. "
+"Потім увійдіть через термінал: виконайте три останні рядки з розділу "
+"<strong>Через термінал</strong>."
 
 #: admin/class-mcp-admin-connections.php:1124
 msgid ""
@@ -1387,7 +1393,9 @@ msgstr ""
 msgid ""
 "Add this to <code>%s</code> (merge it if the file exists), then sign in as "
 "above."
-msgstr "Додайте це до <code>%s</code> (об’єднайте з файлом, якщо він уже існує), потім увійдіть, як описано вище."
+msgstr ""
+"Додайте це до <code>%s</code> (об’єднайте з файлом, якщо він уже існує), "
+"потім увійдіть, як описано вище."
 
 #. translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接).
 #: admin/class-mcp-admin-connections.php:1232
@@ -1510,7 +1518,11 @@ msgid ""
 "only while its Gateway is stopped, so the second line stops it and the last "
 "line starts it again. The third line prints a sign-in link; open it in your "
 "browser."
-msgstr "Виконайте ці команди в терміналі на машині, де встановлено OpenClaw. OpenClaw виконує вхід, лише поки його Gateway зупинено, тому другий рядок зупиняє Gateway, а останній запускає його знову. Третій рядок виводить посилання для входу — відкрийте його у браузері."
+msgstr ""
+"Виконайте ці команди в терміналі на машині, де встановлено OpenClaw. "
+"OpenClaw виконує вхід, лише поки його Gateway зупинено, тому другий рядок "
+"зупиняє Gateway, а останній запускає його знову. Третій рядок виводить "
+"посилання для входу — відкрийте його у браузері."
 
 #: admin/class-mcp-admin-connections.php:1306
 msgid ""
@@ -1530,7 +1542,11 @@ msgid ""
 "browser, copy the <code>code</code> from the address your browser ends on "
 "and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</"
 "code> before starting the Gateway again."
-msgstr "OpenClaw працює на іншій машині? Відкрийте виведене посилання в локальному браузері, скопіюйте <code>code</code> з адреси, на якій опиниться браузер, і виконайте <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code>, перш ніж знову запускати Gateway."
+msgstr ""
+"OpenClaw працює на іншій машині? Відкрийте виведене посилання в локальному "
+"браузері, скопіюйте <code>code</code> з адреси, на якій опиниться браузер, і "
+"виконайте <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</"
+"code>, перш ніж знову запускати Gateway."
 
 #: admin/class-mcp-admin-connections.php:1317
 msgid ""
@@ -2067,7 +2083,7 @@ msgstr "Повний доступ"
 msgid "Read-only"
 msgstr "Лише читання"
 
-#: admin/class-mcp-admin-connections.php:2006 includes/class-mcp-oauth.php:2783
+#: admin/class-mcp-admin-connections.php:2006 includes/class-mcp-oauth.php:2826
 msgid "Access level"
 msgstr "Рівень доступу"
 
@@ -2330,7 +2346,7 @@ msgid " + settings"
 msgstr " + налаштування"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2484 admin/class-mcp-admin.php:729
+#: admin/class-mcp-admin-connections.php:2484 admin/class-mcp-admin.php:730
 #, php-format
 msgid "%s ago"
 msgstr "%s тому"
@@ -2368,7 +2384,7 @@ msgid "Can manage Cowboy MCP settings"
 msgstr "Може керувати налаштуваннями Cowboy MCP"
 
 #: admin/class-mcp-admin-connections.php:2520
-#: admin/class-mcp-admin-settings.php:155 admin/class-mcp-admin.php:305
+#: admin/class-mcp-admin-settings.php:156 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "Назад"
 
@@ -2570,34 +2586,44 @@ msgstr ""
 "CLI тощо), потребують <code>confirm: true</code> у запиті."
 
 #: admin/class-mcp-admin-settings.php:28
+msgid ""
+"Agents see email addresses, phone numbers, names, street addresses and IP "
+"addresses partly hidden in form entries and email logs."
+msgstr "Агенти бачать адреси електронної пошти, номери телефонів, імена, поштові адреси та IP-адреси частково прихованими в записах форм і журналах листів."
+
+#: admin/class-mcp-admin-settings.php:28
+msgid "Mask personal details"
+msgstr "Приховувати персональні дані"
+
+#: admin/class-mcp-admin-settings.php:29
 msgid "Rate Limit"
 msgstr "Обмеження запитів"
 
-#: admin/class-mcp-admin-settings.php:28
+#: admin/class-mcp-admin-settings.php:29
 msgid "requests per minute, per key"
 msgstr "запитів на хвилину на кожен ключ"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "Log all tool calls to <code>debug.log</code>."
 msgstr "Записувати всі виклики інструментів у <code>debug.log</code>."
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "Request Logging"
 msgstr "Журналювання запитів"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "The audit log in Logs is always on."
 msgstr "Журнал аудиту в розділі «Журнали» завжди ввімкнено."
 
-#: admin/class-mcp-admin-settings.php:35 admin/class-mcp-admin.php:741
+#: admin/class-mcp-admin-settings.php:36 admin/class-mcp-admin.php:742
 msgid "Connections"
 msgstr "Підключення"
 
-#: admin/class-mcp-admin-settings.php:38
+#: admin/class-mcp-admin-settings.php:39
 msgid "Cowboy Hub connections"
 msgstr "Підключення Cowboy Hub"
 
-#: admin/class-mcp-admin-settings.php:38
+#: admin/class-mcp-admin-settings.php:39
 msgid ""
 "Lets Cowboy Hub connect to this site after you approve it. Turning this off "
 "ends every Hub connection. They do not come back when you turn it on again."
@@ -2606,11 +2632,11 @@ msgstr ""
 "Якщо вимкнути цей параметр, усі підключення Hub буде завершено. Після "
 "повторного ввімкнення вони не відновляться."
 
-#: admin/class-mcp-admin-settings.php:42
+#: admin/class-mcp-admin-settings.php:43
 msgid "Browser sign-in for other AI apps (OAuth)"
 msgstr "Вхід через браузер для інших ШІ-застосунків (OAuth)"
 
-#: admin/class-mcp-admin-settings.php:42
+#: admin/class-mcp-admin-settings.php:43
 msgid ""
 "Used by apps that connect without an API key: Claude Code, Codex, Cursor, VS "
 "Code, claude.ai, ChatGPT and more. Cowboy Hub does not need this. Exposes "
@@ -2624,7 +2650,7 @@ msgstr ""
 "та токенів; доступ не надається, доки адміністратор не підтвердить його у "
 "браузері. Вкладка «Підключення» вмикає це сама, коли ви підключаєте програму."
 
-#: admin/class-mcp-admin-settings.php:43
+#: admin/class-mcp-admin-settings.php:44
 msgid ""
 "Anyone can start a connection request, so the site only sends approval back "
 "to known AI apps, and to localhost for command-line tools. Turning this off "
@@ -2635,19 +2661,19 @@ msgstr ""
 "командного рядка. Якщо вимкнути, підтвердження надходитимуть на будь-яку веб-"
 "адресу, http чи https."
 
-#: admin/class-mcp-admin-settings.php:44
+#: admin/class-mcp-admin-settings.php:45
 msgid "Only allow connections from known AI apps (recommended)"
 msgstr "Дозволяти підключення лише від відомих ШІ-застосунків (рекомендовано)"
 
-#: admin/class-mcp-admin-settings.php:48
+#: admin/class-mcp-admin-settings.php:49
 msgid "Allowed AI app hosts"
 msgstr "Дозволені хости ШІ-застосунків"
 
-#: admin/class-mcp-admin-settings.php:51
+#: admin/class-mcp-admin-settings.php:52
 msgid "Additional allowed hosts"
 msgstr "Додаткові дозволені хости"
 
-#: admin/class-mcp-admin-settings.php:53
+#: admin/class-mcp-admin-settings.php:54
 msgid ""
 "One host name per line, for tools such as n8n or a self-hosted client. "
 "Subdomains are included."
@@ -2655,15 +2681,15 @@ msgstr ""
 "По одному імені хоста в рядку — для таких інструментів, як n8n або власний "
 "клієнт. Піддомени включено."
 
-#: admin/class-mcp-admin-settings.php:62
+#: admin/class-mcp-admin-settings.php:63
 msgid "Undo & Checkpoints"
 msgstr "Скасування та контрольні точки"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:64
 msgid "What gets remembered so any change can be rolled back."
 msgstr "Що запам’ятовується, щоб будь-яку зміну можна було відкотити."
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:67
 msgid ""
 "Lets changes made through MCP be undone from the Activity tab. Disabling "
 "stops new entries from being captured; existing history is kept until it "
@@ -2673,31 +2699,31 @@ msgstr ""
 "Вимкнення припиняє збереження нових записів; наявна історія зберігається до "
 "завершення терміну."
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:67
 msgid "Undo Journal"
 msgstr "Журнал скасування"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:68
 msgid "Undo Retention"
 msgstr "Зберігання історії скасування"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:68
 msgid "days to keep undo history"
 msgstr "днів зберігання історії скасування"
 
-#: admin/class-mcp-admin-settings.php:68
+#: admin/class-mcp-admin-settings.php:69
 msgid "Checkpoint Limit"
 msgstr "Ліміт контрольних точок"
 
-#: admin/class-mcp-admin-settings.php:68
+#: admin/class-mcp-admin-settings.php:69
 msgid "checkpoints to keep"
 msgstr "контрольних точок для зберігання"
 
-#: admin/class-mcp-admin-settings.php:69
+#: admin/class-mcp-admin-settings.php:70
 msgid "Auto-checkpoint before mutating WP-CLI commands"
 msgstr "Автоматична контрольна точка перед командами WP-CLI, що вносять зміни"
 
-#: admin/class-mcp-admin-settings.php:69
+#: admin/class-mcp-admin-settings.php:70
 msgid ""
 "Takes a full-database checkpoint before running a WP-CLI command that is not "
 "read-only, so it can be rolled back even if the command itself cannot be "
@@ -2707,11 +2733,11 @@ msgstr ""
 "яка не лише для читання, щоб її можна було відкотити, навіть якщо саму "
 "команду скасувати не можна."
 
-#: admin/class-mcp-admin-settings.php:70
+#: admin/class-mcp-admin-settings.php:71
 msgid "Auto-checkpoint before plugin & theme updates"
 msgstr "Автоматична контрольна точка перед оновленням плагінів і тем"
 
-#: admin/class-mcp-admin-settings.php:70
+#: admin/class-mcp-admin-settings.php:71
 msgid ""
 "Takes a full-database checkpoint before plugin or theme updates, so database "
 "migrations run by an update can be rolled back. The old files are separately "
@@ -2721,20 +2747,20 @@ msgstr ""
 "щоб міграції бази даних, виконані оновленням, можна було відкотити. Старі "
 "файли додатково зберігаються в резервній копії для скасування."
 
-#: admin/class-mcp-admin-settings.php:76
+#: admin/class-mcp-admin-settings.php:77
 msgid "WordPress Abilities API"
 msgstr "WordPress Abilities API"
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:79
 msgid "Share tools with WordPress' own Abilities API, in both directions."
 msgstr ""
 "Обмін інструментами з вбудованим WordPress Abilities API в обидва боки."
 
-#: admin/class-mcp-admin-settings.php:81
+#: admin/class-mcp-admin-settings.php:82
 msgid "Expose tools as WordPress Abilities"
 msgstr "Експортувати інструменти як WordPress Abilities"
 
-#: admin/class-mcp-admin-settings.php:81
+#: admin/class-mcp-admin-settings.php:82
 msgid ""
 "Registers every allowed tool as a cowboy-mcp/* ability so WP-CLI, the REST "
 "API, MCP adapters and AI agents can call it — with Cowboy's safe mode, audit "
@@ -2744,7 +2770,7 @@ msgstr ""
 "REST API, MCP-адаптери та ШІ-агенти могли його викликати — з безпечним "
 "режимом, журналом аудиту та скасуванням Cowboy."
 
-#: admin/class-mcp-admin-settings.php:82
+#: admin/class-mcp-admin-settings.php:83
 msgid ""
 "Shows abilities registered by other plugins as tools in the abilities "
 "category. They run their own permission checks and are not undoable."
@@ -2753,27 +2779,27 @@ msgstr ""
 "категорії abilities. Вони виконують власні перевірки прав і не підтримують "
 "скасування."
 
-#: admin/class-mcp-admin-settings.php:82
+#: admin/class-mcp-admin-settings.php:83
 msgid "Use abilities from other plugins"
 msgstr "Використовувати abilities інших плагінів"
 
-#: admin/class-mcp-admin-settings.php:86
+#: admin/class-mcp-admin-settings.php:87
 msgid "WordPress Abilities API requires WordPress 6.9 or newer."
 msgstr "WordPress Abilities API потребує WordPress 6.9 або новішої версії."
 
-#: admin/class-mcp-admin-settings.php:93
+#: admin/class-mcp-admin-settings.php:94
 msgid "Power Mode"
 msgstr "Посилений режим"
 
-#: admin/class-mcp-admin-settings.php:94
+#: admin/class-mcp-admin-settings.php:95
 msgid "advanced · off by default"
 msgstr "для досвідчених · вимкнено за замовчуванням"
 
-#: admin/class-mcp-admin-settings.php:98
+#: admin/class-mcp-admin-settings.php:99
 msgid "Unlock advanced operations"
 msgstr "Відкрити розширені операції"
 
-#: admin/class-mcp-admin-settings.php:101
+#: admin/class-mcp-admin-settings.php:102
 msgid ""
 "Power mode gives your AI agent the reach of a senior developer with server "
 "access: WP-CLI <code>eval</code> and <code>shell</code>, schema-changing "
@@ -2789,7 +2815,7 @@ msgstr ""
 "саме це. Журнал аудиту, журнал скасування та автоматичні контрольні точки "
 "перед записом через WP-CLI продовжують працювати."
 
-#: admin/class-mcp-admin-settings.php:107
+#: admin/class-mcp-admin-settings.php:108
 msgid ""
 "<strong>Potential risk:</strong> with these limits lifted, anyone holding an "
 "API key can run code on this server. Turn it on for sites you control, with "
@@ -2800,112 +2826,112 @@ msgstr ""
 "сайтах, які ви контролюєте, з обліковими даними, яким довіряєте, і "
 "вимикайте, коли завдання виконано."
 
-#: admin/class-mcp-admin-settings.php:113
+#: admin/class-mcp-admin-settings.php:114
 msgid "What you gain"
 msgstr "Що ви отримуєте"
 
-#: admin/class-mcp-admin-settings.php:115
+#: admin/class-mcp-admin-settings.php:116
 msgid "Fix a fatal or run a one-off migration from the agent"
 msgstr "Виправити фатальну помилку або виконати разову міграцію силами агента"
 
-#: admin/class-mcp-admin-settings.php:116
+#: admin/class-mcp-admin-settings.php:117
 msgid "Alter tables and clean up orphaned data"
 msgstr "Змінювати структуру таблиць і очищати осиротілі дані"
 
-#: admin/class-mcp-admin-settings.php:117
+#: admin/class-mcp-admin-settings.php:118
 msgid "Ship must-use plugins and edit any install file"
 msgstr "Встановлювати must-use плагіни та редагувати будь-який файл інсталяції"
 
-#: admin/class-mcp-admin-settings.php:118
+#: admin/class-mcp-admin-settings.php:119
 msgid "Reach local, staging, and Docker-sibling services"
 msgstr "Звертатися до локальних, staging- і сусідніх Docker-сервісів"
 
-#: admin/class-mcp-admin-settings.php:119
+#: admin/class-mcp-admin-settings.php:120
 msgid "Create administrators and reset passwords"
 msgstr "Створювати адміністраторів і скидати паролі"
 
-#: admin/class-mcp-admin-settings.php:123
+#: admin/class-mcp-admin-settings.php:124
 msgid "Potential risks"
 msgstr "Потенційні ризики"
 
-#: admin/class-mcp-admin-settings.php:125
+#: admin/class-mcp-admin-settings.php:126
 msgid "<code>eval</code> / <code>shell</code> via WP-CLI"
 msgstr "<code>eval</code> / <code>shell</code> через WP-CLI"
 
-#: admin/class-mcp-admin-settings.php:126
+#: admin/class-mcp-admin-settings.php:127
 msgid "Schema-changing and destructive SQL"
 msgstr "SQL, що змінює схему та видаляє дані"
 
-#: admin/class-mcp-admin-settings.php:127
+#: admin/class-mcp-admin-settings.php:128
 msgid "Writing files anywhere"
 msgstr "Запис файлів у будь-яке місце"
 
-#: admin/class-mcp-admin-settings.php:128
+#: admin/class-mcp-admin-settings.php:129
 msgid "Requests to internal addresses"
 msgstr "Запити до внутрішніх адрес"
 
-#: admin/class-mcp-admin-settings.php:129
+#: admin/class-mcp-admin-settings.php:130
 msgid "Granting admin roles and setting passwords"
 msgstr "Надання ролей адміністратора та встановлення паролів"
 
-#: admin/class-mcp-admin-settings.php:133
+#: admin/class-mcp-admin-settings.php:134
 msgid "Always stays protected"
 msgstr "Завжди залишається під захистом"
 
-#: admin/class-mcp-admin-settings.php:135
+#: admin/class-mcp-admin-settings.php:136
 msgid "Your MCP API keys"
 msgstr "Ваші API-ключі MCP"
 
-#: admin/class-mcp-admin-settings.php:136
+#: admin/class-mcp-admin-settings.php:137
 msgid "The plugin's own settings"
 msgstr "Власні налаштування плагіна"
 
-#: admin/class-mcp-admin-settings.php:137
+#: admin/class-mcp-admin-settings.php:138
 msgid "Self-delete and last-admin guards"
 msgstr "Захист від самовидалення та видалення останнього адміністратора"
 
-#: admin/class-mcp-admin-settings.php:138
+#: admin/class-mcp-admin-settings.php:139
 msgid "Secret redaction in results"
 msgstr "Приховування секретів у результатах"
 
-#: admin/class-mcp-admin-settings.php:145
-#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
+#: admin/class-mcp-admin-settings.php:146
+#: admin/class-mcp-admin-settings.php:185 includes/class-mcp-hub.php:245
 msgid "Off"
 msgstr "Вимк."
 
-#: admin/class-mcp-admin-settings.php:145
-#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
+#: admin/class-mcp-admin-settings.php:146
+#: admin/class-mcp-admin-settings.php:185 includes/class-mcp-hub.php:245
 msgid "On"
 msgstr "Увімк."
 
 #. translators: %s: this site's host name, e.g. example.com
-#: admin/class-mcp-admin-settings.php:150
+#: admin/class-mcp-admin-settings.php:151
 #, php-format
 msgid "Type %s to turn on Power mode."
 msgstr "Введіть %s, щоб увімкнути посилений режим."
 
-#: admin/class-mcp-admin-settings.php:154
+#: admin/class-mcp-admin-settings.php:155
 msgid "Turn on"
 msgstr "Увімкнути"
 
-#: admin/class-mcp-admin-settings.php:157
+#: admin/class-mcp-admin-settings.php:158
 msgid "It takes effect when you save."
 msgstr "Набуде чинності після збереження."
 
-#: admin/class-mcp-admin-settings.php:162
+#: admin/class-mcp-admin-settings.php:163
 msgid "You have unsaved changes"
 msgstr "Є незбережені зміни"
 
-#: admin/class-mcp-admin-settings.php:164
+#: admin/class-mcp-admin-settings.php:165
 msgid "Discard"
 msgstr "Відхилити"
 
-#: admin/class-mcp-admin-settings.php:165
+#: admin/class-mcp-admin-settings.php:166
 msgid "Save Settings"
 msgstr "Зберегти налаштування"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:752
+#: admin/class-mcp-admin.php:753
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3140,34 +3166,34 @@ msgstr "Не вдалося оновити область підключення
 msgid "Browser sign-in enabled."
 msgstr "Вхід через браузер увімкнено."
 
-#: admin/class-mcp-admin.php:555
+#: admin/class-mcp-admin.php:556
 msgid "Settings saved."
 msgstr "Налаштування збережено."
 
-#: admin/class-mcp-admin.php:562
+#: admin/class-mcp-admin.php:563
 msgid "Audit log cleared."
 msgstr "Журнал аудиту очищено."
 
 #. translators: 1: change ID number, 2: optional note appended after the message
-#: admin/class-mcp-admin.php:580
+#: admin/class-mcp-admin.php:581
 #, php-format
 msgid "Change #%1$d undone.%2$s"
 msgstr "Зміну №%1$d скасовано.%2$s"
 
 #. translators: 1: number of entries undone, 2: total number of entries in the batch
-#: admin/class-mcp-admin.php:595
+#: admin/class-mcp-admin.php:596
 #, php-format
 msgid "%1$d of %2$d batch entries undone."
 msgstr "Скасовано записів пакета: %1$d з %2$d."
 
 #. translators: 1: checkpoint ID number, 2: human-readable file size
-#: admin/class-mcp-admin.php:611
+#: admin/class-mcp-admin.php:612
 #, php-format
 msgid "Checkpoint #%1$d created (%2$s)."
 msgstr "Контрольну точку №%1$d створено (%2$s)."
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:624
+#: admin/class-mcp-admin.php:625
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows, verified. "
@@ -3177,7 +3203,7 @@ msgstr ""
 "%3$s, перевірено. Контрольна точка безпеки перед відновленням: №%4$d."
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:627
+#: admin/class-mcp-admin.php:628
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows checked. "
@@ -3186,97 +3212,97 @@ msgstr ""
 "Базу даних відновлено з контрольної точки №%1$d — таблиць: %2$d, рядків: "
 "%3$s, перевірку виконано. Контрольна точка безпеки перед відновленням: №%4$d."
 
-#: admin/class-mcp-admin.php:640
+#: admin/class-mcp-admin.php:641
 msgid "Checkpoint deleted."
 msgstr "Контрольну точку видалено."
 
-#: admin/class-mcp-admin.php:742
+#: admin/class-mcp-admin.php:743
 msgid "Activity"
 msgstr "Активність"
 
-#: admin/class-mcp-admin.php:743
+#: admin/class-mcp-admin.php:744
 msgid "Logs"
 msgstr "Журнали"
 
-#: admin/class-mcp-admin.php:744
+#: admin/class-mcp-admin.php:745
 msgid "Settings"
 msgstr "Налаштування"
 
-#: admin/class-mcp-admin.php:745
+#: admin/class-mcp-admin.php:746
 msgid "About"
 msgstr "Про плагін"
 
-#: admin/class-mcp-admin.php:757
+#: admin/class-mcp-admin.php:758
 msgid "Cowboy MCP sections"
 msgstr "Розділи Cowboy MCP"
 
-#: admin/class-mcp-admin.php:802
+#: admin/class-mcp-admin.php:803
 msgid "Power mode is on. Open Power mode settings."
 msgstr "Посилений режим увімкнено. Відкрити налаштування посиленого режиму."
 
-#: admin/class-mcp-admin.php:802
+#: admin/class-mcp-admin.php:803
 msgid "Power mode on"
 msgstr "Посилений режим увімкнено"
 
-#: admin/class-mcp-admin.php:804
+#: admin/class-mcp-admin.php:805
 msgid "Power mode is off. Open Power mode settings."
 msgstr "Посилений режим вимкнено. Відкрити налаштування посиленого режиму."
 
-#: admin/class-mcp-admin.php:804
+#: admin/class-mcp-admin.php:805
 msgid "Power mode off"
 msgstr "Посилений режим вимкнено"
 
-#: admin/class-mcp-admin.php:807
+#: admin/class-mcp-admin.php:808
 msgid "Safe mode off"
 msgstr "Безпечний режим вимкнено"
 
-#: admin/class-mcp-admin.php:830
+#: admin/class-mcp-admin.php:831
 msgid "Every request from AI apps is rejected."
 msgstr "Усі запити від ШІ-застосунків відхиляються."
 
-#: admin/class-mcp-admin.php:830
+#: admin/class-mcp-admin.php:831
 msgid "MCP server is off."
 msgstr "Сервер MCP вимкнено."
 
-#: admin/class-mcp-admin.php:831
+#: admin/class-mcp-admin.php:832
 msgid "Turn on in Settings"
 msgstr "Увімкнути в налаштуваннях"
 
-#: admin/class-mcp-admin.php:859
+#: admin/class-mcp-admin.php:860
 msgid "Pagination"
 msgstr "Посторінкова навігація"
 
-#: admin/class-mcp-admin.php:860
+#: admin/class-mcp-admin.php:861
 msgid "Previous"
 msgstr "Попередня"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:863
+#: admin/class-mcp-admin.php:864
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Сторінка %1$d з %2$d"
 
-#: admin/class-mcp-admin.php:865
+#: admin/class-mcp-admin.php:866
 msgid "Next"
 msgstr "Наступна"
 
-#: admin/class-mcp-admin.php:874
+#: admin/class-mcp-admin.php:875
 msgid "Project home, guides, and news."
 msgstr "Домашня сторінка проєкту, посібники та новини."
 
-#: admin/class-mcp-admin.php:874
+#: admin/class-mcp-admin.php:875
 msgid "Website"
 msgstr "Сайт"
 
-#: admin/class-mcp-admin.php:875
+#: admin/class-mcp-admin.php:876
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:875
+#: admin/class-mcp-admin.php:876
 msgid "Source, issues & releases."
 msgstr "Вихідний код, задачі та релізи."
 
-#: admin/class-mcp-admin.php:876
+#: admin/class-mcp-admin.php:877
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3284,11 +3310,11 @@ msgstr ""
 "Поставте запитання на форумі підтримки WordPress.org. Вставте звіт "
 "«Діагностика підключення», щоб швидше отримати відповідь."
 
-#: admin/class-mcp-admin.php:876
+#: admin/class-mcp-admin.php:877
 msgid "Get help"
 msgstr "Отримати допомогу"
 
-#: admin/class-mcp-admin.php:877
+#: admin/class-mcp-admin.php:878
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3296,12 +3322,12 @@ msgstr ""
 "Подобається Cowboy MCP? Відгук на WordPress.org допоможе іншим власникам "
 "сайтів знайти плагін."
 
-#: admin/class-mcp-admin.php:877 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:878 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "Залишити відгук"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:885
+#: admin/class-mcp-admin.php:886
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "
@@ -3572,15 +3598,15 @@ msgstr ""
 msgid "Cowboy Hub connected to %s"
 msgstr "Cowboy Hub підключено до %s"
 
-#: includes/class-mcp-oauth.php:1472
+#: includes/class-mcp-oauth.php:1515
 msgid "Unknown client"
 msgstr "Невідомий клієнт"
 
-#: includes/class-mcp-oauth.php:2378
+#: includes/class-mcp-oauth.php:2421
 msgid "The OAuth connector is not enabled on this site."
 msgstr "Конектор OAuth не увімкнено на цьому сайті."
 
-#: includes/class-mcp-oauth.php:2382 includes/class-mcp-oauth.php:2478
+#: includes/class-mcp-oauth.php:2425 includes/class-mcp-oauth.php:2521
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3588,7 +3614,7 @@ msgstr ""
 "Цей запит на підключення стосується іншої адреси, а не MCP-адреси цього "
 "сайту. Перевірте URL сервера у вашому ШІ-застосунку."
 
-#: includes/class-mcp-oauth.php:2413
+#: includes/class-mcp-oauth.php:2456
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3602,15 +3628,15 @@ msgstr ""
 "й натисніть «Увімкнути на 30 хвилин» у сповіщенні про цей застосунок, потім "
 "підключіться знову в застосунку та підтвердьте тут."
 
-#: includes/class-mcp-oauth.php:2433 includes/class-mcp-oauth.php:2458
+#: includes/class-mcp-oauth.php:2476 includes/class-mcp-oauth.php:2501
 msgid "Invalid redirect_uri for this client."
 msgstr "Недійсний redirect_uri для цього клієнта."
 
-#: includes/class-mcp-oauth.php:2442
+#: includes/class-mcp-oauth.php:2485
 msgid "You must be an administrator to authorize this connection."
 msgstr "Щоб авторизувати це підключення, потрібно бути адміністратором."
 
-#: includes/class-mcp-oauth.php:2474
+#: includes/class-mcp-oauth.php:2517
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3619,7 +3645,7 @@ msgstr ""
 "S256). Розпочніть підключення знову у вашому ШІ-застосунку."
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2487
+#: includes/class-mcp-oauth.php:2530
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3630,12 +3656,12 @@ msgstr ""
 "Якщо ви довіряєте програмі, адміністратор може додати її хост у розділі "
 "Налаштування > Cowboy MCP > Налаштування > Підключення."
 
-#: includes/class-mcp-oauth.php:2504
+#: includes/class-mcp-oauth.php:2547
 msgid "Security check failed. Please try again."
 msgstr "Перевірку безпеки не пройдено. Будь ласка, спробуйте ще раз."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2649
+#: includes/class-mcp-oauth.php:2692
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3648,7 +3674,7 @@ msgstr ""
 "Налаштування > Підключення."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2652
+#: includes/class-mcp-oauth.php:2695
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3658,7 +3684,7 @@ msgstr ""
 "адресу, тому його не було завантажено."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2656
+#: includes/class-mcp-oauth.php:2699
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3670,7 +3696,7 @@ msgstr ""
 "знову з вашої ШІ‑програми."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2659
+#: includes/class-mcp-oauth.php:2702
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3681,39 +3707,39 @@ msgstr ""
 "Розпочніть підключення знову з вашої ШІ‑програми; якщо помилка повторюється, "
 "документ має виправити розробник програми."
 
-#: includes/class-mcp-oauth.php:2667
+#: includes/class-mcp-oauth.php:2710
 msgid "Connection error"
 msgstr "Помилка підключення"
 
-#: includes/class-mcp-oauth.php:2674
+#: includes/class-mcp-oauth.php:2717
 msgid "An application"
 msgstr "Застосунок"
 
-#: includes/class-mcp-oauth.php:2713
+#: includes/class-mcp-oauth.php:2756
 msgid "Authorize connection"
 msgstr "Авторизувати підключення"
 
 #. translators: %s: workspace name, chosen by the workspace
-#: includes/class-mcp-oauth.php:2725
+#: includes/class-mcp-oauth.php:2768
 #, php-format
 msgid "Connect to the Cowboy Hub workspace %s"
 msgstr "Підключення до робочого простору Cowboy Hub %s"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2728
+#: includes/class-mcp-oauth.php:2771
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s хоче підключитися"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2734
+#: includes/class-mcp-oauth.php:2777
 #, php-format
 msgid "It will act on %s as you, within the access you choose below."
 msgstr ""
 "Воно діятиме на %s від вашого імені в межах доступу, який ви оберете нижче."
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2737
+#: includes/class-mcp-oauth.php:2780
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3723,18 +3749,18 @@ msgstr ""
 "адміністратора."
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2743
+#: includes/class-mcp-oauth.php:2786
 #, php-format
 msgid "Authorizing as %s"
 msgstr "Авторизація як %s"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2748
+#: includes/class-mcp-oauth.php:2791
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "Після підтвердження вас буде перенаправлено на %s"
 
-#: includes/class-mcp-oauth.php:2751
+#: includes/class-mcp-oauth.php:2794
 msgid ""
 "This workspace chose its own name. Cowboy Hub has not checked it. Approve "
 "only if you started this from your own Hub account."
@@ -3744,7 +3770,7 @@ msgstr ""
 "Hub."
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2755
+#: includes/class-mcp-oauth.php:2798
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3754,7 +3780,7 @@ msgstr ""
 "розпочали це підключення."
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2760
+#: includes/class-mcp-oauth.php:2803
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3763,7 +3789,7 @@ msgstr ""
 "Застосунок названо за адресою входу (%s). Підтверджуйте, лише якщо ви самі "
 "щойно розпочали це підключення."
 
-#: includes/class-mcp-oauth.php:2763
+#: includes/class-mcp-oauth.php:2806
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3771,7 +3797,7 @@ msgstr ""
 "Назву застосунку вище надав сам застосунок, і вона не перевірена. "
 "Підтверджуйте, лише якщо ви самі щойно розпочали це підключення."
 
-#: includes/class-mcp-oauth.php:2766
+#: includes/class-mcp-oauth.php:2809
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3781,7 +3807,7 @@ msgstr ""
 "відновлення бази даних або синхронізації тестової копії. Якщо ви щойно не "
 "запускали підключення зі свого ШІ-застосунку, натисніть «Відхилити»."
 
-#: includes/class-mcp-oauth.php:2768
+#: includes/class-mcp-oauth.php:2811
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3795,38 +3821,38 @@ msgstr ""
 "застосунку, виберіть «Відхилити»."
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2789
+#: includes/class-mcp-oauth.php:2832
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "Зберегти поточну користувацьку область (%d інструментів)"
 
-#: includes/class-mcp-oauth.php:2795
+#: includes/class-mcp-oauth.php:2838
 msgid "Full access — read and manage the site"
 msgstr "Повний доступ — читання та керування сайтом"
 
-#: includes/class-mcp-oauth.php:2798
+#: includes/class-mcp-oauth.php:2841
 msgid "Full access works like an admin login. It can install and run code."
 msgstr ""
 "Повний доступ рівнозначний входу адміністратора: можна встановлювати й "
 "запускати код."
 
-#: includes/class-mcp-oauth.php:2802
+#: includes/class-mcp-oauth.php:2845
 msgid "Read-only — inspect the site, make no changes"
 msgstr "Лише читання — перегляд сайту без внесення змін"
 
-#: includes/class-mcp-oauth.php:2807
+#: includes/class-mcp-oauth.php:2850
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "Лише чернетки — пише чернетки та пропонує зміни, публікуєте ви"
 
-#: includes/class-mcp-oauth.php:2813
+#: includes/class-mcp-oauth.php:2856
 msgid "Also allow"
 msgstr "Також дозволити"
 
-#: includes/class-mcp-oauth.php:2816
+#: includes/class-mcp-oauth.php:2859
 msgid "Manage this site's Cowboy MCP settings"
 msgstr "Керувати налаштуваннями Cowboy MCP на цьому сайті"
 
-#: includes/class-mcp-oauth.php:2818
+#: includes/class-mcp-oauth.php:2861
 msgid ""
 "It may switch Safe mode, undo and the dry-run default, and lower its own "
 "access. This option cannot raise access or turn on Power mode. Read-only and "
@@ -3838,15 +3864,15 @@ msgstr ""
 "«лише читання» або вибірковим доступом можуть лише посилювати ці "
 "налаштування."
 
-#: includes/class-mcp-oauth.php:2822
+#: includes/class-mcp-oauth.php:2865
 msgid "Approve Power mode, which is already on"
 msgstr "Підтвердити посилений режим, який уже ввімкнено"
 
-#: includes/class-mcp-oauth.php:2822
+#: includes/class-mcp-oauth.php:2865
 msgid "Turn on Power mode"
 msgstr "Увімкнути посилений режим"
 
-#: includes/class-mcp-oauth.php:2824
+#: includes/class-mcp-oauth.php:2867
 msgid ""
 "Safety limits are already lifted for every connection on this site. This "
 "records your OK and changes nothing else."
@@ -3854,20 +3880,20 @@ msgstr ""
 "Обмеження безпеки вже знято для всіх підключень на цьому сайті. Буде "
 "записано лише вашу згоду, більше нічого не зміниться."
 
-#: includes/class-mcp-oauth.php:2824
+#: includes/class-mcp-oauth.php:2867
 msgid "This lifts safety limits for every connection on this site."
 msgstr "Це знімає обмеження безпеки для всіх підключень на цьому сайті."
 
-#: includes/class-mcp-oauth.php:2829
+#: includes/class-mcp-oauth.php:2872
 msgid "Deny"
 msgstr "Відхилити"
 
-#: includes/class-mcp-oauth.php:2830
+#: includes/class-mcp-oauth.php:2873
 msgid "Approve"
 msgstr "Підтвердити"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2835
+#: includes/class-mcp-oauth.php:2878
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Перенаправлення на: %s"

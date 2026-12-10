@@ -12,6 +12,8 @@ function cowboy_mcp_guardrails(): array {
         'power_mode'      => ! empty( $settings['power_mode'] ),
         'undo_journal'    => ! empty( $settings['undo_enabled'] ?? true ),
         'dry_run_default' => ! empty( $settings['dry_run_default'] ),
+        // Reported only: cowboy_mcp_settings_check_args() refuses it, so only wp-admin sets it.
+        'mask_personal_data' => Cowboy_MCP_Privacy::enabled(),
     ];
     $level = Cowboy_MCP_Security::access_level();
     if ( null !== $level ) {

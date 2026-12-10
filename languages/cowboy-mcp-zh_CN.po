@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-11-30 18:12-0800\n"
+"POT-Creation-Date: 2026-12-09 22:20-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Chinese (China)\n"
@@ -1159,14 +1159,19 @@ msgid ""
 "Paste this message into your OpenClaw chat and approve the config change. "
 "Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and "
 "click <strong>Sign in</strong> next to <code>%s</code>."
-msgstr "将此消息粘贴到 OpenClaw 聊天中并批准配置更改。然后在 OpenClaw 中打开 <strong>Settings</strong> → <strong>MCP</strong>，点击 <code>%s</code> 旁边的 <strong>Sign in</strong>。"
+msgstr ""
+"将此消息粘贴到 OpenClaw 聊天中并批准配置更改。然后在 OpenClaw 中打开 "
+"<strong>Settings</strong> → <strong>MCP</strong>，点击 <code>%s</code> 旁边"
+"的 <strong>Sign in</strong>。"
 
 #: admin/class-mcp-admin-connections.php:1123
 msgid ""
 "Paste this message into your OpenClaw chat and approve the config change. "
 "Then sign in from your terminal: run the last three lines under <strong>Use "
 "the terminal instead</strong>."
-msgstr "将此消息粘贴到 OpenClaw 聊天中并批准配置更改。然后在终端中登录：运行<strong>改用终端</strong>下的最后三行。"
+msgstr ""
+"将此消息粘贴到 OpenClaw 聊天中并批准配置更改。然后在终端中登录：运行<strong>"
+"改用终端</strong>下的最后三行。"
 
 #: admin/class-mcp-admin-connections.php:1124
 msgid ""
@@ -1331,7 +1336,8 @@ msgstr ""
 msgid ""
 "Add this to <code>%s</code> (merge it if the file exists), then sign in as "
 "above."
-msgstr "将其添加到 <code>%s</code>（如果文件已存在则合并），然后按上述方法登录。"
+msgstr ""
+"将其添加到 <code>%s</code>（如果文件已存在则合并），然后按上述方法登录。"
 
 #. translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接).
 #: admin/class-mcp-admin-connections.php:1232
@@ -1449,7 +1455,10 @@ msgid ""
 "only while its Gateway is stopped, so the second line stops it and the last "
 "line starts it again. The third line prints a sign-in link; open it in your "
 "browser."
-msgstr "在安装了 OpenClaw 的机器上运行这些命令。OpenClaw 只能在 Gateway 停止时登录，所以第二行会停止 Gateway，最后一行再重新启动它。第三行会打印登录链接，请在浏览器中打开。"
+msgstr ""
+"在安装了 OpenClaw 的机器上运行这些命令。OpenClaw 只能在 Gateway 停止时登录，"
+"所以第二行会停止 Gateway，最后一行再重新启动它。第三行会打印登录链接，请在浏"
+"览器中打开。"
 
 #: admin/class-mcp-admin-connections.php:1306
 msgid ""
@@ -1468,7 +1477,10 @@ msgid ""
 "browser, copy the <code>code</code> from the address your browser ends on "
 "and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</"
 "code> before starting the Gateway again."
-msgstr "OpenClaw 运行在另一台机器上？在本地浏览器中打开打印出的链接，从浏览器最终停留的地址中复制 <code>code</code>，然后在重新启动 Gateway 之前运行 <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code>。"
+msgstr ""
+"OpenClaw 运行在另一台机器上？在本地浏览器中打开打印出的链接，从浏览器最终停留"
+"的地址中复制 <code>code</code>，然后在重新启动 Gateway 之前运行 "
+"<code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code>。"
 
 #: admin/class-mcp-admin-connections.php:1317
 msgid ""
@@ -1978,7 +1990,7 @@ msgstr "完全访问权限"
 msgid "Read-only"
 msgstr "只读"
 
-#: admin/class-mcp-admin-connections.php:2006 includes/class-mcp-oauth.php:2783
+#: admin/class-mcp-admin-connections.php:2006 includes/class-mcp-oauth.php:2826
 msgid "Access level"
 msgstr "访问级别"
 
@@ -2227,7 +2239,7 @@ msgid " + settings"
 msgstr " + 设置"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2484 admin/class-mcp-admin.php:729
+#: admin/class-mcp-admin-connections.php:2484 admin/class-mcp-admin.php:730
 #, php-format
 msgid "%s ago"
 msgstr "%s前"
@@ -2265,7 +2277,7 @@ msgid "Can manage Cowboy MCP settings"
 msgstr "可管理 Cowboy MCP 设置"
 
 #: admin/class-mcp-admin-connections.php:2520
-#: admin/class-mcp-admin-settings.php:155 admin/class-mcp-admin.php:305
+#: admin/class-mcp-admin-settings.php:156 admin/class-mcp-admin.php:305
 msgid "Cancel"
 msgstr "取消"
 
@@ -2463,34 +2475,44 @@ msgstr ""
 "<code>confirm: true</code>。"
 
 #: admin/class-mcp-admin-settings.php:28
+msgid ""
+"Agents see email addresses, phone numbers, names, street addresses and IP "
+"addresses partly hidden in form entries and email logs."
+msgstr "在表单条目和邮件日志中，代理看到的电子邮件地址、电话号码、姓名、街道地址和 IP 地址会被部分隐藏。"
+
+#: admin/class-mcp-admin-settings.php:28
+msgid "Mask personal details"
+msgstr "隐藏个人信息"
+
+#: admin/class-mcp-admin-settings.php:29
 msgid "Rate Limit"
 msgstr "速率限制"
 
-#: admin/class-mcp-admin-settings.php:28
+#: admin/class-mcp-admin-settings.php:29
 msgid "requests per minute, per key"
 msgstr "每个密钥每分钟的请求数"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "Log all tool calls to <code>debug.log</code>."
 msgstr "将所有工具调用记录到 <code>debug.log</code>。"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "Request Logging"
 msgstr "请求日志记录"
 
-#: admin/class-mcp-admin-settings.php:29
+#: admin/class-mcp-admin-settings.php:30
 msgid "The audit log in Logs is always on."
 msgstr "“日志”中的审计日志始终开启。"
 
-#: admin/class-mcp-admin-settings.php:35 admin/class-mcp-admin.php:741
+#: admin/class-mcp-admin-settings.php:36 admin/class-mcp-admin.php:742
 msgid "Connections"
 msgstr "连接"
 
-#: admin/class-mcp-admin-settings.php:38
+#: admin/class-mcp-admin-settings.php:39
 msgid "Cowboy Hub connections"
 msgstr "Cowboy Hub 连接"
 
-#: admin/class-mcp-admin-settings.php:38
+#: admin/class-mcp-admin-settings.php:39
 msgid ""
 "Lets Cowboy Hub connect to this site after you approve it. Turning this off "
 "ends every Hub connection. They do not come back when you turn it on again."
@@ -2498,11 +2520,11 @@ msgstr ""
 "允许 Cowboy Hub 在您批准后连接到此站点。关闭此选项会终止所有 Hub 连接，重新开"
 "启后它们不会恢复。"
 
-#: admin/class-mcp-admin-settings.php:42
+#: admin/class-mcp-admin-settings.php:43
 msgid "Browser sign-in for other AI apps (OAuth)"
 msgstr "其他 AI 应用的浏览器登录（OAuth）"
 
-#: admin/class-mcp-admin-settings.php:42
+#: admin/class-mcp-admin-settings.php:43
 msgid ""
 "Used by apps that connect without an API key: Claude Code, Codex, Cursor, VS "
 "Code, claude.ai, ChatGPT and more. Cowboy Hub does not need this. Exposes "
@@ -2515,7 +2537,7 @@ msgstr ""
 "点；在管理员于浏览器中批准之前不会授予任何权限。当您连接应用时，“连接”选项卡"
 "会自动开启此项。"
 
-#: admin/class-mcp-admin-settings.php:43
+#: admin/class-mcp-admin-settings.php:44
 msgid ""
 "Anyone can start a connection request, so the site only sends approval back "
 "to known AI apps, and to localhost for command-line tools. Turning this off "
@@ -2525,33 +2547,33 @@ msgstr ""
 "令行工具使用的 localhost。关闭后，批准结果会发送到任何网址，无论是 http 还是 "
 "https。"
 
-#: admin/class-mcp-admin-settings.php:44
+#: admin/class-mcp-admin-settings.php:45
 msgid "Only allow connections from known AI apps (recommended)"
 msgstr "仅允许来自已知 AI 应用的连接（推荐）"
 
-#: admin/class-mcp-admin-settings.php:48
+#: admin/class-mcp-admin-settings.php:49
 msgid "Allowed AI app hosts"
 msgstr "允许的 AI 应用主机"
 
-#: admin/class-mcp-admin-settings.php:51
+#: admin/class-mcp-admin-settings.php:52
 msgid "Additional allowed hosts"
 msgstr "其他允许的主机"
 
-#: admin/class-mcp-admin-settings.php:53
+#: admin/class-mcp-admin-settings.php:54
 msgid ""
 "One host name per line, for tools such as n8n or a self-hosted client. "
 "Subdomains are included."
 msgstr "每行一个主机名，用于 n8n 或自托管客户端等工具。包含子域名。"
 
-#: admin/class-mcp-admin-settings.php:62
+#: admin/class-mcp-admin-settings.php:63
 msgid "Undo & Checkpoints"
 msgstr "撤销与检查点"
 
-#: admin/class-mcp-admin-settings.php:63
+#: admin/class-mcp-admin-settings.php:64
 msgid "What gets remembered so any change can be rolled back."
 msgstr "记住哪些内容，以便任何更改都能回滚。"
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:67
 msgid ""
 "Lets changes made through MCP be undone from the Activity tab. Disabling "
 "stops new entries from being captured; existing history is kept until it "
@@ -2560,31 +2582,31 @@ msgstr ""
 "允许从“活动”标签页撤销通过 MCP 所做的更改。禁用后将停止记录新条目；现有历史将"
 "保留至过期。"
 
-#: admin/class-mcp-admin-settings.php:66
+#: admin/class-mcp-admin-settings.php:67
 msgid "Undo Journal"
 msgstr "撤销日志"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:68
 msgid "Undo Retention"
 msgstr "撤销保留期"
 
-#: admin/class-mcp-admin-settings.php:67
+#: admin/class-mcp-admin-settings.php:68
 msgid "days to keep undo history"
 msgstr "保留撤销历史的天数"
 
-#: admin/class-mcp-admin-settings.php:68
+#: admin/class-mcp-admin-settings.php:69
 msgid "Checkpoint Limit"
 msgstr "检查点上限"
 
-#: admin/class-mcp-admin-settings.php:68
+#: admin/class-mcp-admin-settings.php:69
 msgid "checkpoints to keep"
 msgstr "要保留的检查点数量"
 
-#: admin/class-mcp-admin-settings.php:69
+#: admin/class-mcp-admin-settings.php:70
 msgid "Auto-checkpoint before mutating WP-CLI commands"
 msgstr "在执行修改性 WP-CLI 命令前自动创建检查点"
 
-#: admin/class-mcp-admin-settings.php:69
+#: admin/class-mcp-admin-settings.php:70
 msgid ""
 "Takes a full-database checkpoint before running a WP-CLI command that is not "
 "read-only, so it can be rolled back even if the command itself cannot be "
@@ -2593,11 +2615,11 @@ msgstr ""
 "在运行非只读的 WP-CLI 命令前对整个数据库创建检查点，因此即使该命令本身无法撤"
 "销，也可以回滚。"
 
-#: admin/class-mcp-admin-settings.php:70
+#: admin/class-mcp-admin-settings.php:71
 msgid "Auto-checkpoint before plugin & theme updates"
 msgstr "插件和主题更新前自动创建检查点"
 
-#: admin/class-mcp-admin-settings.php:70
+#: admin/class-mcp-admin-settings.php:71
 msgid ""
 "Takes a full-database checkpoint before plugin or theme updates, so database "
 "migrations run by an update can be rolled back. The old files are separately "
@@ -2606,19 +2628,19 @@ msgstr ""
 "在更新插件或主题之前创建完整的数据库检查点，以便回滚更新执行的数据库迁移。旧"
 "文件也会单独备份，用于撤销。"
 
-#: admin/class-mcp-admin-settings.php:76
+#: admin/class-mcp-admin-settings.php:77
 msgid "WordPress Abilities API"
 msgstr "WordPress Abilities API"
 
-#: admin/class-mcp-admin-settings.php:78
+#: admin/class-mcp-admin-settings.php:79
 msgid "Share tools with WordPress' own Abilities API, in both directions."
 msgstr "与 WordPress 自带的 Abilities API 双向共享工具。"
 
-#: admin/class-mcp-admin-settings.php:81
+#: admin/class-mcp-admin-settings.php:82
 msgid "Expose tools as WordPress Abilities"
 msgstr "将工具公开为 WordPress Abilities"
 
-#: admin/class-mcp-admin-settings.php:81
+#: admin/class-mcp-admin-settings.php:82
 msgid ""
 "Registers every allowed tool as a cowboy-mcp/* ability so WP-CLI, the REST "
 "API, MCP adapters and AI agents can call it — with Cowboy's safe mode, audit "
@@ -2627,7 +2649,7 @@ msgstr ""
 "将每个允许的工具注册为 cowboy-mcp/* ability，使 WP-CLI、REST API、MCP 适配器"
 "和 AI 代理都能调用——并保留 Cowboy 的安全模式、审计日志和撤销。"
 
-#: admin/class-mcp-admin-settings.php:82
+#: admin/class-mcp-admin-settings.php:83
 msgid ""
 "Shows abilities registered by other plugins as tools in the abilities "
 "category. They run their own permission checks and are not undoable."
@@ -2635,27 +2657,27 @@ msgstr ""
 "将其他插件注册的 abilities 作为工具显示在 abilities 分类中。它们执行各自的权"
 "限检查，且不可撤销。"
 
-#: admin/class-mcp-admin-settings.php:82
+#: admin/class-mcp-admin-settings.php:83
 msgid "Use abilities from other plugins"
 msgstr "使用其他插件的 abilities"
 
-#: admin/class-mcp-admin-settings.php:86
+#: admin/class-mcp-admin-settings.php:87
 msgid "WordPress Abilities API requires WordPress 6.9 or newer."
 msgstr "WordPress Abilities API 需要 WordPress 6.9 或更高版本。"
 
-#: admin/class-mcp-admin-settings.php:93
+#: admin/class-mcp-admin-settings.php:94
 msgid "Power Mode"
 msgstr "强力模式"
 
-#: admin/class-mcp-admin-settings.php:94
+#: admin/class-mcp-admin-settings.php:95
 msgid "advanced · off by default"
 msgstr "高级 · 默认关闭"
 
-#: admin/class-mcp-admin-settings.php:98
+#: admin/class-mcp-admin-settings.php:99
 msgid "Unlock advanced operations"
 msgstr "解锁高级操作"
 
-#: admin/class-mcp-admin-settings.php:101
+#: admin/class-mcp-admin-settings.php:102
 msgid ""
 "Power mode gives your AI agent the reach of a senior developer with server "
 "access: WP-CLI <code>eval</code> and <code>shell</code>, schema-changing "
@@ -2669,7 +2691,7 @@ msgstr ""
 "置、请求内部服务，以及管理员级别的用户管理。许多实际任务正需要这些。审计日"
 "志、撤销日志以及 WP-CLI 写入前的自动检查点都保持开启。"
 
-#: admin/class-mcp-admin-settings.php:107
+#: admin/class-mcp-admin-settings.php:108
 msgid ""
 "<strong>Potential risk:</strong> with these limits lifted, anyone holding an "
 "API key can run code on this server. Turn it on for sites you control, with "
@@ -2679,112 +2701,112 @@ msgstr ""
 "务器上运行代码。请仅在你控制的站点上、使用你信任的凭据开启，并在任务完成后再"
 "次关闭。"
 
-#: admin/class-mcp-admin-settings.php:113
+#: admin/class-mcp-admin-settings.php:114
 msgid "What you gain"
 msgstr "你将获得"
 
-#: admin/class-mcp-admin-settings.php:115
+#: admin/class-mcp-admin-settings.php:116
 msgid "Fix a fatal or run a one-off migration from the agent"
 msgstr "由代理修复致命错误或运行一次性迁移"
 
-#: admin/class-mcp-admin-settings.php:116
+#: admin/class-mcp-admin-settings.php:117
 msgid "Alter tables and clean up orphaned data"
 msgstr "修改数据表并清理孤立数据"
 
-#: admin/class-mcp-admin-settings.php:117
+#: admin/class-mcp-admin-settings.php:118
 msgid "Ship must-use plugins and edit any install file"
 msgstr "部署 must-use 插件并编辑安装中的任何文件"
 
-#: admin/class-mcp-admin-settings.php:118
+#: admin/class-mcp-admin-settings.php:119
 msgid "Reach local, staging, and Docker-sibling services"
 msgstr "访问本地、预发布和 Docker 同级服务"
 
-#: admin/class-mcp-admin-settings.php:119
+#: admin/class-mcp-admin-settings.php:120
 msgid "Create administrators and reset passwords"
 msgstr "创建管理员并重置密码"
 
-#: admin/class-mcp-admin-settings.php:123
+#: admin/class-mcp-admin-settings.php:124
 msgid "Potential risks"
 msgstr "潜在风险"
 
-#: admin/class-mcp-admin-settings.php:125
+#: admin/class-mcp-admin-settings.php:126
 msgid "<code>eval</code> / <code>shell</code> via WP-CLI"
 msgstr "通过 WP-CLI 执行 <code>eval</code> / <code>shell</code>"
 
-#: admin/class-mcp-admin-settings.php:126
+#: admin/class-mcp-admin-settings.php:127
 msgid "Schema-changing and destructive SQL"
 msgstr "更改结构和破坏性的 SQL"
 
-#: admin/class-mcp-admin-settings.php:127
+#: admin/class-mcp-admin-settings.php:128
 msgid "Writing files anywhere"
 msgstr "在任意位置写入文件"
 
-#: admin/class-mcp-admin-settings.php:128
+#: admin/class-mcp-admin-settings.php:129
 msgid "Requests to internal addresses"
 msgstr "向内部地址发起请求"
 
-#: admin/class-mcp-admin-settings.php:129
+#: admin/class-mcp-admin-settings.php:130
 msgid "Granting admin roles and setting passwords"
 msgstr "授予管理员角色和设置密码"
 
-#: admin/class-mcp-admin-settings.php:133
+#: admin/class-mcp-admin-settings.php:134
 msgid "Always stays protected"
 msgstr "始终受到保护"
 
-#: admin/class-mcp-admin-settings.php:135
+#: admin/class-mcp-admin-settings.php:136
 msgid "Your MCP API keys"
 msgstr "您的 MCP API 密钥"
 
-#: admin/class-mcp-admin-settings.php:136
+#: admin/class-mcp-admin-settings.php:137
 msgid "The plugin's own settings"
 msgstr "插件自身的设置"
 
-#: admin/class-mcp-admin-settings.php:137
+#: admin/class-mcp-admin-settings.php:138
 msgid "Self-delete and last-admin guards"
 msgstr "自我删除和最后一名管理员保护"
 
-#: admin/class-mcp-admin-settings.php:138
+#: admin/class-mcp-admin-settings.php:139
 msgid "Secret redaction in results"
 msgstr "结果中的机密信息脱敏"
 
-#: admin/class-mcp-admin-settings.php:145
-#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
+#: admin/class-mcp-admin-settings.php:146
+#: admin/class-mcp-admin-settings.php:185 includes/class-mcp-hub.php:245
 msgid "Off"
 msgstr "关"
 
-#: admin/class-mcp-admin-settings.php:145
-#: admin/class-mcp-admin-settings.php:184 includes/class-mcp-hub.php:245
+#: admin/class-mcp-admin-settings.php:146
+#: admin/class-mcp-admin-settings.php:185 includes/class-mcp-hub.php:245
 msgid "On"
 msgstr "开"
 
 #. translators: %s: this site's host name, e.g. example.com
-#: admin/class-mcp-admin-settings.php:150
+#: admin/class-mcp-admin-settings.php:151
 #, php-format
 msgid "Type %s to turn on Power mode."
 msgstr "输入 %s 以开启强力模式。"
 
-#: admin/class-mcp-admin-settings.php:154
+#: admin/class-mcp-admin-settings.php:155
 msgid "Turn on"
 msgstr "开启"
 
-#: admin/class-mcp-admin-settings.php:157
+#: admin/class-mcp-admin-settings.php:158
 msgid "It takes effect when you save."
 msgstr "保存后生效。"
 
-#: admin/class-mcp-admin-settings.php:162
+#: admin/class-mcp-admin-settings.php:163
 msgid "You have unsaved changes"
 msgstr "有未保存的更改"
 
-#: admin/class-mcp-admin-settings.php:164
+#: admin/class-mcp-admin-settings.php:165
 msgid "Discard"
 msgstr "放弃"
 
-#: admin/class-mcp-admin-settings.php:165
+#: admin/class-mcp-admin-settings.php:166
 msgid "Save Settings"
 msgstr "保存设置"
 
 #: admin/class-mcp-admin.php:36 admin/class-mcp-admin.php:37
-#: admin/class-mcp-admin.php:752
+#: admin/class-mcp-admin.php:753
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
@@ -3010,34 +3032,34 @@ msgstr "无法更新连接范围。"
 msgid "Browser sign-in enabled."
 msgstr "浏览器登录已启用。"
 
-#: admin/class-mcp-admin.php:555
+#: admin/class-mcp-admin.php:556
 msgid "Settings saved."
 msgstr "设置已保存。"
 
-#: admin/class-mcp-admin.php:562
+#: admin/class-mcp-admin.php:563
 msgid "Audit log cleared."
 msgstr "审计日志已清除。"
 
 #. translators: 1: change ID number, 2: optional note appended after the message
-#: admin/class-mcp-admin.php:580
+#: admin/class-mcp-admin.php:581
 #, php-format
 msgid "Change #%1$d undone.%2$s"
 msgstr "已撤销变更 #%1$d。%2$s"
 
 #. translators: 1: number of entries undone, 2: total number of entries in the batch
-#: admin/class-mcp-admin.php:595
+#: admin/class-mcp-admin.php:596
 #, php-format
 msgid "%1$d of %2$d batch entries undone."
 msgstr "已撤销 %2$d 个批处理条目中的 %1$d 个。"
 
 #. translators: 1: checkpoint ID number, 2: human-readable file size
-#: admin/class-mcp-admin.php:611
+#: admin/class-mcp-admin.php:612
 #, php-format
 msgid "Checkpoint #%1$d created (%2$s)."
 msgstr "已创建检查点 #%1$d（%2$s）。"
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:624
+#: admin/class-mcp-admin.php:625
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows, verified. "
@@ -3047,7 +3069,7 @@ msgstr ""
 "点：#%4$d。"
 
 #. translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID
-#: admin/class-mcp-admin.php:627
+#: admin/class-mcp-admin.php:628
 #, php-format
 msgid ""
 "Database restored from checkpoint #%1$d — %2$d tables, %3$s rows checked. "
@@ -3056,119 +3078,119 @@ msgstr ""
 "已从检查点 #%1$d 恢复数据库 — %2$d 个表，%3$s 行已检查。恢复前的安全检查点："
 "#%4$d。"
 
-#: admin/class-mcp-admin.php:640
+#: admin/class-mcp-admin.php:641
 msgid "Checkpoint deleted."
 msgstr "检查点已删除。"
 
-#: admin/class-mcp-admin.php:742
+#: admin/class-mcp-admin.php:743
 msgid "Activity"
 msgstr "活动"
 
-#: admin/class-mcp-admin.php:743
+#: admin/class-mcp-admin.php:744
 msgid "Logs"
 msgstr "日志"
 
-#: admin/class-mcp-admin.php:744
+#: admin/class-mcp-admin.php:745
 msgid "Settings"
 msgstr "设置"
 
-#: admin/class-mcp-admin.php:745
+#: admin/class-mcp-admin.php:746
 msgid "About"
 msgstr "关于"
 
-#: admin/class-mcp-admin.php:757
+#: admin/class-mcp-admin.php:758
 msgid "Cowboy MCP sections"
 msgstr "Cowboy MCP 分区"
 
-#: admin/class-mcp-admin.php:802
+#: admin/class-mcp-admin.php:803
 msgid "Power mode is on. Open Power mode settings."
 msgstr "强力模式已开启。打开强力模式设置。"
 
-#: admin/class-mcp-admin.php:802
+#: admin/class-mcp-admin.php:803
 msgid "Power mode on"
 msgstr "强力模式已开启"
 
-#: admin/class-mcp-admin.php:804
+#: admin/class-mcp-admin.php:805
 msgid "Power mode is off. Open Power mode settings."
 msgstr "强力模式已关闭。打开强力模式设置。"
 
-#: admin/class-mcp-admin.php:804
+#: admin/class-mcp-admin.php:805
 msgid "Power mode off"
 msgstr "强力模式已关闭"
 
-#: admin/class-mcp-admin.php:807
+#: admin/class-mcp-admin.php:808
 msgid "Safe mode off"
 msgstr "安全模式已关闭"
 
-#: admin/class-mcp-admin.php:830
+#: admin/class-mcp-admin.php:831
 msgid "Every request from AI apps is rejected."
 msgstr "来自 AI 应用的所有请求都会被拒绝。"
 
-#: admin/class-mcp-admin.php:830
+#: admin/class-mcp-admin.php:831
 msgid "MCP server is off."
 msgstr "MCP 服务器已关闭。"
 
-#: admin/class-mcp-admin.php:831
+#: admin/class-mcp-admin.php:832
 msgid "Turn on in Settings"
 msgstr "在设置中开启"
 
-#: admin/class-mcp-admin.php:859
+#: admin/class-mcp-admin.php:860
 msgid "Pagination"
 msgstr "分页"
 
-#: admin/class-mcp-admin.php:860
+#: admin/class-mcp-admin.php:861
 msgid "Previous"
 msgstr "上一页"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:863
+#: admin/class-mcp-admin.php:864
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "第 %1$d 页，共 %2$d 页"
 
-#: admin/class-mcp-admin.php:865
+#: admin/class-mcp-admin.php:866
 msgid "Next"
 msgstr "下一页"
 
-#: admin/class-mcp-admin.php:874
+#: admin/class-mcp-admin.php:875
 msgid "Project home, guides, and news."
 msgstr "项目主页、指南和新闻。"
 
-#: admin/class-mcp-admin.php:874
+#: admin/class-mcp-admin.php:875
 msgid "Website"
 msgstr "网站"
 
-#: admin/class-mcp-admin.php:875
+#: admin/class-mcp-admin.php:876
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:875
+#: admin/class-mcp-admin.php:876
 msgid "Source, issues & releases."
 msgstr "源代码、问题与发布。"
 
-#: admin/class-mcp-admin.php:876
+#: admin/class-mcp-admin.php:877
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
 msgstr "在 WordPress.org 支持论坛提问。粘贴您的连接诊断报告，可更快获得解答。"
 
-#: admin/class-mcp-admin.php:876
+#: admin/class-mcp-admin.php:877
 msgid "Get help"
 msgstr "获取帮助"
 
-#: admin/class-mcp-admin.php:877
+#: admin/class-mcp-admin.php:878
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
 msgstr ""
 "喜欢 Cowboy MCP？在 WordPress.org 上留下评价，可以帮助更多站点所有者发现它。"
 
-#: admin/class-mcp-admin.php:877 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:878 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "留下评价"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:885
+#: admin/class-mcp-admin.php:886
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "
@@ -3420,22 +3442,22 @@ msgstr "如需移除此访问权限，请打开此页面并点击“吊销”：
 msgid "Cowboy Hub connected to %s"
 msgstr "Cowboy Hub 已连接到 %s"
 
-#: includes/class-mcp-oauth.php:1472
+#: includes/class-mcp-oauth.php:1515
 msgid "Unknown client"
 msgstr "未知客户端"
 
-#: includes/class-mcp-oauth.php:2378
+#: includes/class-mcp-oauth.php:2421
 msgid "The OAuth connector is not enabled on this site."
 msgstr "此站点未启用 OAuth 连接器。"
 
-#: includes/class-mcp-oauth.php:2382 includes/class-mcp-oauth.php:2478
+#: includes/class-mcp-oauth.php:2425 includes/class-mcp-oauth.php:2521
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
 msgstr ""
 "此连接请求指向的地址不是本站的 MCP 端点。请检查 AI 应用中的服务器 URL。"
 
-#: includes/class-mcp-oauth.php:2413
+#: includes/class-mcp-oauth.php:2456
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3447,15 +3469,15 @@ msgstr ""
 "制。要让它重新连接：在 WordPress 中打开设置 > Cowboy MCP > 连接，在关于该应用"
 "的提示中点击“启用 30 分钟”，然后在应用中重新连接并在此处批准。"
 
-#: includes/class-mcp-oauth.php:2433 includes/class-mcp-oauth.php:2458
+#: includes/class-mcp-oauth.php:2476 includes/class-mcp-oauth.php:2501
 msgid "Invalid redirect_uri for this client."
 msgstr "此客户端的 redirect_uri 无效。"
 
-#: includes/class-mcp-oauth.php:2442
+#: includes/class-mcp-oauth.php:2485
 msgid "You must be an administrator to authorize this connection."
 msgstr "您必须是管理员才能授权此连接。"
 
-#: includes/class-mcp-oauth.php:2474
+#: includes/class-mcp-oauth.php:2517
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3463,7 +3485,7 @@ msgstr ""
 "此连接请求缺少必需的安全参数（PKCE S256）。请在您的 AI 应用中重新发起连接。"
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2487
+#: includes/class-mcp-oauth.php:2530
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3473,12 +3495,12 @@ msgstr ""
 "此连接会将您发送到 %s，而该地址不在本站允许的目标之列。如果您信任该应用，管理"
 "员可以在“设置 > Cowboy MCP > 设置 > 连接”中添加其主机。"
 
-#: includes/class-mcp-oauth.php:2504
+#: includes/class-mcp-oauth.php:2547
 msgid "Security check failed. Please try again."
 msgstr "安全检查失败。请重试。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2649
+#: includes/class-mcp-oauth.php:2692
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3489,7 +3511,7 @@ msgstr ""
 "果您信任该应用，管理员可以在“设置 > Cowboy MCP > 设置 > 连接”中添加其主机。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2652
+#: includes/class-mcp-oauth.php:2695
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3497,7 +3519,7 @@ msgid ""
 msgstr "该应用在 %s 上的身份文档指向私有或无法访问的地址，因此未被获取。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2656
+#: includes/class-mcp-oauth.php:2699
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3508,7 +3530,7 @@ msgstr ""
 "您的 AI 应用重新发起连接。"
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2659
+#: includes/class-mcp-oauth.php:2702
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3518,38 +3540,38 @@ msgstr ""
 "该应用在 %s 上的身份文档无效，因此此连接已被拒绝。请从您的 AI 应用重新发起连"
 "接；如果持续失败，需要由应用供应商修复该文档。"
 
-#: includes/class-mcp-oauth.php:2667
+#: includes/class-mcp-oauth.php:2710
 msgid "Connection error"
 msgstr "连接错误"
 
-#: includes/class-mcp-oauth.php:2674
+#: includes/class-mcp-oauth.php:2717
 msgid "An application"
 msgstr "某个应用程序"
 
-#: includes/class-mcp-oauth.php:2713
+#: includes/class-mcp-oauth.php:2756
 msgid "Authorize connection"
 msgstr "授权连接"
 
 #. translators: %s: workspace name, chosen by the workspace
-#: includes/class-mcp-oauth.php:2725
+#: includes/class-mcp-oauth.php:2768
 #, php-format
 msgid "Connect to the Cowboy Hub workspace %s"
 msgstr "连接到 Cowboy Hub 工作区 %s"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2728
+#: includes/class-mcp-oauth.php:2771
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s 想要连接"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2734
+#: includes/class-mcp-oauth.php:2777
 #, php-format
 msgid "It will act on %s as you, within the access you choose below."
 msgstr "它将以您的身份在 %s 上操作，权限范围以您在下方选择的为准。"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2737
+#: includes/class-mcp-oauth.php:2780
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3557,18 +3579,18 @@ msgid ""
 msgstr "它将能够通过 MCP 服务器读取和管理 %s，并以您的管理员权限执行操作。"
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2743
+#: includes/class-mcp-oauth.php:2786
 #, php-format
 msgid "Authorizing as %s"
 msgstr "以 %s 身份授权"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2748
+#: includes/class-mcp-oauth.php:2791
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "批准后，您将被转到 %s"
 
-#: includes/class-mcp-oauth.php:2751
+#: includes/class-mcp-oauth.php:2794
 msgid ""
 "This workspace chose its own name. Cowboy Hub has not checked it. Approve "
 "only if you started this from your own Hub account."
@@ -3577,7 +3599,7 @@ msgstr ""
 "起此操作时才批准。"
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2755
+#: includes/class-mcp-oauth.php:2798
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3585,21 +3607,21 @@ msgid ""
 msgstr "身份由 %s 发布。只有当您刚刚亲自发起此连接时才批准。"
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2760
+#: includes/class-mcp-oauth.php:2803
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
 "started this connection yourself."
 msgstr "该应用以其登录地址（%s）命名。仅当您刚刚亲自发起此连接时才批准。"
 
-#: includes/class-mcp-oauth.php:2763
+#: includes/class-mcp-oauth.php:2806
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
 msgstr ""
 "上方的应用名称由应用自行提供，未经验证。仅当您刚刚亲自发起此连接时才批准。"
 
-#: includes/class-mcp-oauth.php:2766
+#: includes/class-mcp-oauth.php:2809
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3608,7 +3630,7 @@ msgstr ""
 "本站没有此连接的存储记录。在数据库恢复或测试站同步之后，这是正常现象。如果您"
 "刚才没有在 AI 应用中发起此连接，请选择「拒绝」。"
 
-#: includes/class-mcp-oauth.php:2768
+#: includes/class-mcp-oauth.php:2811
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3620,36 +3642,36 @@ msgstr ""
 "从您的 AI 应用发起此操作，请选择拒绝。"
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2789
+#: includes/class-mcp-oauth.php:2832
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "保留当前的自定义范围(%d 个工具)"
 
-#: includes/class-mcp-oauth.php:2795
+#: includes/class-mcp-oauth.php:2838
 msgid "Full access — read and manage the site"
 msgstr "完全访问权限——可读取并管理站点"
 
-#: includes/class-mcp-oauth.php:2798
+#: includes/class-mcp-oauth.php:2841
 msgid "Full access works like an admin login. It can install and run code."
 msgstr "完全访问权限相当于管理员登录，可以安装并运行代码。"
 
-#: includes/class-mcp-oauth.php:2802
+#: includes/class-mcp-oauth.php:2845
 msgid "Read-only — inspect the site, make no changes"
 msgstr "只读——仅查看站点，不做任何更改"
 
-#: includes/class-mcp-oauth.php:2807
+#: includes/class-mcp-oauth.php:2850
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "仅草稿 — 撰写草稿并提出修改建议，由您发布"
 
-#: includes/class-mcp-oauth.php:2813
+#: includes/class-mcp-oauth.php:2856
 msgid "Also allow"
 msgstr "同时允许"
 
-#: includes/class-mcp-oauth.php:2816
+#: includes/class-mcp-oauth.php:2859
 msgid "Manage this site's Cowboy MCP settings"
 msgstr "管理此站点的 Cowboy MCP 设置"
 
-#: includes/class-mcp-oauth.php:2818
+#: includes/class-mcp-oauth.php:2861
 msgid ""
 "It may switch Safe mode, undo and the dry-run default, and lower its own "
 "access. This option cannot raise access or turn on Power mode. Read-only and "
@@ -3658,15 +3680,15 @@ msgstr ""
 "它可以切换安全模式、撤销功能和默认试运行，并降低自身的访问权限。此选项无法提"
 "升访问权限或开启强力模式。只读和自定义连接只能收紧这些设置。"
 
-#: includes/class-mcp-oauth.php:2822
+#: includes/class-mcp-oauth.php:2865
 msgid "Approve Power mode, which is already on"
 msgstr "批准已开启的强力模式"
 
-#: includes/class-mcp-oauth.php:2822
+#: includes/class-mcp-oauth.php:2865
 msgid "Turn on Power mode"
 msgstr "开启强力模式"
 
-#: includes/class-mcp-oauth.php:2824
+#: includes/class-mcp-oauth.php:2867
 msgid ""
 "Safety limits are already lifted for every connection on this site. This "
 "records your OK and changes nothing else."
@@ -3674,20 +3696,20 @@ msgstr ""
 "此站点上所有连接的安全限制已经解除。这只会记录您的同意，不会更改其他任何内"
 "容。"
 
-#: includes/class-mcp-oauth.php:2824
+#: includes/class-mcp-oauth.php:2867
 msgid "This lifts safety limits for every connection on this site."
 msgstr "这会解除此站点上所有连接的安全限制。"
 
-#: includes/class-mcp-oauth.php:2829
+#: includes/class-mcp-oauth.php:2872
 msgid "Deny"
 msgstr "拒绝"
 
-#: includes/class-mcp-oauth.php:2830
+#: includes/class-mcp-oauth.php:2873
 msgid "Approve"
 msgstr "批准"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2835
+#: includes/class-mcp-oauth.php:2878
 #, php-format
 msgid "Redirects to: %s"
 msgstr "重定向到：%s"

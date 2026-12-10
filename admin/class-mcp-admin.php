@@ -528,6 +528,7 @@ class Cowboy_MCP_Admin {
                 // 'all' here would silently wipe a restriction set via option/filter).
                 'allowed_tools' => $existing['allowed_tools'] ?? 'all',
                 'log_requests'  => ! empty( $_POST['cowboy_mcp_log_requests'] ),
+                'mask_personal_data' => ! empty( $_POST['cowboy_mcp_mask_personal_data'] ),
                 'rate_limit'    => max( 10, (int) sanitize_text_field( wp_unslash( $_POST['cowboy_mcp_rate_limit'] ?? '' ) ) ),
                 'oauth_enabled' => ! empty( $_POST['cowboy_mcp_oauth_enabled'] ),
                 // The Hub switch carries a marker field; without it the row was not rendered, so keep the stored value.

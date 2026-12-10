@@ -127,6 +127,7 @@ return [
                 'cowboy_mcp'         => [ 'type' => [ 'object', 'null' ], 'properties' => [
                     'safe_mode' => [ 'type' => 'boolean' ], 'power_mode' => [ 'type' => 'boolean' ],
                     'undo_journal' => [ 'type' => 'boolean' ], 'dry_run_default' => [ 'type' => 'boolean' ],
+                    'mask_personal_data' => [ 'type' => 'boolean' ],
                     'access_level' => [ 'type' => 'string', 'description' => 'The calling connection\'s level. Absent for a credential with no connection row, such as a personal key.' ],
                 ] ],
             ],
