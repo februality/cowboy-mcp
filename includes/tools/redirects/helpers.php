@@ -87,16 +87,6 @@ function cowboy_mcp_redirects_default_group(): ?int {
     return $first;
 }
 
-/** True when the group exists and sits in the WordPress module (the only one agents may write to). */
-function cowboy_mcp_redirects_group_writable( int $group_id ): bool {
-    foreach ( cowboy_mcp_redirects_group_rows() as $row ) {
-        if ( (int) $row->id === $group_id ) {
-            return (int) $row->module_id === 1;
-        }
-    }
-    return false;
-}
-
 /** @return array[] Groups summary: id, name, type, enabled, redirects, default, writable. */
 function cowboy_mcp_redirects_groups(): array {
     $types   = cowboy_mcp_redirects_module_types();
@@ -166,9 +156,10 @@ function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): a
 
 /**
  * Grouped 404 log (Redirection stores `created` in site-local time).
- * uncovered_only is applied before paging by scanning grouped URLs in chunks of 500.
+ * uncovered_only is applied before paging by scanning grouped URLs, most hits first, in chunks of
+ * 5000; the scan stops after $scan_cap URLs (one rule lookup each) and then reports `truncated`.
  */
-function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
+function cowboy_mcp_redirects_404s( array $args, int $scan_cap = 50000 ): array|WP_Error {
     global $wpdb;
     $table  = $wpdb->prefix . 'redirection_404';
     $bounds = Cowboy_MCP_Tools::date_bounds(
@@ -199,12 +190,13 @@ function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
     $page      = max( 1, (int) ( $args['page'] ?? 1 ) );
     $uncovered = ! empty( $args['uncovered_only'] );
 
-    $covered_by = static function ( string $url ): ?int {
+    $regex_rows = cowboy_mcp_redirects_regex_rows(); // once for every URL of the call
+    $covered_by = static function ( string $url ) use ( $regex_rows ): ?int {
         $relative = cowboy_mcp_redirects_relative( $url );
         if ( is_wp_error( $relative ) ) {
             return null;
         }
-        $found = cowboy_mcp_redirects_first_match( rawurldecode( $relative ) );
+        $found = cowboy_mcp_redirects_first_match( rawurldecode( $relative ), [], $regex_rows );
         return $found['match'] ? ( (int) ( $found['match']['id'] ?? 0 ) ?: null ) : null;
     };
     $fetch = static function ( int $offset, int $limit ) use ( $wpdb, $table, $where_sql, $vals ): array {
@@ -213,24 +205,35 @@ function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
         return is_array( $rows ) ? $rows : [];
     };
 
+    $truncated = false;
     if ( $uncovered ) {
-        $kept   = [];
-        $offset = 0;
-        while ( true ) {
-            $chunk = $fetch( $offset, 500 );
+        // Every chunk re-runs the GROUP BY, so chunks are large; only the requested page's rows are kept.
+        // One row more than the cap is read to tell whether the scan stopped early.
+        $chunk_size = 5000;
+        $first      = ( $page - 1 ) * $per_page;
+        $rows       = [];
+        $total      = 0;
+        $scanned    = 0;
+        $offset     = 0;
+        do {
+            $limit = min( $chunk_size, $scan_cap + 1 - $offset );
+            $chunk = $fetch( $offset, $limit );
             foreach ( $chunk as $row ) {
-                if ( $covered_by( (string) $row['url'] ) === null ) {
-                    $row['covered_by'] = null;
-                    $kept[]            = $row;
+                if ( ++$scanned > $scan_cap ) {
+                    $truncated = true;
+                    break 2;
                 }
+                if ( $covered_by( (string) $row['url'] ) !== null ) {
+                    continue;
+                }
+                if ( $total >= $first && $total < $first + $per_page ) {
+                    $row['covered_by'] = null;
+                    $rows[]            = $row;
+                }
+                ++$total;
             }
-            if ( count( $chunk ) < 500 ) {
-                break;
-            }
-            $offset += 500;
-        }
-        $total = count( $kept );
-        $rows  = array_slice( $kept, ( $page - 1 ) * $per_page, $per_page );
+            $offset += $limit;
+        } while ( count( $chunk ) === $limit && $offset <= $scan_cap );
     } else {
         $count_sql = "SELECT COUNT(DISTINCT url) FROM {$table} WHERE {$where_sql}"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $total     = (int) ( $vals ? $wpdb->get_var( $wpdb->prepare( $count_sql, $vals ) ) : $wpdb->get_var( $count_sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -267,12 +270,17 @@ function cowboy_mcp_redirects_404s( array $args ): array|WP_Error {
     }
 
     $expire = (int) ( Red_Options::get()['expire_404'] ?? 7 );
-    return [
+    $result = [
         'urls'    => $out,
         'total'   => $total,
         'page'    => $page,
         'logging' => [ 'enabled' => $expire >= 0, 'keeps_days' => $expire > 0 ? $expire : null ],
     ];
+    if ( $truncated ) {
+        $result['truncated'] = true;
+        $result['note']      = sprintf( 'Only the %d most-hit URLs were checked for a covering redirect, so total counts those only. Narrow the log with since, until or search to check the rest.', $scan_cap );
+    }
+    return $result;
 }
 
 /** Per-item warnings from a check, as the agent sees them: [{item (1-based), messages}], items without warnings left out. */
@@ -329,6 +337,8 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
     $shapes     = [];
     $change_ids = [];
     $warnings   = array_values( (array) ( $a['_warnings'] ?? [] ) );
+    // With undo switched off record_create() writes nothing by design: no warning then.
+    $undo_on = ! empty( Cowboy_MCP_Tools::get_settings()['undo_enabled'] ?? true );
     try {
         foreach ( $created as $k => $red ) {
             $id     = (int) $red->get_id();
@@ -339,7 +349,7 @@ function cowboy_mcp_redirects_create( array $a ): array|WP_Error {
             $change = Cowboy_MCP_Rollback::record_create( 'wp_redirects_create', 'redirect_row', (string) $id );
             if ( $change !== null ) {
                 $change_ids[] = $change;
-            } else {
+            } elseif ( $undo_on ) {
                 $warnings[ $k ]   = (array) ( $warnings[ $k ] ?? [] );
                 $warnings[ $k ][] = "Created, but no undo entry was recorded for redirect #{$id}.";
             }

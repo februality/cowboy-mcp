@@ -235,6 +235,18 @@ class Cowboy_MCP_Tools {
         return Cowboy_MCP_Auth::log( $event, array_merge( Cowboy_MCP_Auth::$current_key_context, $context ) );
     }
 
+    /**
+     * Arguments as the audit log records them. For a tool with a PRE_DISPATCH check, the `_`-prefixed
+     * keys it adds for the handler (wp_redirects_*: `_normalized`, `_warnings`) are left out; none of
+     * those tools takes a `_` argument. Other tools (inbound abilities included) are logged as called.
+     */
+    private static function log_args( string $name, array $args ): array {
+        if ( ! isset( self::PRE_DISPATCH[ $name ] ) ) {
+            return $args;
+        }
+        return array_filter( $args, static fn( $key ): bool => ! str_starts_with( (string) $key, '_' ), ARRAY_FILTER_USE_KEY );
+    }
+
     /** Audit result_status for a call_tool() return value: success, or error for WP_Error / isError results. */
     private static function result_status( $result ): string {
         if ( is_wp_error( $result ) || ( is_array( $result ) && ! empty( $result['isError'] ) ) ) {
@@ -427,7 +439,7 @@ class Cowboy_MCP_Tools {
                 if ( isset( $checked->get_error_data()['code'] ) ) {
                     return $checked;
                 }
-                $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => $args, 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+                $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
                 return self::tool_error_result( $name, $checked, $log_id );
             }
             $args = $checked;
@@ -440,7 +452,7 @@ class Cowboy_MCP_Tools {
         if ( class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ) {
             $drafts = Cowboy_MCP_Drafts::gate( $name, $args );
             if ( is_wp_error( $drafts ) ) {
-                $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => $args, 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+                $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
                 return self::tool_error_result( $name, $drafts, $log_id );
             }
             if ( null !== $drafts['preview'] ) {
@@ -495,7 +507,7 @@ class Cowboy_MCP_Tools {
             Cowboy_MCP_Transport::queue_notification( 'info', "Executing tool: {$name}" );
         }
 
-        $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => $args, 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+        $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
 
         $capture = class_exists( 'Cowboy_MCP_Rollback' )
             ? Cowboy_MCP_Rollback::begin( $name, $args, self::$tool_map[ $name ]['annotations'] ?? [] )
@@ -612,7 +624,7 @@ class Cowboy_MCP_Tools {
                 $bounds[] = null;
                 continue;
             }
-            if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $day, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+            if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})\z/', $day, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
                 return new WP_Error( 'invalid_date', 'Dates must be YYYY-MM-DD (e.g. 2026-03-05).' );
             }
             $dt = new DateTimeImmutable( $day . ' ' . $clock, wp_timezone() );
@@ -1352,9 +1364,21 @@ class Cowboy_MCP_Tools {
             'siteorigin/tools-siteorigin.php' => class_exists( 'SiteOrigin_Panels' ),
             'wordfence/tools-wordfence.php' => class_exists( 'wordfence' ),
             'events/tools-events.php'       => class_exists( 'Tribe__Events__Main' ) && function_exists( 'tribe_events' ),
-            'redirects/tools-redirects.php' => class_exists( 'Red_Item' ) && class_exists( 'Redirection\\Database\\Status' ) && ! ( new Redirection\Database\Status() )->needs_installing(),
+            'redirects/tools-redirects.php' => self::redirection_ready(),
             default                         => true,
         };
+    }
+
+    /**
+     * Redirection active with its database installed and current: no install and no upgrade
+     * pending (Redirection\Database\Status; needs_updating() guarded for versions without it).
+     */
+    private static function redirection_ready(): bool {
+        if ( ! class_exists( 'Red_Item' ) || ! class_exists( 'Redirection\\Database\\Status' ) ) {
+            return false;
+        }
+        $status = new Redirection\Database\Status();
+        return ! $status->needs_installing() && ! ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() );
     }
 
     /** Abilities a built-in domain replaces with undoable tools; skipped by the inbound bridge while that domain is available. */

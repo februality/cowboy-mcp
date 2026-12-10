@@ -85,7 +85,7 @@ return [
             'openWorldHint'   => false,
         ] ),
 
-        Cowboy_MCP_Tools::tool( 'wp_redirects_update', '[Redirects] Change an existing redirect. Send only the fields to change; the others keep their stored values. enabled: false switches a rule off without deleting it, and is always allowed, also for rules that break the checks. A changed source or target is checked like a new rule. Rules with conditions (match_type other than url: login state, cookie, referrer, user agent and so on) can only be enabled, disabled, retitled or moved to another group here; edit their conditions in wp-admin › Redirection.', [
+        Cowboy_MCP_Tools::tool( 'wp_redirects_update', '[Redirects] Change an existing redirect. Send only the fields to change; the others keep their stored values. enabled: false switches a rule off without deleting it, and is allowed also for rules that break the checks, unless the same call changes code or the rule is in an Apache or Nginx group. A changed source or target is checked like a new rule. Rules with conditions (match_type other than url: login state, cookie, referrer, user agent and so on) can only be enabled, disabled, retitled or moved to another group here; edit their conditions in wp-admin › Redirection.', [
             'redirect_id' => [ 'type' => 'integer', 'required' => true, 'description' => 'Id of the rule, from wp_redirects_list or wp_redirects_check_url' ],
         ] + $cowboy_mcp_redirects_fields, [
             'title'           => 'Update Redirect',
@@ -179,9 +179,10 @@ return [
             if ( ! is_array( $urls ) || count( $urls ) < 1 || count( $urls ) > 50 ) {
                 return new WP_Error( 'invalid_params', 'urls must be a list of 1 to 50 paths or full URLs on this site, e.g. ["/old-page"].' );
             }
-            $shape   = static fn( array $row ): array => cowboy_mcp_redirects_shape( new Red_Item( $row ), (string) ( $row['last_access'] ?? '' ) );
-            $results = [];
-            $failed  = [];
+            $shape      = static fn( array $row ): array => cowboy_mcp_redirects_shape( new Red_Item( $row ), (string) ( $row['last_access'] ?? '' ) );
+            $results    = [];
+            $failed     = [];
+            $regex_rows = cowboy_mcp_redirects_regex_rows(); // once for every URL and hop
             foreach ( array_values( $urls ) as $url ) {
                 $relative = is_string( $url ) ? cowboy_mcp_redirects_relative( $url ) : new WP_Error( 'invalid_params', 'Each URL must be a string, e.g. /old-page.' );
                 if ( is_wp_error( $relative ) ) {
@@ -189,7 +190,7 @@ return [
                     $results[] = [ 'url' => is_scalar( $url ) ? (string) $url : '', 'error' => $relative->get_error_message() ];
                     continue;
                 }
-                $trace                = cowboy_mcp_redirects_trace( $relative );
+                $trace                = cowboy_mcp_redirects_trace( $relative, [], $regex_rows );
                 $trace['url']         = $url;
                 $trace['match']       = $trace['match'] ? $shape( $trace['match'] ) : null;
                 $trace['conditional'] = array_map( $shape, $trace['conditional'] );

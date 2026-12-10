@@ -281,8 +281,8 @@ function cowboy_mcp_redirects_match_url( array $row ): string {
 
 /**
  * Every enabled regex row (match_url 'regex'), the part of Redirection's lookup that is the same for
- * every URL. Callers that look up many URLs in one go (the write checks) load it once and pass it to
- * candidates() / first_match().
+ * every URL. Callers that look up many URLs in one go (the write checks, check_url, the 404 log) load
+ * it once and pass it to candidates() / first_match() / trace().
  *
  * @return array[] Rows.
  */
@@ -359,6 +359,28 @@ function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = 
 }
 
 /**
+ * A row's Red_Item and the Red_Url of its source. Regex rows come back for every URL a call looks up,
+ * so theirs are kept for the request, keyed by id and reused only while the row is identical (an
+ * unsaved version of a stored rule has the same id but other values). Both objects are stateless here.
+ *
+ * @return array{0: Red_Item, 1: Red_Url}
+ */
+function cowboy_mcp_redirects_red( array $row ): array {
+    static $memo = [];
+    $id   = (int) ( $row['id'] ?? 0 );
+    $keep = $id > 0 && ! empty( $row['regex'] );
+    if ( $keep && isset( $memo[ $id ] ) && $memo[ $id ][0] === $row ) {
+        return $memo[ $id ][1];
+    }
+    $item = new Red_Item( $row );
+    $pair = [ $item, new Red_Url( $item->get_url() ) ];
+    if ( $keep ) {
+        $memo[ $id ] = [ $row, $pair ];
+    }
+    return $pair;
+}
+
+/**
  * The first rule that would fire for a (decoded) request path, without running it.
  * Each candidate's source is tested with the pure Red_Url::is_match(). Rules with another
  * match_type (login, cookie, referrer…) whose source matches go into `conditional`: they may or
@@ -373,8 +395,8 @@ function cowboy_mcp_redirects_candidates( string $relative, array $extra_rows = 
 function cowboy_mcp_redirects_first_match( string $relative, array $extra_rows = [], ?array $regex_rows = null ): array {
     $conditional = [];
     foreach ( cowboy_mcp_redirects_candidates( $relative, $extra_rows, $regex_rows ) as $row ) {
-        $item = new Red_Item( $row );
-        if ( $item->source_flags === null || ! ( new Red_Url( $item->get_url() ) )->is_match( $relative, $item->source_flags ) ) {
+        [ $item, $source ] = cowboy_mcp_redirects_red( $row );
+        if ( $item->source_flags === null || ! $source->is_match( $relative, $item->source_flags ) ) {
             continue;
         }
         if ( $item->get_match_type() !== 'url' ) {
@@ -400,7 +422,7 @@ function cowboy_mcp_redirects_first_match( string $relative, array $extra_rows =
  * [userid]) is not applied: third-party filters may have side effects.
  */
 function cowboy_mcp_redirects_resolve_target( array $row, string $relative ): ?string {
-    $item = new Red_Item( $row );
+    $item = cowboy_mcp_redirects_red( $row )[0];
     if ( $item->action === null || $item->match === null || $item->source_flags === null || ! $item->action->needs_target() ) {
         return null;
     }
@@ -434,10 +456,11 @@ function cowboy_mcp_redirects_not_served( string $decoded ): bool {
  * URL, else null. match / conditional are rows (see file header); hops are
  * {from, to, code, redirect_id}.
  *
- * @param string  $relative   Server-relative path + query (cowboy_mcp_redirects_relative()).
- * @param array[] $extra_rows Unsaved rows, same shape (see file header).
+ * @param string       $relative   Server-relative path + query (cowboy_mcp_redirects_relative()).
+ * @param array[]      $extra_rows Unsaved rows, same shape (see file header).
+ * @param array[]|null $regex_rows Preloaded enabled regex rows (see candidates()); null reads them on every hop.
  */
-function cowboy_mcp_redirects_trace( string $relative, array $extra_rows = [] ): array {
+function cowboy_mcp_redirects_trace( string $relative, array $extra_rows = [], ?array $regex_rows = null ): array {
     $current = rawurldecode( $relative );
     $out     = [
         'url'         => $relative,
@@ -452,7 +475,7 @@ function cowboy_mcp_redirects_trace( string $relative, array $extra_rows = [] ):
     $seen = [ $current => true ];
 
     while ( ! cowboy_mcp_redirects_not_served( $current ) ) {
-        $found = cowboy_mcp_redirects_first_match( $current, $extra_rows );
+        $found = cowboy_mcp_redirects_first_match( $current, $extra_rows, $regex_rows );
         if ( ! $out['hops'] ) {
             $out['match']       = $found['match'];
             $out['conditional'] = $found['conditional'];

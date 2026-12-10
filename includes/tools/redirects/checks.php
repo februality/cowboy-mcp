@@ -645,8 +645,9 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             $new['target'] = $given_target === '' ? null : ( cowboy_mcp_redirects_stored_target( $given_target ) ?? $given_target );
         }
         // The stored target is what's judged when the agent sends none and the action stays the same.
-        // It is checked only while the rule stays switched on (enabled: false is always allowed),
-        // and refusals then say the stored target is the problem.
+        // It is then checked only while the rule stays switched on, and refusals say the stored target is
+        // the problem. When the action changes (code 301 on a pass rule) a carried-over target is checked
+        // even if the patch also switches the rule off: the new action would store and use it.
         // A pass rule's target can't be sent here (refused below), so for pass only the stored one is judged.
         $stored_target = $stored !== null && $given_target === null && $new['action_type'] === $cur['action_type'];
         // A target carried over from the stored row, with or without an action change (code 301 on a
@@ -661,7 +662,7 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             }
             $error = $carried ? cowboy_mcp_redirects_stored_target_error( (string) $new['target'] ) : cowboy_mcp_redirects_target_error( $new['target'] );
             if ( $error !== null ) {
-                return new WP_Error( 'redirect_refused', $carried ? $error . ' Send a new target, or disable the rule (enabled: false).' : $error );
+                return new WP_Error( 'redirect_refused', $carried ? $error . ' Send a new target, or send enabled: false without changing code to switch the rule off.' : $error );
             }
             // A stored target is judged raw and as re-saved (a title-only update re-saves it cut).
             $forms = $carried ? cowboy_mcp_redirects_target_forms( (string) $new['target'] ) : [ (string) $new['target'] ];
@@ -920,6 +921,15 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
     $run_12    = $all || array_intersect( $changed, [ 'source', 'regex', 'query', 'case_sensitive', 'ignore_trailing_slash' ] );
     $run_3     = $run_12 || array_intersect( $changed, [ 'target', 'code' ] );
     $row       = $rows[ $k ];
+    // Source forms checks 1–2 judge: the one Redirection stores on this call and, for an untouched stored
+    // source that differs from it, the raw stored bytes too, as normalize_item() does for regex safety: an
+    // enabled-only update leaves the raw bytes running, any other change re-saves them (cut at a tab or
+    // newline). Then both are judged whenever the rule ends up switched on.
+    $forms = [ (string) $row['url'] => '' ];
+    if ( $stored !== null && ! empty( $item['enabled'] ) && ! array_intersect( $changed, [ 'source', 'regex' ] ) && (string) $stored['url'] !== (string) $row['url'] ) {
+        $forms[ (string) $stored['url'] ] = ' (as stored)';
+        $run_12                           = true;
+    }
     $regex     = ! empty( $row['regex'] );
     $red       = new Red_Item( $row );
     $source    = new Red_Url( $row['url'] );
@@ -935,28 +945,35 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         $run_3 = false; // its targets depend on the visitor
     }
 
-    if ( $run_12 ) {
+    foreach ( $run_12 ? $forms : [] as $url => $as_stored ) {
+        $url   = (string) $url;
+        $shown = $as_stored === '' ? $url : addcslashes( $url, "\0..\37\177" );
+        $fix   = $as_stored === '' ? '' : ' Send a new source, or disable the rule (enabled: false).';
         // 2. Invalid regex (before 1: a pattern that never compiles never matches a probe).
         if ( $regex ) {
-            $reason = cowboy_mcp_redirects_regex_error( $row['url'], ! $red->source_flags->is_ignore_case() );
+            $reason = cowboy_mcp_redirects_regex_error( $url, ! $red->source_flags->is_ignore_case() );
             if ( $reason !== null ) {
-                $as = $row['url'] !== trim( (string) $item['url'] ) ? " (as Redirection would save `{$item['url']}`)" : '';
-                return "Refused: `{$row['url']}`{$as} is not a valid regular expression ({$reason}). Redirection would save it and it would never match.";
+                if ( $as_stored !== '' ) {
+                    return "Refused: the stored source `{$shown}` is not a valid regular expression ({$reason}), and switched on it would run as stored." . $fix;
+                }
+                $as = $url !== trim( (string) $item['url'] ) ? " (as Redirection would save `{$item['url']}`)" : '';
+                return "Refused: `{$url}`{$as} is not a valid regular expression ({$reason}). Redirection would save it and it would never match.";
             }
         }
         // 1. Protected sources.
         if ( $regex ) {
+            $form = $as_stored === '' ? $source : new Red_Url( $url );
             foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
-                if ( $source->is_match( $probe, $red->source_flags ) ) {
+                if ( $form->is_match( $probe, $red->source_flags ) ) {
                     $hit = cowboy_mcp_redirects_protected( $probe ) ?? cowboy_mcp_redirects_home_path() . '/';
-                    return "Refused: the source `{$row['url']}` would also catch {$probe}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '. Narrow the pattern, e.g. `^/blog/(.*)$`.';
+                    return "Refused: the source `{$shown}`{$as_stored} would also catch {$probe}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '.' . ( $fix !== '' ? $fix : ' Narrow the pattern, e.g. `^/blog/(.*)$`.' );
                 }
             }
         } else {
-            $hit = cowboy_mcp_redirects_protected( $row['url'] );
+            $hit = cowboy_mcp_redirects_protected( $url );
             if ( $hit !== null ) {
                 $reason = cowboy_mcp_redirects_protected_reason( $hit );
-                return ( ( new Red_Url_Match( $row['url'] ) )->get_url() === $hit ? "Refused: {$row['url']} is {$reason}." : "Refused: the source {$row['url']} would catch {$hit}, {$reason}." ) . ' Choose a different source.';
+                return ( ( new Red_Url_Match( $url ) )->get_url() === $hit ? "Refused: {$shown}{$as_stored} is {$reason}." : "Refused: the source {$shown}{$as_stored} would catch {$hit}, {$reason}." ) . ( $fix !== '' ? $fix : ' Choose a different source.' );
             }
         }
     }
