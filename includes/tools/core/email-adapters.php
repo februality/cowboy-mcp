@@ -18,6 +18,9 @@ const COWBOY_MCP_EMAIL_PHP_MAIL_WARNING = 'Sending through PHP mail(): WordPress
 
 const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only one sends';
 
+/** Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP only when the debug-events table is missing. */
+const COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING = "Logging is off, so failures aren't recorded";
+
 /** Provider slug => adapter builder (returns null while the plugin is inactive). Order = output order. */
 function cowboy_mcp_email_builders(): array {
     return [
@@ -491,7 +494,7 @@ function cowboy_mcp_email_wpms_log_source( array $cfg, array $opt ): array {
     return [ 'kind' => null, 'table' => null, 'records' => 'none', 'keeps_days' => null ];
 }
 
-/** The refusal (and warning text) for a plugin whose log table is missing. */
+/** The log tool's refusal for a plugin whose log table is missing (health warns with the spec's logging-off line). */
 function cowboy_mcp_email_wpms_missing_table( array $cfg ): string {
     return sprintf( "%s's log table is missing, so failures aren't recorded; opening any wp-admin page runs the plugin's database setup again.", $cfg['label'] );
 }
@@ -531,7 +534,9 @@ function cowboy_mcp_email_wpms_health( array $cfg ): array {
         $warnings[] = $oauth;
     }
     if ( null === $source['kind'] ) {
-        $warnings[] = cowboy_mcp_email_wpms_missing_table( $cfg );
+        // Errors always go to debug events (DebugEvents::add(), WP Mail SMTP src/Admin/DebugEvents/DebugEvents.php:180-204),
+        // so only a missing table means failures go unrecorded.
+        $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
     }
 
     return [
