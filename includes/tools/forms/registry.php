@@ -34,8 +34,14 @@ function cowboy_mcp_forms_labels(): array {
 
 /**
  * Active adapters keyed by provider slug, each {label, version, stores_entries: bool,
- * why_not: ?string, forms: callable(): array, entries: ?callable(array $q): array,
- * entry: ?callable(string $form_id, string $entry_id): array|WP_Error}.
+ * why_not: ?string, forms: callable(): array, entries: ?callable(array $q): array|WP_Error,
+ * entry: ?callable(string $entry_id): array|WP_Error}.
+ *
+ * `entries` gets $q = {form_id: string, status: active|spam|trash|all, since: ?string,
+ * until: ?string (UTC 'Y-m-d H:i:s' bounds from Cowboy_MCP_Tools::date_bounds()), search: ?string
+ * (matched against stored, unmasked values), page: int >= 1, per_page: 1-100} and returns
+ * {entries: entry shape[] newest first, total: int}, or the "no form" refusal. `entry` returns one
+ * entry shape with `files`, or a refusal that names wp_forms_list_entries.
  */
 function cowboy_mcp_forms_adapters(): array {
     $out = [];
@@ -134,4 +140,100 @@ function cowboy_mcp_forms_list( array $args ): array|WP_Error {
     }
 
     return [ 'providers' => $providers ];
+}
+
+/** Entry statuses agents may filter by. */
+const COWBOY_MCP_FORMS_ENTRY_STATUSES = [ 'active', 'spam', 'trash', 'all' ];
+
+/** A trimmed string argument, or '' when absent or not a scalar. */
+function cowboy_mcp_forms_arg( array $args, string $key ): string {
+    return isset( $args[ $key ] ) && is_scalar( $args[ $key ] ) && ! is_bool( $args[ $key ] ) ? trim( (string) $args[ $key ] ) : '';
+}
+
+/**
+ * The adapter whose entries a tool reads (provider resolved), or the refusal. An adapter that
+ * stores entries but cannot read them yet answers with its why_not.
+ */
+function cowboy_mcp_forms_entry_adapter( array $args, string $op ): array|WP_Error {
+    $provider = cowboy_mcp_forms_arg( $args, 'provider' );
+    $provider = cowboy_mcp_forms_resolve_provider( '' === $provider ? null : $provider );
+    if ( is_wp_error( $provider ) ) {
+        return $provider;
+    }
+    $adapter = cowboy_mcp_forms_adapters()[ $provider ] ?? null;
+    if ( ! is_array( $adapter ) || ! is_callable( $adapter[ $op ] ?? null ) ) {
+        $why = is_array( $adapter ) ? (string) ( $adapter['why_not'] ?? '' ) : '';
+        return new WP_Error( 'no_entries', '' !== $why ? $why : sprintf( "Cowboy MCP can't read %s entries yet.", cowboy_mcp_forms_labels()[ $provider ] ?? $provider ) );
+    }
+    $adapter['provider'] = $provider;
+    return $adapter;
+}
+
+/** An adapter call; a vendor exception becomes a tool error with secrets scrubbed. */
+function cowboy_mcp_forms_call_adapter( array $adapter, string $op, mixed $arg ): array|WP_Error {
+    try {
+        return ( $adapter[ $op ] )( $arg );
+    } catch ( \Throwable $e ) {
+        return new WP_Error( 'vendor_error', sprintf( 'Could not read the %s entries: %s', $adapter['label'], Cowboy_MCP_Security::scrub_secrets( $e->getMessage() ) ) );
+    }
+}
+
+/** wp_forms_list_entries: {entries, total, page, untrusted_content} for one form, newest first. */
+function cowboy_mcp_forms_list_entries( array $args ): array|WP_Error {
+    $adapter = cowboy_mcp_forms_entry_adapter( $args, 'entries' );
+    if ( is_wp_error( $adapter ) ) {
+        return $adapter;
+    }
+    $form_id = cowboy_mcp_forms_arg( $args, 'form_id' );
+    if ( '' === $form_id ) {
+        return new WP_Error( 'invalid_params', 'form_id is required: a form id from wp_forms_list.' );
+    }
+    $status = cowboy_mcp_forms_arg( $args, 'status' );
+    $status = '' === $status ? 'active' : strtolower( $status );
+    if ( ! in_array( $status, COWBOY_MCP_FORMS_ENTRY_STATUSES, true ) ) {
+        return new WP_Error( 'invalid_params', 'status must be active, spam, trash or all.' );
+    }
+    $bounds = Cowboy_MCP_Tools::date_bounds( cowboy_mcp_forms_arg( $args, 'since' ), cowboy_mcp_forms_arg( $args, 'until' ), true );
+    if ( is_wp_error( $bounds ) ) {
+        return $bounds;
+    }
+    $search   = cowboy_mcp_forms_arg( $args, 'search' );
+    $page     = max( 1, min( 1000000, (int) ( is_numeric( $args['page'] ?? null ) ? $args['page'] : 1 ) ) );
+    $per_page = max( 1, min( 100, (int) ( is_numeric( $args['per_page'] ?? null ) ? $args['per_page'] : 20 ) ) );
+
+    $result = cowboy_mcp_forms_call_adapter( $adapter, 'entries', [
+        'form_id'  => $form_id,
+        'status'   => $status,
+        'since'    => $bounds[0],
+        'until'    => $bounds[1],
+        'search'   => '' === $search ? null : $search,
+        'page'     => $page,
+        'per_page' => $per_page,
+    ] );
+    if ( is_wp_error( $result ) ) {
+        return $result;
+    }
+    return [
+        'entries'           => array_values( (array) ( $result['entries'] ?? [] ) ),
+        'total'             => (int) ( $result['total'] ?? 0 ),
+        'page'              => $page,
+        'untrusted_content' => cowboy_mcp_forms_untrusted_note(),
+    ];
+}
+
+/** wp_forms_get_entry: {entry (with files), untrusted_content}. */
+function cowboy_mcp_forms_get_entry( array $args ): array|WP_Error {
+    $adapter = cowboy_mcp_forms_entry_adapter( $args, 'entry' );
+    if ( is_wp_error( $adapter ) ) {
+        return $adapter;
+    }
+    $entry_id = cowboy_mcp_forms_arg( $args, 'entry_id' );
+    if ( '' === $entry_id ) {
+        return new WP_Error( 'invalid_params', 'entry_id is required: an entry id from wp_forms_list_entries.' );
+    }
+    $entry = cowboy_mcp_forms_call_adapter( $adapter, 'entry', $entry_id );
+    if ( is_wp_error( $entry ) ) {
+        return $entry;
+    }
+    return [ 'entry' => $entry, 'untrusted_content' => cowboy_mcp_forms_untrusted_note() ];
 }
