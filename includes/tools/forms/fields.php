@@ -55,6 +55,7 @@ function cowboy_mcp_forms_kind_map( string $provider ): array {
             'hidden'              => 'hidden',
             'gdpr_agreement'      => 'consent',
             'terms_and_condition' => 'consent',
+            'signature'           => 'hidden',   // Pro; stored as an image URL (FluentConversational Converter.php:102)
         ],
         'ninja-forms'  => [
             'email'              => 'email',
