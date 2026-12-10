@@ -51,8 +51,17 @@ class Cowboy_MCP_Privacy {
     /** Post types that hold form submissions or contacts: generic post tools leave them alone while masking is on. */
     const SUBMISSION_POST_TYPES = [ 'flamingo_inbound', 'flamingo_contact', 'nf_sub' ];
 
+    /** Post types that hold sent email (legacy Post SMTP log: recipients, bodies, transcripts): same gate, own wording (Ruling FW). */
+    const SENT_MAIL_POST_TYPES = [ 'postman_sent_mail' ];
+
+    /** Every post type the generic post tools leave alone while masking is on. */
+    const GATED_POST_TYPES = [ ...self::SUBMISSION_POST_TYPES, ...self::SENT_MAIL_POST_TYPES ];
+
     /** What a masked read shows in place of a form submission's details (change journal, menu items). */
     const HIDDEN_SUBMISSION = 'Form submission; not shown while personal details are masked.';
+
+    /** The same for a sent email. */
+    const HIDDEN_SENT_MAIL = 'Sent email; not shown while personal details are masked.';
 
     /** Arguments that name one post by id, on any built-in tool (all of them mean a WordPress post id). */
     private const POST_ID_ARGS = [ 'post_id', 'post_parent', 'source_post_id', 'revision_id', 'compare_to' ];
@@ -83,6 +92,7 @@ class Cowboy_MCP_Privacy {
                 'nf_sub'           => new WP_Error( 'submission_post', 'Posts of type nf_sub are Ninja Forms entries (form submissions)'
                     . ( $forms ? '. List them with wp_forms_list_entries (provider: ninja-forms).' : "; they aren't available while personal details are masked." ) ),
                 'flamingo_contact' => new WP_Error( 'submission_post', "Posts of type flamingo_contact are Flamingo address-book contacts; they aren't available while personal details are masked." ),
+                'postman_sent_mail' => new WP_Error( 'submission_post', "Posts of type postman_sent_mail are sent emails logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies aren't available while personal details are masked." ),
                 default            => null,
             };
         }
@@ -97,6 +107,7 @@ class Cowboy_MCP_Privacy {
             'nf_sub'           => new WP_Error( 'submission_post', "Post {$id} is a Ninja Forms entry (form submission)"
                 . ( $forms ? ". Read it with wp_forms_get_entry (provider: ninja-forms, entry_id: {$id})." : "; it isn't available while personal details are masked." ) ),
             'flamingo_contact' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo address-book contact; it isn't available while personal details are masked." ),
+            'postman_sent_mail' => new WP_Error( 'submission_post', "Post {$id} is a sent email logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies aren't available while personal details are masked." ),
             default            => null,
         };
     }
@@ -110,10 +121,15 @@ class Cowboy_MCP_Privacy {
         return $post instanceof WP_Post ? $post : null;
     }
 
-    /** Whether an id names a form submission post (or a revision of one), whatever the switch says. */
+    /** Whether an id names a gated post (form submission or sent email; or a revision of one), whatever the switch says. */
     public static function is_submission_post( int $id ): bool {
         $post = self::resolve_post( $id );
-        return null !== $post && in_array( $post->post_type, self::SUBMISSION_POST_TYPES, true );
+        return null !== $post && in_array( $post->post_type, self::GATED_POST_TYPES, true );
+    }
+
+    /** What a masked read shows in place of a gated post's details, by its post type. */
+    public static function hidden_text( ?string $post_type ): string {
+        return in_array( $post_type, self::SENT_MAIL_POST_TYPES, true ) ? self::HIDDEN_SENT_MAIL : self::HIDDEN_SUBMISSION;
     }
 
     /**
@@ -127,7 +143,7 @@ class Cowboy_MCP_Privacy {
         }
         $object = is_scalar( $item['object'] ?? null ) ? self::type_key( (string) $item['object'] ) : '';
         $id     = $item['object_id'] ?? 0;
-        return in_array( $object, self::SUBMISSION_POST_TYPES, true )
+        return in_array( $object, self::GATED_POST_TYPES, true )
             || ( ( is_scalar( $id ) || is_array( $id ) ) && self::is_submission_post( (int) $id ) );
     }
 
@@ -147,10 +163,12 @@ class Cowboy_MCP_Privacy {
             $state = is_array( $row['before_state'] ?? null ) ? $row['before_state'] : null;
             if ( in_array( $type, [ 'post', 'media' ], true ) ) {
                 $post_type = is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : null;
-                if ( in_array( $post_type, self::SUBMISSION_POST_TYPES, true ) || self::is_submission_post( $id ) ) {
-                    $row['object_label'] = "Form submission #{$id}";
+                if ( in_array( $post_type, self::GATED_POST_TYPES, true ) || self::is_submission_post( $id ) ) {
+                    $post_type         ??= get_post_type( $id ) ?: null;
+                    $mail                = in_array( $post_type, self::SENT_MAIL_POST_TYPES, true );
+                    $row['object_label'] = ( $mail ? 'Sent email #' : 'Form submission #' ) . $id;
                     if ( null !== $state ) {
-                        $row['before_state'] = [ 'post_type' => $post_type ?? get_post_type( $id ), 'hidden' => self::HIDDEN_SUBMISSION ];
+                        $row['before_state'] = [ 'post_type' => $post_type, 'hidden' => self::hidden_text( $post_type ) ];
                     }
                 }
             } elseif ( 'menu' === $type && is_array( $state['items'] ?? null ) ) {
@@ -222,10 +240,10 @@ class Cowboy_MCP_Privacy {
         }
         if ( is_array( $type ) ) {
             $keys = array_map( static fn( $t ): string => is_scalar( $t ) ? self::type_key( (string) $t ) : '', $type );
-            $kept = array_values( array_filter( $type, static fn( $t, $i ): bool => ! in_array( $keys[ $i ], self::SUBMISSION_POST_TYPES, true ), ARRAY_FILTER_USE_BOTH ) );
+            $kept = array_values( array_filter( $type, static fn( $t, $i ): bool => ! in_array( $keys[ $i ], self::GATED_POST_TYPES, true ), ARRAY_FILTER_USE_BOTH ) );
             if ( count( $kept ) !== count( $type ) ) {
                 if ( [] === $kept ) {
-                    return self::refuse_post( (string) current( array_intersect( $keys, self::SUBMISSION_POST_TYPES ) ) );
+                    return self::refuse_post( (string) current( array_intersect( $keys, self::GATED_POST_TYPES ) ) );
                 }
                 $args['post_type'] = $kept;
             }
@@ -264,9 +282,9 @@ class Cowboy_MCP_Privacy {
         return sanitize_key( remove_accents( $type ) );
     }
 
-    /** While masking is on, $types without the submission post types (for list queries); otherwise unchanged. */
+    /** While masking is on, $types without the gated post types (for list queries); otherwise unchanged. */
     public static function listable_post_types( array $types ): array {
-        return self::enabled() ? array_values( array_diff( $types, self::SUBMISSION_POST_TYPES ) ) : $types;
+        return self::enabled() ? array_values( array_diff( $types, self::GATED_POST_TYPES ) ) : $types;
     }
 
     /**

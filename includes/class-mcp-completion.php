@@ -108,7 +108,7 @@ class Cowboy_MCP_Completion {
         global $wpdb;
         $like = $wpdb->esc_like( $prefix ) . '%';
         // "Mask personal details": wordpress://posts/{id} refuses form submissions, so they aren't offered.
-        $hidden = Cowboy_MCP_Privacy::enabled() ? Cowboy_MCP_Privacy::SUBMISSION_POST_TYPES : [ '' ];
+        $hidden = Cowboy_MCP_Privacy::enabled() ? Cowboy_MCP_Privacy::GATED_POST_TYPES : [ '' ];
         $in     = implode( ',', array_fill( 0, count( $hidden ), '%s' ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a run of %s placeholders, one per type.
         return $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_status != 'auto-draft' AND post_type NOT IN ({$in}) AND CAST(ID AS CHAR) LIKE %s ORDER BY post_date DESC LIMIT 100", ...array_merge( $hidden, [ $like ] ) ) ) ?: [];

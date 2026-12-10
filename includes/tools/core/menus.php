@@ -49,7 +49,7 @@ function cowboy_mcp_menu_items_tree( int $menu_id ): array {
             $hidden = $masked && Cowboy_MCP_Privacy::menu_item_is_submission( [ 'type' => $item->type, 'object' => $item->object, 'object_id' => $item->object_id ] );
             $out[]  = [
                 'db_id'       => (int) $item->db_id,
-                'title'       => $hidden ? Cowboy_MCP_Privacy::HIDDEN_SUBMISSION : $item->title,
+                'title'       => $hidden ? Cowboy_MCP_Privacy::hidden_text( get_post_type( (int) $item->object_id ) ?: (string) $item->object ) : $item->title,
                 'url'         => $item->url,
                 'type'        => $item->type,
                 'object'      => $item->object,

@@ -1064,7 +1064,7 @@ function cowboy_mcp_email_fluent_health(): array {
         $warnings[] = "From address domain differs from the site's domain";
     }
     $warnings = array_merge( $warnings, array_values( array_unique( $oauth ) ) );
-    if ( ! $table || $log_off ) {
+    if ( 'none' === $records ) {
         $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
     }
 
@@ -1329,7 +1329,8 @@ function cowboy_mcp_email_postsmtp_health(): array {
         $warnings[] = sprintf( COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING, 'Post SMTP' );
     }
     if ( 'log_only' === $mode ) {
-        $warnings[] = 'Post SMTP is in Log Only mode, so no email leaves the site (emails are logged as if sent); set the delivery mode back to "Log Email and Send"';
+        // Rows are written only with logging on (PostmanEmailLogService.php:150-195): claim them only then.
+        $warnings[] = 'Post SMTP is in Log Only mode, so no email leaves the site' . ( 'all' === $records ? ' (emails are logged as if sent)' : '' ) . '; set the delivery mode back to "Log Email and Send"';
     } elseif ( 'ignore' === $mode ) {
         $warnings[] = 'Post SMTP is in No Action mode, so no email leaves the site and none is logged; set the delivery mode back to "Log Email and Send"';
     }
@@ -1412,7 +1413,8 @@ function cowboy_mcp_email_postsmtp_oauth_warning( array $opt, string $transport 
  * A post_smtp_logs row (or a legacy postman_sent_mail post) as a log row. `success` is 1 for a
  * sent email, 'Sent ( ** Fallback ** )' for one sent by the fallback, and otherwise the failure
  * message (or 0); the vendor's own filter splits sent and failed the same way
- * (PostmanEmailQueryLog.php:166-172). Legacy posts keep the status message in post_excerpt and
+ * (PostmanEmailQueryLog.php:166-172). 'In Queue' (Pro's queue) is waiting, never a failure
+ * (Dashboard/includes/rest-api/v1/class-psd-rest-api.php:321). Legacy posts keep the status message in post_excerpt and
  * `success` meta as 1/'WARN' for sent (PostmanEmailLogService.php:307-361). Recipients from
  * to_header, else original_to (comma lists, PostmanEmailLogService.php:265-270). The body,
  * headers, transcript and solution are never selected.
@@ -1420,6 +1422,7 @@ function cowboy_mcp_email_postsmtp_oauth_warning( array $opt, string $transport 
 function cowboy_mcp_email_postsmtp_row( array $row, bool $legacy ): array {
     $success = is_scalar( $row['success'] ?? null ) ? (string) $row['success'] : '';
     $sent    = $legacy ? in_array( $success, [ '1', 'WARN' ], true ) : in_array( $success, [ '1', 'Sent ( ** Fallback ** )' ], true );
+    $queued  = ! $legacy && 'In Queue' === $success;   // written by Pro's queue, not yet tried (PostmanEmailLogs.php:519 shows it as is)
     $message = $legacy ? (string) ( $row['message'] ?? '' ) : $success;
     $to      = cowboy_mcp_email_addresses( '' !== trim( (string) ( $row['to_header'] ?? '' ) ) ? $row['to_header'] : ( $row['original_to'] ?? '' ) );
     $at      = $legacy
@@ -1430,11 +1433,11 @@ function cowboy_mcp_email_postsmtp_row( array $row, bool $legacy ): array {
         'post-smtp',
         (string) $row['id'],
         $at,
-        $sent ? 'sent' : 'failed',
+        $sent ? 'sent' : ( $queued ? 'waiting' : 'failed' ),
         $to,
         is_scalar( $row['subject'] ?? null ) ? (string) $row['subject'] : null,
         null,
-        $sent || in_array( $message, [ '', '0' ], true ) ? null : $message
+        $sent || $queued || in_array( $message, [ '', '0' ], true ) ? null : $message
     );
 }
 
@@ -1469,6 +1472,7 @@ function cowboy_mcp_email_postsmtp_log( array $q ): array|WP_Error {
         $from    = $wpdb->prepare( ' FROM %i WHERE ', $wpdb->prefix . 'post_smtp_logs' );
         $where[] = '1 = 1';
         $sent  = "success IN ('1', 'Sent ( ** Fallback ** )')";
+        $queue = "success = 'In Queue'";
         // Bounds in the column's own terms: the local wall clock read as if it were UTC.
         $since = null === $q['since'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['since'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
         $until = null === $q['until'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['until'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
@@ -1482,6 +1486,9 @@ function cowboy_mcp_email_postsmtp_log( array $q ): array|WP_Error {
         $where[] = $sent;
     } elseif ( 'failed' === $q['status'] ) {
         $where[] = '(' . ( $legacy ? 'ms.meta_value' : 'success' ) . " IS NULL OR NOT ($sent))";
+        if ( ! $legacy ) {
+            $where[] = "NOT ($queue)";   // Pro's queue (the vendor's own failed filter leaves it out, class-psd-rest-api.php:321)
+        }
     }
     if ( null !== $since ) {
         $where[] = $legacy ? $wpdb->prepare( 'p.post_date_gmt >= %s', $since ) : $wpdb->prepare( '`time` >= %d', $since );
