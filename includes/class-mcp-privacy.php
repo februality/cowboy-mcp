@@ -20,20 +20,21 @@ class Cowboy_MCP_Privacy {
     private const FILE_KEEP = [ 'field', 'name', 'type' ];
 
     /**
-     * A run of digits and the characters phones are written with (spaces, tabs, no-break
-     * spaces, dots, dashes, slashes, brackets, +, and : for times), from the first digit (or a
+     * A run of digits and the characters phones are written with (tabs, any Unicode space,
+     * dots, ASCII and Unicode dashes U+2010-2015, slashes, brackets, +, and :), from the first digit (or a
      * leading + / bracket) to the last digit. One flat character-class repeat, so a
      * 10,000-character run never grows the PCRE JIT stack; mask_run() splits it in PHP.
      * \p{Nd}: with /u PHP's \d also matches Arabic-Indic, Persian and fullwidth digits, so every
      * digit test here is Unicode-aware. A run may sit right after a letter or a period
      * (Tel.5551234567, WhatsApp+7…), not after an @ (a kept email domain).
      */
-    private const RUN_RE = '/(?<![\p{Nd}@])\+?\(?\p{Nd}(?:[\p{Nd}() \t\x{00A0}.\-\/+:]*\p{Nd})?/u';
+    private const RUN_RE = '/(?<![\p{Nd}@])\+?\(?\p{Nd}(?:[\p{Nd}()\t\p{Zs}\x{2010}-\x{2015}.\-\/+:]*\p{Nd})?/u';
 
     /**
-     * Parts of a run that stay readable, checked by keep_match(): dates (2026-12-09, 2026/12/09,
-     * 09.12.2026, 12/09/2026: a four-digit year, one separator used twice), year ranges
-     * (2025-2026) and times (9:00, 10:30, 14:30:05). ASCII digits only.
+     * Parts of a run that may stay readable, checked by keep_match(): dates (2026-12-09,
+     * 2026/12/09, 09.12.2026, 12/09/2026: a four-digit year, one separator used twice), times
+     * (9:00, 10:30, 14:30:05), and a year range (2025-2026) only when it is the whole run.
+     * ASCII digits only. mask_run() still masks one that sits next to a short number.
      */
     private const KEEP_RE = '/(?<!\p{Nd})(?:([0-9]{4})([.\-\/])([0-9]{1,2})\2([0-9]{1,2})|([0-9]{1,2})([.\-\/])([0-9]{1,2})\6([0-9]{4})|((?:19|20)[0-9]{2})[\-\/]((?:19|20)[0-9]{2})|([0-9]{1,2}):([0-5][0-9])(?::[0-5][0-9])?)(?!\p{Nd})/u';
 
@@ -85,50 +86,82 @@ class Cowboy_MCP_Privacy {
     }
 
     /**
-     * One digit run: dates, year ranges and times stay readable; every other stretch (split
-     * again at a stray colon) is masked by mask_groups(). Privacy wins over readability here
-     * (Ruling FI): a price list is masked rather than a phone inside it left readable.
+     * One digit run. Dates and times stay readable only when every stretch of the run next to
+     * them has no digits or 7+ digits of its own; one next to 1-6 digits may be part of a phone
+     * (555 123 2026-12-09, Ext 1234 10:30), so it is masked with them. Privacy wins over
+     * readability here (Rulings FI, FJ): a price list is masked rather than a phone inside it
+     * left readable.
      */
     private static function mask_run( string $run ): string {
-        if ( self::digit_count( $run ) < 7 ) {
+        $total = self::digit_count( $run );
+        if ( $total < 7 ) {
             return $run;
+        }
+        $keeps = [];   // [ byte offset, byte length ] of readable parts, in order
+        if ( preg_match_all( self::KEEP_RE, $run, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL ) ) {
+            foreach ( $found as $m ) {
+                if ( self::keep_match( $m, $total ) ) {
+                    $keeps[] = [ $m[0][1], strlen( $m[0][0] ) ];
+                }
+            }
+        }
+        // Dropping a part merges its stretches, which can make the next one fail: repeat until
+        // stable. Merged stretches only gain digits, so this settles in a few passes; past the
+        // cap everything is masked.
+        for ( $pass = 0; $keeps; $pass++ ) {
+            if ( $pass >= 8 ) {
+                $keeps = [];
+                break;
+            }
+            $n       = count( $keeps );
+            $ok      = [];   // per stretch (n + 1 of them): no digits, or 7+
+            $from    = 0;
+            foreach ( $keeps as $i => [ $offset, $length ] ) {
+                $c        = self::digit_count( substr( $run, $from, $offset - $from ) );
+                $ok[ $i ] = 0 === $c || $c >= 7;
+                $from     = $offset + $length;
+            }
+            $c        = self::digit_count( substr( $run, $from ) );
+            $ok[ $n ] = 0 === $c || $c >= 7;
+            $next     = [];
+            foreach ( $keeps as $i => $keep ) {
+                if ( $ok[ $i ] && $ok[ $i + 1 ] ) {
+                    $next[] = $keep;
+                }
+            }
+            if ( count( $next ) === $n ) {
+                break;
+            }
+            $keeps = $next;
         }
         $out = '';
         $pos = 0;
-        if ( preg_match_all( self::KEEP_RE, $run, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL ) ) {
-            foreach ( $found as $m ) {
-                if ( ! self::keep_match( $m ) ) {
-                    continue;
-                }
-                $out .= self::mask_stretch( substr( $run, $pos, $m[0][1] - $pos ) ) . $m[0][0];
-                $pos  = $m[0][1] + strlen( $m[0][0] );
-            }
+        foreach ( $keeps as [ $offset, $length ] ) {
+            $out .= self::mask_stretch( substr( $run, $pos, $offset - $pos ) ) . substr( $run, $offset, $length );
+            $pos  = $offset + $length;
         }
         return $out . self::mask_stretch( substr( $run, $pos ) );
     }
 
-    /** Whether a KEEP_RE match is a real date, year range or time. */
-    private static function keep_match( array $m ): bool {
-        $n    = static fn( int $i ): int => (int) ( $m[ $i ][0] ?? 0 );
-        $year = static fn( int $y ): bool => $y >= 1900 && $y <= 2100;
-        if ( null !== ( $m[1][0] ?? null ) ) {          // 2026-12-09
-            return $year( $n( 1 ) ) && $n( 3 ) >= 1 && $n( 3 ) <= 12 && $n( 4 ) >= 1 && $n( 4 ) <= 31;
+    /** Whether a KEEP_RE match is a real date or time, or a year range that is the whole run. */
+    private static function keep_match( array $m, int $run_digits ): bool {
+        if ( null !== $m[1][0] ) {                      // 2026-12-09
+            [ $y, $mo, $d ] = [ (int) $m[1][0], (int) $m[3][0], (int) $m[4][0] ];
+            return $y >= 1900 && $y <= 2100 && $mo >= 1 && $mo <= 12 && $d >= 1 && $d <= 31;
         }
-        if ( null !== ( $m[5][0] ?? null ) ) {          // 09.12.2026 or 12/09/2026
-            return $year( $n( 8 ) ) && min( $n( 5 ), $n( 7 ) ) >= 1 && max( $n( 5 ), $n( 7 ) ) <= 31 && min( $n( 5 ), $n( 7 ) ) <= 12;
+        if ( null !== $m[5][0] ) {                      // 09.12.2026 or 12/09/2026
+            [ $a, $b, $y ] = [ (int) $m[5][0], (int) $m[7][0], (int) $m[8][0] ];
+            return $y >= 1900 && $y <= 2100 && min( $a, $b ) >= 1 && max( $a, $b ) <= 31 && min( $a, $b ) <= 12;
         }
-        if ( null !== ( $m[9][0] ?? null ) ) {          // 2025-2026
-            return $n( 10 ) >= $n( 9 );
+        if ( null !== $m[9][0] ) {                      // 2025-2026, alone in its run
+            return 8 === $run_digits && (int) $m[10][0] >= (int) $m[9][0];
         }
-        return $n( 11 ) <= 24;                          // 10:30
+        return (int) $m[11][0] <= 24;                   // 10:30
     }
 
-    /** A stretch between kept parts; a colon left in it is not a time, so it splits. */
+    /** A stretch between readable parts: 7+ digits are masked as one, a colon being one more separator. */
     private static function mask_stretch( string $stretch ): string {
-        if ( self::digit_count( $stretch ) < 7 ) {
-            return $stretch;
-        }
-        return implode( ':', array_map( [ __CLASS__, 'mask_groups' ], explode( ':', $stretch ) ) );
+        return self::digit_count( $stretch ) < 7 ? $stretch : self::mask_groups( $stretch );
     }
 
     /**
@@ -145,7 +178,8 @@ class Cowboy_MCP_Privacy {
         $groups = intdiv( count( $parts ) - 1, 2 );    // parts: sep, group, sep, group, …, sep
         $counts = [];
         for ( $i = 0; $i < $groups; $i++ ) {
-            $counts[ $i ] = self::digit_count( $parts[ 2 * $i + 1 ] );
+            $group        = $parts[ 2 * $i + 1 ];
+            $counts[ $i ] = strspn( $group, '0123456789' ) === strlen( $group ) ? strlen( $group ) : self::digit_count( $group );
         }
         if ( array_sum( $counts ) < 7 ) {
             return $piece;
@@ -168,6 +202,7 @@ class Cowboy_MCP_Privacy {
         return $out . $parts[ 2 * $groups ];
     }
 
+    /** Digits in any script (\p{Nd}). */
     private static function digit_count( string $text ): int {
         return (int) preg_match_all( '/\p{Nd}/u', $text );
     }
