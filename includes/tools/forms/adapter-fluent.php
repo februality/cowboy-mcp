@@ -31,8 +31,11 @@ const COWBOY_MCP_FORMS_FLUENT_SKIP = [ 'recaptcha', 'hcaptcha', 'turnstile', 'cu
  */
 const COWBOY_MCP_FORMS_FLUENT_REPEATERS = [ 'repeater_field', 'repeater_container', 'input_repeat' ];
 
-/** Elements a repeater_container may hold that render no input control, so take no cell. */
-const COWBOY_MCP_FORMS_FLUENT_NO_CONTROL = [ 'custom_html', 'section_break' ];
+/**
+ * Elements a repeater_container may hold that render no input control, so take no cell: layout,
+ * captchas, shortcodes, hooks and buttons (the same list the walk skips).
+ */
+const COWBOY_MCP_FORMS_FLUENT_NO_CONTROL = COWBOY_MCP_FORMS_FLUENT_SKIP;
 
 /** Most search candidates read before the search gives up and asks for a date range. */
 const COWBOY_MCP_FORMS_FLUENT_SEARCH_CAP = 20000;
@@ -169,7 +172,7 @@ function cowboy_mcp_forms_fluent_has_password_inside( array $field ): bool {
         if ( ! is_array( $value ) ) {
             continue;
         }
-        if ( 'input_password' === ( $value['element'] ?? null ) || ( is_array( $value['attributes'] ?? null ) && 'password' === strtolower( (string) ( is_scalar( $value['attributes']['type'] ?? null ) ? $value['attributes']['type'] : '' ) ) ) ) {
+        if ( 'input_password' === ( $value['element'] ?? null ) || ( is_array( $value['attributes'] ?? null ) && 'password' === strtolower( trim( (string) ( is_scalar( $value['attributes']['type'] ?? null ) ? $value['attributes']['type'] : '' ) ) ) ) ) {
             return true;
         }
         if ( cowboy_mcp_forms_fluent_has_password_inside( $value ) ) {
@@ -552,9 +555,16 @@ function cowboy_mcp_forms_fluent_repeater_rows( array $field, mixed $raw ): arra
         }
         $raw = array_values( $by_row );
     }
-    $rows = [];
+    // Cells are matched by position. With a password column, a row whose cell count is not the
+    // column count could put the password under another column: such a row gives no cells.
+    $has_password = in_array( 'password', array_column( $children, 2 ), true );
+    $rows         = [];
     foreach ( $raw as $item ) {
         if ( ! is_array( $item ) ) {
+            continue;
+        }
+        if ( $has_password && count( $item ) !== count( $children ) ) {
+            $rows[] = [];
             continue;
         }
         $row = [];
