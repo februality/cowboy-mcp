@@ -20,24 +20,32 @@ class Cowboy_MCP_Privacy {
     private const FILE_KEEP = [ 'field', 'name', 'type' ];
 
     /**
-     * A phone: one whole sequence of at most 8 digit groups (an optional +, groups of up to 15
-     * digits or a bracketed code), with one or two spaces, tabs, dots, dashes or slashes between
-     * them. A sequence that goes on longer (a price list, a long id) is not a phone and is left
-     * whole, which also keeps the regex bounded on 10,000-character values. It may sit right
-     * after a letter or a period (Tel.5551234567, WhatsApp+7…); it may not continue a number, an
-     * address, or end in a time (12:30).
+     * A run of digits and the characters phones are written with (spaces, tabs, no-break
+     * spaces, dots, dashes, slashes, brackets, +, and : for times), from the first digit (or a
+     * leading + / bracket) to the last digit. One flat character-class repeat, so a
+     * 10,000-character run never grows the PCRE JIT stack; mask_run() splits it in PHP.
+     * \p{Nd}: with /u PHP's \d also matches Arabic-Indic, Persian and fullwidth digits, so every
+     * digit test here is Unicode-aware. A run may sit right after a letter or a period
+     * (Tel.5551234567, WhatsApp+7…), not after an @ (a kept email domain).
      */
-    private const PHONE_RE = '/(?<![\p{N}+@])(?<!\p{N}[ \t.\-\/])(?<!\p{N}[ \t.\-\/]{2})\+?(?:\(\d{1,5}\)|\d{1,15})(?:[ \t.\-\/]{1,2}(?:\(\d{1,5}\)|\d{1,15})|\(\d{1,5}\)|(?<=\))\d{1,15}){0,7}(?!\p{N}|[ \t.\-\/]{1,2}\(?\d|\(\d|:\d)/u';
+    private const RUN_RE = '/(?<![\p{Nd}@])\+?\(?\p{Nd}(?:[\p{Nd}() \t\x{00A0}.\-\/+:]*\p{Nd})?/u';
 
     /**
-     * Email addresses, Unicode letters allowed. Starts at the first character of the local part
-     * (an apostrophe may sit inside it, as in o'brien), lengths bounded (64 / 63 per label), and
-     * the domain may have no dot (jane@localhost).
+     * Parts of a run that stay readable, checked by keep_match(): dates (2026-12-09, 2026/12/09,
+     * 09.12.2026, 12/09/2026: a four-digit year, one separator used twice), year ranges
+     * (2025-2026) and times (9:00, 10:30, 14:30:05). ASCII digits only.
      */
-    private const EMAIL_RE = '/(?<![\p{L}\p{N}._%+\-])[\p{L}\p{N}._%+\-][\p{L}\p{N}._%+\-\']{0,63}@[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?){0,9}/u';
+    private const KEEP_RE = '/(?<!\p{Nd})(?:([0-9]{4})([.\-\/])([0-9]{1,2})\2([0-9]{1,2})|([0-9]{1,2})([.\-\/])([0-9]{1,2})\6([0-9]{4})|((?:19|20)[0-9]{2})[\-\/]((?:19|20)[0-9]{2})|([0-9]{1,2}):([0-5][0-9])(?::[0-5][0-9])?)(?!\p{Nd})/u';
 
-    /** Dates a phone run must not eat: 2026-12-09, 2026/12/09, 09.12.1990, 12/09/2026, 9-12-26. */
-    private const DATE_RE = '/\A(?:\d{4}[.\-\/]\d{1,2}[.\-\/]\d{1,2}|\d{1,2}[.\-\/]\d{1,2}[.\-\/](?:\d{2}|\d{4}))\z/';
+    /** A run is masked in windows of up to this many digit groups (a phone has fewer). */
+    private const WINDOW_GROUPS = 8;
+
+    /**
+     * Email addresses, Unicode letters allowed. The leftmost start is the first character of the
+     * local part (an apostrophe may sit inside it, as in o'brien, not first); lengths are
+     * bounded (64 / 63 per label) and the domain may have no dot (jane@localhost).
+     */
+    private const EMAIL_RE = '/[\p{L}\p{N}._%+\-][\p{L}\p{N}._%+\-\']{0,63}@[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?){0,9}/u';
 
     /** Whether the owner turned masking on. Read fresh each call: only wp-admin writes it. */
     public static function enabled(): bool {
@@ -72,13 +80,96 @@ class Cowboy_MCP_Privacy {
         if ( null === $text ) {
             return self::HIDDEN;
         }
-        $text = preg_replace_callback( self::PHONE_RE, static function ( array $m ): string {
-            if ( strlen( (string) preg_replace( '/\D/', '', $m[0] ) ) < 7 || 1 === preg_match( self::DATE_RE, $m[0] ) ) {
-                return $m[0];
-            }
-            return self::mask_phone( $m[0] );
-        }, $text );
+        $text = preg_replace_callback( self::RUN_RE, static fn( array $m ): string => self::mask_run( $m[0] ), $text );
         return null === $text ? self::HIDDEN : $text;
+    }
+
+    /**
+     * One digit run: dates, year ranges and times stay readable; every other stretch (split
+     * again at a stray colon) is masked by mask_groups(). Privacy wins over readability here
+     * (Ruling FI): a price list is masked rather than a phone inside it left readable.
+     */
+    private static function mask_run( string $run ): string {
+        if ( self::digit_count( $run ) < 7 ) {
+            return $run;
+        }
+        $out = '';
+        $pos = 0;
+        if ( preg_match_all( self::KEEP_RE, $run, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL ) ) {
+            foreach ( $found as $m ) {
+                if ( ! self::keep_match( $m ) ) {
+                    continue;
+                }
+                $out .= self::mask_stretch( substr( $run, $pos, $m[0][1] - $pos ) ) . $m[0][0];
+                $pos  = $m[0][1] + strlen( $m[0][0] );
+            }
+        }
+        return $out . self::mask_stretch( substr( $run, $pos ) );
+    }
+
+    /** Whether a KEEP_RE match is a real date, year range or time. */
+    private static function keep_match( array $m ): bool {
+        $n    = static fn( int $i ): int => (int) ( $m[ $i ][0] ?? 0 );
+        $year = static fn( int $y ): bool => $y >= 1900 && $y <= 2100;
+        if ( null !== ( $m[1][0] ?? null ) ) {          // 2026-12-09
+            return $year( $n( 1 ) ) && $n( 3 ) >= 1 && $n( 3 ) <= 12 && $n( 4 ) >= 1 && $n( 4 ) <= 31;
+        }
+        if ( null !== ( $m[5][0] ?? null ) ) {          // 09.12.2026 or 12/09/2026
+            return $year( $n( 8 ) ) && min( $n( 5 ), $n( 7 ) ) >= 1 && max( $n( 5 ), $n( 7 ) ) <= 31 && min( $n( 5 ), $n( 7 ) ) <= 12;
+        }
+        if ( null !== ( $m[9][0] ?? null ) ) {          // 2025-2026
+            return $n( 10 ) >= $n( 9 );
+        }
+        return $n( 11 ) <= 24;                          // 10:30
+    }
+
+    /** A stretch between kept parts; a colon left in it is not a time, so it splits. */
+    private static function mask_stretch( string $stretch ): string {
+        if ( self::digit_count( $stretch ) < 7 ) {
+            return $stretch;
+        }
+        return implode( ':', array_map( [ __CLASS__, 'mask_groups' ], explode( ':', $stretch ) ) );
+    }
+
+    /**
+     * Mask back-to-back windows of up to WINDOW_GROUPS digit groups; a last window under 7
+     * digits joins the one before it, so no 3-6 digit phone fragment is left at an edge. Each
+     * window shows seven asterisks and its last two digits; the separators between windows and
+     * around the stretch stay, a leading + or ( goes with the first window.
+     */
+    private static function mask_groups( string $piece ): string {
+        $parts = preg_split( '/(\p{Nd}+)/u', $piece, -1, PREG_SPLIT_DELIM_CAPTURE );
+        if ( ! is_array( $parts ) ) {
+            return self::HIDDEN;
+        }
+        $groups = intdiv( count( $parts ) - 1, 2 );    // parts: sep, group, sep, group, …, sep
+        $counts = [];
+        for ( $i = 0; $i < $groups; $i++ ) {
+            $counts[ $i ] = self::digit_count( $parts[ 2 * $i + 1 ] );
+        }
+        if ( array_sum( $counts ) < 7 ) {
+            return $piece;
+        }
+        $windows = array_chunk( array_keys( $counts ), self::WINDOW_GROUPS );
+        $last    = count( $windows ) - 1;
+        if ( $last > 0 && array_sum( array_intersect_key( $counts, array_flip( $windows[ $last ] ) ) ) < 7 ) {
+            $windows[ $last - 1 ] = array_merge( $windows[ $last - 1 ], array_pop( $windows ) );
+        }
+        $out = '';
+        foreach ( $windows as $k => $window ) {
+            $sep     = $parts[ 2 * $window[0] ];
+            $out    .= 0 === $k ? rtrim( $sep, '+(' ) : $sep;
+            $digits  = '';
+            foreach ( $window as $i ) {
+                $digits .= $parts[ 2 * $i + 1 ];
+            }
+            $out .= self::mask_phone( $digits );
+        }
+        return $out . $parts[ 2 * $groups ];
+    }
+
+    private static function digit_count( string $text ): int {
+        return (int) preg_match_all( '/\p{Nd}/u', $text );
     }
 
     private static function mask_value( mixed $value, string $kind ): mixed {
@@ -141,9 +232,10 @@ class Cowboy_MCP_Privacy {
         return self::first_char( substr( $email, 0, $at ) ) . '***' . substr( $email, $at );
     }
 
-    /** Seven asterisks and the last two digits, whatever the length. */
+    /** Seven asterisks and the last two digits (as written, Unicode digits too), whatever the length. */
     private static function mask_phone( string $phone ): string {
-        return '*******' . substr( (string) preg_replace( '/\D/', '', $phone ), -2 );
+        preg_match_all( '/\p{Nd}/u', $phone, $m );
+        return '*******' . implode( '', array_slice( $m[0], -2 ) );
     }
 
     /** Initials: "Jane Mary Smith" -> "J. M. S.". */
