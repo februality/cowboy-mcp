@@ -266,6 +266,9 @@ class Cowboy_MCP_Resources {
         if ( $content === null ) {
             return new WP_Error( 'resource_not_found', "Unknown resource: {$uri}", [ 'code' => -32602 ] );
         }
+        if ( is_wp_error( $content ) ) {
+            return new WP_Error( $content->get_error_code(), $content->get_error_message(), [ 'code' => -32603 ] );
+        }
 
         $text = is_string( $content ) ? $content : wp_json_encode( $content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
 
@@ -656,8 +659,13 @@ class Cowboy_MCP_Resources {
     /* ── Single-resource implementations (template-backed) ── */
 
     private static function resource_single_post( int $id ) {
-        $post = get_post( $id );
+        $post = $id > 0 ? get_post( $id ) : null; // get_post( 0 ) is the global post
         if ( ! $post ) return null;
+        // "Mask personal details": form submissions are read through the forms tools only.
+        $refused = Cowboy_MCP_Privacy::refuse_post( $post );
+        if ( $refused ) {
+            return $refused;
+        }
         // Drafts-only connections read the draft copy of a live post, flagged.
         $draft_copy = null;
         if ( class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ) {

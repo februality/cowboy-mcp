@@ -49,9 +49,106 @@ class Cowboy_MCP_Privacy {
     private const EMAIL_RE = '/[\p{L}\p{N}._%+\-][\p{L}\p{N}._%+\-\']{0,63}@[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?){0,9}/u';
 
     /** Whether the owner turned masking on. Read fresh each call: only wp-admin writes it. */
+    /** Post types that hold form submissions or contacts: generic post tools leave them alone while masking is on. */
+    const SUBMISSION_POST_TYPES = [ 'flamingo_inbound', 'flamingo_contact', 'nf_sub' ];
+
+    /** Arguments that name one post by id, on any built-in tool (all of them mean a WordPress post id). */
+    private const POST_ID_ARGS = [ 'post_id', 'post_parent', 'source_post_id', 'revision_id', 'compare_to' ];
+
     public static function enabled(): bool {
         $settings = get_option( 'cowboy_mcp_settings', [] );
         return is_array( $settings ) && ! empty( $settings['mask_personal_data'] );
+    }
+
+    /**
+     * While masking is on, the refusal for a submission post (by id or WP_Post; a revision counts
+     * as its parent) or a submission post type (by name); null when it may be read or written.
+     */
+    public static function refuse_post( int|WP_Post|string $post_or_type ): ?WP_Error {
+        if ( ! self::enabled() ) {
+            return null;
+        }
+        if ( is_string( $post_or_type ) ) {
+            return match ( $post_or_type ) {
+                'flamingo_inbound' => new WP_Error( 'submission_post', 'Posts of type flamingo_inbound are Flamingo messages (form submissions). List them with wp_forms_list_entries (provider: cf7).' ),
+                'nf_sub'           => new WP_Error( 'submission_post', 'Posts of type nf_sub are Ninja Forms entries (form submissions). List them with wp_forms_list_entries (provider: ninja-forms).' ),
+                'flamingo_contact' => new WP_Error( 'submission_post', "Posts of type flamingo_contact are Flamingo address-book contacts; they aren't available while personal details are masked." ),
+                default            => null,
+            };
+        }
+        $post = $post_or_type instanceof WP_Post ? $post_or_type : ( $post_or_type > 0 ? get_post( $post_or_type ) : null ); // get_post( 0 ) is the global post
+        if ( $post instanceof WP_Post && 'revision' === $post->post_type && $post->post_parent > 0 ) {
+            $post = get_post( (int) $post->post_parent );
+        }
+        if ( ! $post instanceof WP_Post ) {
+            return null;
+        }
+        $id = (int) $post->ID;
+        return match ( $post->post_type ) {
+            'flamingo_inbound' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo message (form submission). Read it with wp_forms_get_entry (provider: cf7, entry_id: {$id})." ),
+            'nf_sub'           => new WP_Error( 'submission_post', "Post {$id} is a Ninja Forms entry (form submission). Read it with wp_forms_get_entry (provider: ninja-forms, entry_id: {$id})." ),
+            'flamingo_contact' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo address-book contact; it isn't available while personal details are masked." ),
+            default            => null,
+        };
+    }
+
+    /**
+     * call_tool()'s check, before any preview: while masking is on, a built-in tool may not name a
+     * submission post (by id, as a parent, a revision or a layout source) or a submission post type.
+     * A list of post types (wp_seo_audit) loses the submission types instead, unless nothing else is
+     * left. Inbound abilities (names with a slash) are another plugin's; their arguments mean what that
+     * plugin says, so they are left to it.
+     *
+     * @return array|WP_Error The arguments, possibly with submission types taken out of a post type list.
+     */
+    public static function gate( string $tool, array $args ): array|WP_Error {
+        if ( str_contains( $tool, '/' ) || ! self::enabled() ) {
+            return $args;
+        }
+        $ids = [];
+        foreach ( self::POST_ID_ARGS as $key ) {
+            $ids[] = $args[ $key ] ?? null;
+        }
+        // ACF names its target as "123", 123 or "post_123" (users, terms and options are other strings).
+        if ( str_starts_with( $tool, 'wp_acf_' ) && isset( $args['object_id'] ) && is_scalar( $args['object_id'] ) ) {
+            $ids[] = preg_replace( '/\Apost_(?=\d)/', '', (string) $args['object_id'] );
+        }
+        foreach ( $ids as $id ) {
+            // Judged as the handlers read it: an (int) cast ("812abc" and 812.0 are post 812).
+            if ( null === $id || is_object( $id ) || is_bool( $id ) ) {
+                continue;
+            }
+            $refused = self::refuse_post( (int) $id );
+            if ( $refused ) {
+                return $refused;
+            }
+        }
+        $type = $args['post_type'] ?? null;
+        if ( is_string( $type ) ) {
+            $refused = self::refuse_post( self::type_key( $type ) );
+            return $refused ?? $args;
+        }
+        if ( is_array( $type ) ) {
+            $keys = array_map( static fn( $t ): string => is_scalar( $t ) ? self::type_key( (string) $t ) : '', $type );
+            $kept = array_values( array_filter( $type, static fn( $t, $i ): bool => ! in_array( $keys[ $i ], self::SUBMISSION_POST_TYPES, true ), ARRAY_FILTER_USE_BOTH ) );
+            if ( count( $kept ) !== count( $type ) ) {
+                if ( [] === $kept ) {
+                    return self::refuse_post( (string) current( array_intersect( $keys, self::SUBMISSION_POST_TYPES ) ) );
+                }
+                $args['post_type'] = $kept;
+            }
+        }
+        return $args;
+    }
+
+    /** A post type name as the handlers' sanitize_key() and the accent- and case-blind post_type column see it. */
+    private static function type_key( string $type ): string {
+        return sanitize_key( remove_accents( $type ) );
+    }
+
+    /** While masking is on, $types without the submission post types (for list queries); otherwise unchanged. */
+    public static function listable_post_types( array $types ): array {
+        return self::enabled() ? array_values( array_diff( $types, self::SUBMISSION_POST_TYPES ) ) : $types;
     }
 
     /**

@@ -79,8 +79,8 @@ foreach ( wp_get_abilities() as $cowboy_mcp_ability ) {
     if ( in_array( $cowboy_mcp_name, [ 'angie/execute-ability' ], true ) ) {
         continue;
     }
-    // A built-in domain covers this ability with undoable tools (e.g. SiteOrigin layouts).
-    if ( in_array( $cowboy_mcp_name, $cowboy_mcp_superseded, true ) ) {
+    // A built-in domain covers this ability (e.g. SiteOrigin layouts, form entries), or masking hides it.
+    if ( Cowboy_MCP_Tools::ability_superseded( $cowboy_mcp_name, $cowboy_mcp_superseded ) ) {
         continue;
     }
     $cowboy_mcp_meta = (array) $cowboy_mcp_ability->get_meta();

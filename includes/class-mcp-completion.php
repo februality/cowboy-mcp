@@ -107,14 +107,11 @@ class Cowboy_MCP_Completion {
     private static function get_recent_post_ids( string $prefix ): array {
         global $wpdb;
         $like = $wpdb->esc_like( $prefix ) . '%';
-        return $wpdb->get_col( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-            "SELECT ID FROM {$wpdb->posts}
-             WHERE post_status != 'auto-draft'
-               AND CAST(ID AS CHAR) LIKE %s
-             ORDER BY post_date DESC
-             LIMIT 100",
-            $like
-        ) ) ?: [];
+        // "Mask personal details": wordpress://posts/{id} refuses form submissions, so they aren't offered.
+        $hidden = Cowboy_MCP_Privacy::enabled() ? Cowboy_MCP_Privacy::SUBMISSION_POST_TYPES : [ '' ];
+        $in     = implode( ',', array_fill( 0, count( $hidden ), '%s' ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a run of %s placeholders, one per type.
+        return $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_status != 'auto-draft' AND post_type NOT IN ({$in}) AND CAST(ID AS CHAR) LIKE %s ORDER BY post_date DESC LIMIT 100", ...array_merge( $hidden, [ $like ] ) ) ) ?: [];
     }
 
     private static function get_user_ids( string $prefix ): array {

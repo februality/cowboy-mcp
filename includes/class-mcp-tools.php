@@ -429,6 +429,15 @@ class Cowboy_MCP_Tools {
             }
         }
 
+        // "Mask personal details": form submissions are read through the forms tools only, so
+        // no built-in tool may name a submission post or post type (judged before any preview).
+        $privacy = Cowboy_MCP_Privacy::gate( $name, $args );
+        if ( is_wp_error( $privacy ) ) {
+            $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+            return self::tool_error_result( $name, $privacy, $log_id );
+        }
+        $args = $privacy;
+
         // The dry-run and safe-mode previews bypass the handler's validation.
         // A refusal is a tool error, audited like one from the handler; one that names a
         // JSON-RPC code (wp_search_replace: -32602) stays a protocol error.
@@ -1381,12 +1390,34 @@ class Cowboy_MCP_Tools {
         return ! $status->needs_installing() && ! ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() );
     }
 
-    /** Abilities a built-in domain replaces with undoable tools; skipped by the inbound bridge while that domain is available. */
+    /**
+     * Abilities a built-in domain replaces (with undoable tools, or with reads that never return raw
+     * personal data or secrets); skipped by the inbound bridge while that domain is available.
+     */
     private const SUPERSEDED_ABILITIES = [
         'siteorigin/tools-siteorigin.php' => [ 'siteorigin-panels/layout-get', 'siteorigin-panels/layout-update' ],
+        'forms/tools-forms.php'           => [
+            'ninjaforms/get-submissions', 'ninjaforms/get-submission', 'ninjaforms/get-submission-fields',
+            'gravityforms/entries-get', 'gravityforms/entries-search', 'gravityforms/entries-count',
+            'fluentform/list-submissions', 'fluentform/get-submission',
+        ],
+        'core/email.php'                  => [
+            'wp-mail-smtp/get-debug-events', 'easy-wp-smtp/get-debug-events',
+            'wp-mail-smtp/list-email-logs', 'wp-mail-smtp/get-email-log',
+        ],
     ];
 
-    /** @return string[] Ability names the inbound bridge must not wrap on this request. */
+    /**
+     * Abilities skipped while "Mask personal details" is on: they hand stored form entries out raw
+     * (or mail one to any address). An entry starting with # is a pattern (WPForms 2.x names unverified).
+     */
+    private const MASKED_MODE_ABILITIES = [
+        'ninjaforms/export-submissions', 'ninjaforms/process-submission',
+        'wpforms/get-entry-summaries', 'wpforms/get-entry', 'wpforms/search-entries',
+        '#^wpforms/.*entr#',
+    ];
+
+    /** @return string[] Ability names (or #patterns#) the inbound bridge must not wrap on this request. */
     public static function superseded_abilities(): array {
         $out = [];
         foreach ( self::SUPERSEDED_ABILITIES as $file => $names ) {
@@ -1394,7 +1425,20 @@ class Cowboy_MCP_Tools {
                 $out = array_merge( $out, $names );
             }
         }
+        if ( Cowboy_MCP_Privacy::enabled() ) {
+            $out = array_merge( $out, self::MASKED_MODE_ABILITIES );
+        }
         return $out;
+    }
+
+    /** Whether an ability name is on a superseded_abilities() list (exact names, or #patterns#). */
+    public static function ability_superseded( string $name, array $list ): bool {
+        foreach ( $list as $entry ) {
+            if ( str_starts_with( $entry, '#' ) ? 1 === preg_match( $entry, $name ) : $entry === $name ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

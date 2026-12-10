@@ -234,8 +234,13 @@ return [
             $per_page = min( max( (int) ( $a['per_page'] ?? 20 ), 1 ), 100 );
             $page     = max( (int) ( $a['page'] ?? 1 ), 1 );
 
+            $post_type = sanitize_key( $a['post_type'] ?? 'post' );
+            if ( 'any' === $post_type && Cowboy_MCP_Privacy::enabled() ) {
+                // WP_Query's own "any" (searchable types), minus form submissions while masking is on.
+                $post_type = Cowboy_MCP_Privacy::listable_post_types( get_post_types( [ 'exclude_from_search' => false ] ) );
+            }
             $query_args = [
-                'post_type'      => sanitize_key( $a['post_type'] ?? 'post' ),
+                'post_type'      => $post_type,
                 'post_status'    => sanitize_key( $a['status'] ?? 'any' ),
                 'posts_per_page' => $per_page,
                 'paged'          => $page,
