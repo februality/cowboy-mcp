@@ -132,6 +132,22 @@ class Cowboy_MCP_Privacy {
         return in_array( $post_type, self::SENT_MAIL_POST_TYPES, true ) ? self::HIDDEN_SENT_MAIL : self::HIDDEN_SUBMISSION;
     }
 
+    /** The hidden text for a gated post by id (a revision counts as its parent; a post deleted since reads as a form submission). */
+    public static function hidden_text_for_post( int $id ): string {
+        $post = self::resolve_post( $id );
+        return self::hidden_text( null === $post ? null : $post->post_type );
+    }
+
+    /** The hidden text for a menu item that menu_item_is_submission() flagged: by its target's type, else by `object`. */
+    public static function menu_item_hidden_text( array $item ): string {
+        $id   = $item['object_id'] ?? 0;
+        $post = ( is_scalar( $id ) || is_array( $id ) ) ? self::resolve_post( (int) $id ) : null;
+        if ( null !== $post && in_array( $post->post_type, self::GATED_POST_TYPES, true ) ) {
+            return self::hidden_text( $post->post_type );   // WordPress titles a post item from its target
+        }
+        return self::hidden_text( is_scalar( $item['object'] ?? null ) ? self::type_key( (string) $item['object'] ) : null );
+    }
+
     /**
      * Whether a menu item (tool tree, journal snapshot or nav-menu shape: type, object, object_id) points
      * at a submission. WordPress titles a post item from the post object_id names, whatever object says.
@@ -148,9 +164,10 @@ class Cowboy_MCP_Privacy {
     }
 
     /**
-     * wp_list_changes rows, with masking on: a form submission's journaled state (posts, menu items
-     * pointing at one, search-and-replace rows of one or of a post since deleted) is replaced with HIDDEN_SUBMISSION, and its
-     * label (the post title) too. The journal itself keeps the true values, so undo still restores them.
+     * wp_list_changes rows, with masking on: a gated post's journaled state (a form submission or a
+     * sent email: posts, menu items pointing at one, search-and-replace rows of one or of a post since
+     * deleted) is replaced with its hidden text (hidden_text(): HIDDEN_SUBMISSION or HIDDEN_SENT_MAIL),
+     * and its label (the post title) too. The journal itself keeps the true values, so undo still restores them.
      */
     public static function journal_rows( array $rows ): array {
         if ( ! self::enabled() ) {
@@ -174,7 +191,7 @@ class Cowboy_MCP_Privacy {
             } elseif ( 'menu' === $type && is_array( $state['items'] ?? null ) ) {
                 foreach ( $state['items'] as $i => $item ) {
                     if ( is_array( $item ) && self::menu_item_is_submission( $item ) ) {
-                        $row['before_state']['items'][ $i ]['title'] = self::HIDDEN_SUBMISSION;
+                        $row['before_state']['items'][ $i ]['title'] = self::menu_item_hidden_text( $item );
                     }
                 }
             } elseif ( 'db_rows' === $type && is_array( $state['rows'] ?? null ) ) {
@@ -182,9 +199,10 @@ class Cowboy_MCP_Privacy {
                     // A row of a post deleted since is hidden too: nothing left says it wasn't a submission.
                     $pk = (int) ( $r['pk_val'] ?? 0 );
                     if ( is_array( $r ) && ( $r['table'] ?? '' ) === $wpdb->posts && ( $pk < 1 || ! get_post( $pk ) || self::is_submission_post( $pk ) ) ) {
+                        $hidden = self::hidden_text_for_post( $pk );
                         foreach ( [ 'old', 'new' ] as $col ) {
                             if ( array_key_exists( $col, $r ) ) {
-                                $row['before_state']['rows'][ $i ][ $col ] = self::HIDDEN_SUBMISSION;
+                                $row['before_state']['rows'][ $i ][ $col ] = $hidden;
                             }
                         }
                     }

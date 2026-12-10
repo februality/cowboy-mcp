@@ -27,9 +27,10 @@ const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only 
 
 /**
  * Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP when the
- * debug-events table is missing; FluentSMTP with FLUENTMAIL_LOG_OFF or its table missing (failed
- * sends are logged whatever `log_emails` says); Post SMTP with logging off, in No Action mode or
- * with its table missing.
+ * debug-events table is missing; FluentSMTP with FLUENTMAIL_LOG_OFF or no connection (failed
+ * sends are logged whatever `log_emails` says); Post SMTP with logging off or in No Action mode.
+ * A FluentSMTP or Post SMTP log table missing while logging is on gets
+ * cowboy_mcp_email_reactivate_table() instead.
  */
 const COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING = "Logging is off, so failures aren't recorded";
 
@@ -863,8 +864,8 @@ function cowboy_mcp_email_oauth_expired( int $expiry, string $label ): string {
 }
 
 /**
- * The log tool's refusal while a plugin's log table is gone and the plugin's activation code is
- * what creates it (FluentSMTP: Activator::handle() runs FluentMailDBMigrator, EmailLogs::migrate()
+ * The log tool's refusal, and health's warning while logging is on, when a plugin's log table is
+ * gone and the plugin's activation code is what creates it (FluentSMTP: Activator::handle() runs FluentMailDBMigrator, EmailLogs::migrate()
  * creates the table when SHOW TABLES misses it, includes/Activator.php:9, database/migrations/
  * EmailLogs.php:20-41; Post SMTP: on_activation() → PostmanInstaller::activatePostman() installs
  * the tables when either is missing, Postman/Postman.php:290-297, PostmanInstaller.php:58-62).
@@ -1064,7 +1065,9 @@ function cowboy_mcp_email_fluent_health(): array {
         $warnings[] = "From address domain differs from the site's domain";
     }
     $warnings = array_merge( $warnings, array_values( array_unique( $oauth ) ) );
-    if ( 'none' === $records ) {
+    if ( ! $log_off && ! $table ) {
+        $warnings[] = cowboy_mcp_email_reactivate_table( 'FluentSMTP' );   // logging is on; the table is gone
+    } elseif ( 'none' === $records ) {
         $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
     }
 
@@ -1341,7 +1344,9 @@ function cowboy_mcp_email_postsmtp_health(): array {
     if ( null !== $oauth ) {
         $warnings[] = $oauth;
     }
-    if ( 'none' === $records ) {
+    if ( 'missing' === $store && $logging && 'ignore' !== $mode ) {
+        $warnings[] = cowboy_mcp_email_reactivate_table( 'Post SMTP' );   // logging is on; the table is gone
+    } elseif ( 'none' === $records ) {
         $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
     }
 
@@ -1472,7 +1477,6 @@ function cowboy_mcp_email_postsmtp_log( array $q ): array|WP_Error {
         $from    = $wpdb->prepare( ' FROM %i WHERE ', $wpdb->prefix . 'post_smtp_logs' );
         $where[] = '1 = 1';
         $sent  = "success IN ('1', 'Sent ( ** Fallback ** )')";
-        $queue = "success = 'In Queue'";
         // Bounds in the column's own terms: the local wall clock read as if it were UTC.
         $since = null === $q['since'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['since'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
         $until = null === $q['until'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['until'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
@@ -1487,7 +1491,7 @@ function cowboy_mcp_email_postsmtp_log( array $q ): array|WP_Error {
     } elseif ( 'failed' === $q['status'] ) {
         $where[] = '(' . ( $legacy ? 'ms.meta_value' : 'success' ) . " IS NULL OR NOT ($sent))";
         if ( ! $legacy ) {
-            $where[] = "NOT ($queue)";   // Pro's queue (the vendor's own failed filter leaves it out, class-psd-rest-api.php:321)
+            $where[] = "NOT (success <=> 'In Queue')";   // NULL-safe: a NULL success stays a failure. Pro's queue (the vendor's own failed filter leaves it out, class-psd-rest-api.php:321)
         }
     }
     if ( null !== $since ) {
