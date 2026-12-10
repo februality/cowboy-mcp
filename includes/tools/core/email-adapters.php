@@ -8,6 +8,10 @@
  * Options, mailer or provider object (those decrypt secrets, and Gmail/Outlook ones refresh and
  * save OAuth tokens), so a read leaves every option and table as it was.
  *
+ * Adapters: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP. FluentSMTP and Post SMTP store
+ * site-local time; their dates are converted both ways. Every row passes cowboy_mcp_email_row(),
+ * which masks recipients, subjects and errors while "Mask personal details" is on.
+ *
  * Vendor facts (option keys, tables, columns, statuses, constants) are cited in
  * docs/superpowers/research/2026-12-08-smtp-source-research.md and 2026-12-08-paid-verification.md.
  */
@@ -21,7 +25,12 @@ const COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING = 'Sending through PHP mail(): ma
 
 const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only one sends';
 
-/** Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP only when the debug-events table is missing. */
+/**
+ * Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP when the
+ * debug-events table is missing; FluentSMTP with FLUENTMAIL_LOG_OFF or its table missing (failed
+ * sends are logged whatever `log_emails` says); Post SMTP with logging off, in No Action mode or
+ * with its table missing.
+ */
 const COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING = "Logging is off, so failures aren't recorded";
 
 /** Provider slug => adapter builder (returns null while the plugin is inactive). Order = output order. */
@@ -29,6 +38,8 @@ function cowboy_mcp_email_builders(): array {
     return [
         'wp-mail-smtp' => 'cowboy_mcp_email_wpms_adapter',
         'easy-wp-smtp' => 'cowboy_mcp_email_ews_adapter',
+        'fluent-smtp'  => 'cowboy_mcp_email_fluent_adapter',
+        'post-smtp'    => 'cowboy_mcp_email_postsmtp_adapter',
     ];
 }
 
@@ -95,14 +106,16 @@ function cowboy_mcp_email_is_transcript_line( string $line ): bool {
 }
 
 /**
- * Error text safe to show: secrets scrubbed; the debug transcript cut at its first line (see
+ * Error text safe to show: HTML entities decoded (the vendors store esc_html()'d or
+ * sanitize_text_field()'d text, e.g. WP Mail SMTP Pro's blocked reason, FluentSMTP's response,
+ * Post SMTP's status); secrets scrubbed; the debug transcript cut at its first line (see
  * COWBOY_MCP_EMAIL_TRANSCRIPT_STARTS), together with the marker line just before it when that
  * line is marker-shaped (a short label ending in one colon, e.g. "Débogage SMTP :"); an AUTH
  * command (AUTH LOGIN, AUTH PLAIN <credentials>, …) and everything after it go; lines of pure
  * base64 (12+ chars) dropped; capped at 2,000 chars.
  */
 function cowboy_mcp_email_clean_error( string $text ): string {
-    $text = Cowboy_MCP_Security::scrub_secrets( $text );
+    $text = Cowboy_MCP_Security::scrub_secrets( html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
     $keep = [];
     foreach ( preg_split( '/\r\n|\r|\n/', $text ) as $line ) {
         $trim = trim( $line );
@@ -139,19 +152,22 @@ function cowboy_mcp_email_iso_date( string|int|null $utc ): ?string {
 /**
  * The one shape every log row takes (wp_email_list_log rows and last_failure come from here):
  * {source, id, at, status: sent|failed|waiting|delivered|blocked, to: string[]|null,
- * subject: ?string, mailer: ?string, error: ?string}. Error text is cleaned here.
+ * subject: ?string, mailer: ?string, error: ?string}. Error text is cleaned here, and while
+ * "Mask personal details" is on the recipients are masked as emails and the subject and error
+ * as free text (addresses and phone numbers inside them), for every adapter alike.
  */
 function cowboy_mcp_email_row( string $source, string $id, string|int|null $at_utc, string $status, ?array $to, ?string $subject, ?string $mailer, ?string $error ): array {
     $error = null === $error ? '' : cowboy_mcp_email_clean_error( $error );
+    $to    = null === $to ? null : array_values( array_filter( array_map( static fn( $a ) => is_scalar( $a ) ? trim( (string) $a ) : '', $to ), 'strlen' ) );
     return [
         'source'  => $source,
         'id'      => $id,
         'at'      => cowboy_mcp_email_iso_date( $at_utc ),
         'status'  => $status,
-        'to'      => null === $to ? null : array_values( array_filter( array_map( static fn( $a ) => is_scalar( $a ) ? trim( (string) $a ) : '', $to ), 'strlen' ) ),
-        'subject' => null === $subject || '' === $subject ? null : $subject,
+        'to'      => null === $to ? null : Cowboy_MCP_Privacy::mask( $to, 'email' ),
+        'subject' => null === $subject || '' === $subject ? null : Cowboy_MCP_Privacy::mask( $subject, 'free_text' ),
         'mailer'  => null === $mailer || '' === $mailer ? null : $mailer,
-        'error'   => '' === $error ? null : $error,
+        'error'   => '' === $error ? null : Cowboy_MCP_Privacy::mask( $error, 'free_text' ),
     ];
 }
 
@@ -729,13 +745,10 @@ function cowboy_mcp_email_wpms_log_row( array $cfg, array $row ): array {
 
 /**
  * A Pro log row's error: failed rows and blocked rows (the reason). Pro stores the blocked reason
- * through esc_html__() (src/Pro/Emails/Logs/Logs.php:1226), so it is decoded to plain text first.
+ * through esc_html__() (src/Pro/Emails/Logs/Logs.php:1226); clean_error() decodes it.
  */
 function cowboy_mcp_email_wpms_log_error( string $status, mixed $text ): ?string {
-    if ( ! is_scalar( $text ) || ! in_array( $status, [ 'failed', 'blocked' ], true ) ) {
-        return null;
-    }
-    return 'blocked' === $status ? html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : (string) $text;
+    return is_scalar( $text ) && in_array( $status, [ 'failed', 'blocked' ], true ) ? (string) $text : null;
 }
 
 /** wp_email_list_log for one plugin of the WP Mail SMTP family: Pro's email log, else the error events. */
@@ -793,6 +806,695 @@ function cowboy_mcp_email_wpms_log( array $cfg, array $q ): array|WP_Error {
         $emails[] = 'email_log' === $source['kind'] ? cowboy_mcp_email_wpms_log_row( $cfg, $row ) : cowboy_mcp_email_wpms_event_row( $cfg, $row );
     }
     return [ 'emails' => $emails, 'total' => $total ];
+}
+
+/* ================================================================
+ *  Helpers for plugins that store site-local time (FluentSMTP, Post SMTP)
+ * ================================================================ */
+
+/** A site-local 'Y-m-d H:i:s' as UTC 'Y-m-d H:i:s'; null when empty or unreadable. */
+function cowboy_mcp_email_local_to_utc( ?string $local ): ?string {
+    if ( null === $local || '' === trim( $local ) ) {
+        return null;
+    }
+    try {
+        $date = new DateTimeImmutable( $local, wp_timezone() );
+    } catch ( \Exception $e ) {
+        return null;
+    }
+    return $date->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+}
+
+/** A UTC 'Y-m-d H:i:s' bound (from date_bounds()) as site-local wall-clock time; null passes through. */
+function cowboy_mcp_email_utc_to_local( ?string $utc ): ?string {
+    if ( null === $utc ) {
+        return null;
+    }
+    return ( new DateTimeImmutable( $utc, new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
+}
+
+/** The email addresses in a stored recipient value (a comma list, "Name <a@b>" items, a clipped blob). */
+function cowboy_mcp_email_addresses( mixed $raw ): array {
+    $text = is_array( $raw ) ? implode( ',', array_filter( $raw, 'is_scalar' ) ) : ( is_scalar( $raw ) ? (string) $raw : '' );
+    preg_match_all( '/[^\s<>,;"\'()]+@[^\s<>,;"\'()]+/u', $text, $m );
+    return array_values( array_unique( $m[0] ) );
+}
+
+/**
+ * A PHP-serialized vendor value read without objects: anything that names a class is refused
+ * (as FluentSMTP's own Logger does, app/Models/Logger.php:376-386) and so is a broken blob.
+ */
+function cowboy_mcp_email_unserialize( mixed $raw ): mixed {
+    if ( ! is_string( $raw ) || ! is_serialized( $raw ) || preg_match( '/(?:^|[;{])[OC]:\d+:/', $raw ) ) {
+        return null;
+    }
+    $prev = set_error_handler( static fn(): bool => true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- a clipped blob raises a notice; it reads as null.
+    try {
+        $value = unserialize( $raw, [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- vendor log column; classes refused above and here.
+    } finally {
+        set_error_handler( $prev ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- restores the caller's handler.
+    }
+    return false === $value && 'b:0;' !== $raw ? null : $value;
+}
+
+/** The OAuth expiry warning text (one wording for every plugin). */
+function cowboy_mcp_email_oauth_expired( int $expiry, string $label ): string {
+    return sprintf( 'OAuth connection expired on %s; reconnect in %s', wp_date( 'Y-m-d', $expiry ), $label );
+}
+
+/**
+ * The log tool's refusal while a plugin's log table is gone and the plugin's activation code is
+ * what creates it (FluentSMTP: Activator::handle() runs FluentMailDBMigrator, EmailLogs::migrate()
+ * creates the table when SHOW TABLES misses it, includes/Activator.php:9, database/migrations/
+ * EmailLogs.php:20-41; Post SMTP: on_activation() → PostmanInstaller::activatePostman() installs
+ * the tables when either is missing, Postman/Postman.php:290-297, PostmanInstaller.php:58-62).
+ */
+function cowboy_mcp_email_reactivate_table( string $label ): string {
+    return sprintf( "%1\$s's log table is missing, so failures aren't recorded; deactivating and reactivating %1\$s recreates it.", $label );
+}
+
+/** [ newest failure row|null, failures in the last 7 days|null ] from an adapter's own log function. */
+function cowboy_mcp_email_failures_via_log( callable $log, bool $counting ): array {
+    $base   = [ 'status' => 'failed', 'until' => null, 'search' => null, 'page' => 1, 'per_page' => 1 ];
+    $newest = $log( [ 'since' => null ] + $base );
+    $last   = is_array( $newest ) && ! empty( $newest['emails'] ) ? $newest['emails'][0] : null;
+    if ( ! $counting ) {
+        return [ $last, null ];
+    }
+    $week = $log( [ 'since' => gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS ) ] + $base );
+    return [ $last, is_array( $week ) ? (int) $week['total'] : null ];
+}
+
+/* ================================================================
+ *  FluentSMTP
+ * ================================================================ */
+
+/** Provider slug => title (app/Services/Mailer/Providers/config.php 'title'; slugs app/Bindings.php:5-19). */
+function cowboy_mcp_email_fluent_labels(): array {
+    return [
+        'none'        => 'No connection: PHP mail()',
+        'default'     => 'PHP mail()',
+        'smtp'        => 'SMTP Server',
+        'ses'         => 'Amazon SES',
+        'mailgun'     => 'Mailgun',
+        'sendgrid'    => 'SendGrid',
+        'sendinblue'  => 'Sendinblue',
+        'sparkpost'   => 'SparkPost',
+        'pepipost'    => 'Netcore Email API, formerly Pepipost',
+        'postmark'    => 'Postmark',
+        'elasticmail' => 'Elastic Email',
+        'smtp2go'     => 'SMTP2GO',
+        'gmail'       => 'Gmail or Google Workspace',
+        'outlook'     => 'Outlook or Office 365',
+        'cloudflare'  => 'Cloudflare Email',
+        'tosend'      => 'toSend',
+    ];
+}
+
+/**
+ * What a connection needs, as field => the wp-config constant that replaces it when the
+ * connection's key_store is `wp_config` (null = always read from the stored field), mirroring each
+ * provider's validateProviderInformation() (Providers/<X>/ValidatorTrait.php; Gmail/Outlook
+ * Handler.php) plus the OAuth tokens the plugin needs to send (SecretMasker::WITHHELD_FIELDS).
+ */
+function cowboy_mcp_email_fluent_required( array $ps ): array {
+    $provider = (string) ( $ps['provider'] ?? '' );
+    $api      = [ 'sendgrid' => 'SENDGRID', 'sendinblue' => 'SENDINBLUE', 'sparkpost' => 'SPARKPOST', 'pepipost' => 'PEPIPOST', 'postmark' => 'POSTMARK', 'elasticmail' => 'ELASTICMAIL', 'smtp2go' => 'SMTP2GO', 'tosend' => 'TOSEND' ];
+    if ( isset( $api[ $provider ] ) ) {
+        return [ 'api_key' => 'FLUENTMAIL_' . $api[ $provider ] . '_API_KEY' ];
+    }
+    return match ( $provider ) {
+        'smtp'       => [ 'host' => null, 'port' => null ] + ( 'yes' === ( $ps['auth'] ?? '' ) ? [ 'username' => 'FLUENTMAIL_SMTP_USERNAME', 'password' => 'FLUENTMAIL_SMTP_PASSWORD' ] : [] ),
+        'ses'        => [ 'access_key' => 'FLUENTMAIL_AWS_ACCESS_KEY_ID', 'secret_key' => 'FLUENTMAIL_AWS_SECRET_ACCESS_KEY', 'region' => null ],
+        'mailgun'    => [ 'api_key' => 'FLUENTMAIL_MAILGUN_API_KEY', 'domain_name' => 'FLUENTMAIL_MAILGUN_DOMAIN' ],
+        'cloudflare' => [ 'api_key' => 'FLUENTMAIL_CLOUDFLARE_API_KEY', 'account_id' => 'FLUENTMAIL_CLOUDFLARE_ACCOUNT_ID' ],
+        'gmail'      => [ 'client_id' => 'FLUENTMAIL_GMAIL_CLIENT_ID', 'client_secret' => 'FLUENTMAIL_GMAIL_CLIENT_SECRET', 'access_token' => null, 'refresh_token' => null ],
+        'outlook'    => [ 'client_id' => 'FLUENTMAIL_OUTLOOK_CLIENT_ID', 'client_secret' => 'FLUENTMAIL_OUTLOOK_CLIENT_SECRET', 'access_token' => null, 'refresh_token' => null ],
+        default      => [],
+    };
+}
+
+/** Missing requirements of one connection, by field name or (key_store wp_config) constant name. Presence only. */
+function cowboy_mcp_email_fluent_missing( array $ps ): array {
+    $wp_config = 'wp_config' === ( $ps['key_store'] ?? 'db' );
+    $missing   = [];
+    foreach ( cowboy_mcp_email_fluent_required( $ps ) as $field => $const ) {
+        if ( $wp_config && null !== $const ) {
+            if ( ! defined( $const ) || ! constant( $const ) ) {
+                $missing[] = $const;
+            }
+            continue;
+        }
+        $value = $ps[ $field ] ?? '';
+        if ( is_string( $value ) ? '' === trim( $value ) : empty( $value ) ) {
+            $missing[] = $field;
+        }
+    }
+    return $missing;
+}
+
+/**
+ * Settings as stored (fluentmail-settings, read raw: fluentMailGetSettings() decrypts secrets):
+ * connections keyed md5(sender) => {title, provider_settings}, `misc` merged over the plugin's
+ * defaults (config.php:477-485) as Settings::getMisc() does, plus the raw misc.
+ */
+function cowboy_mcp_email_fluent_settings(): array {
+    $s     = get_option( 'fluentmail-settings', [] );
+    $s     = is_array( $s ) ? $s : [];
+    $conns = [];
+    foreach ( is_array( $s['connections'] ?? null ) ? $s['connections'] : [] as $key => $conn ) {
+        if ( is_array( $conn ) && is_array( $conn['provider_settings'] ?? null ) && [] !== $conn['provider_settings'] ) {
+            $conns[ (string) $key ] = $conn;
+        }
+    }
+    $raw  = is_array( $s['misc'] ?? null ) ? $s['misc'] : [];
+    $misc = array_merge(
+        [ 'log_emails' => 'yes', 'log_saved_interval_days' => '14', 'simulate_emails' => 'no', 'default_connection' => '', 'fallback_connection' => '' ],
+        array_filter( $raw, static fn( $v ): bool => null !== $v )
+    );
+    return [ $conns, $misc, $raw ];
+}
+
+/** The connection that sends: misc.default_connection when it exists, else the first (fluentMailDefaultConnection(), helpers.php:149-177). */
+function cowboy_mcp_email_fluent_default_key( array $conns, array $misc ): ?string {
+    $key = is_scalar( $misc['default_connection'] ?? null ) ? (string) $misc['default_connection'] : '';
+    if ( '' !== $key && isset( $conns[ $key ] ) ) {
+        return $key;
+    }
+    $first = array_key_first( $conns );
+    return null === $first ? null : (string) $first;
+}
+
+/** FluentSMTP, or null while inactive (FLUENTMAIL_PLUGIN_VERSION, boot.php:6). */
+function cowboy_mcp_email_fluent_adapter(): ?array {
+    if ( ! defined( 'FLUENTMAIL_PLUGIN_VERSION' ) ) {
+        return null;
+    }
+    return [
+        'label'   => 'FluentSMTP',
+        'version' => (string) FLUENTMAIL_PLUGIN_VERSION,
+        'health'  => static fn(): array => cowboy_mcp_email_fluent_health(),
+        'log'     => static fn( array $q ): array|WP_Error => cowboy_mcp_email_fluent_log( $q ),
+    ];
+}
+
+/**
+ * wp_email_health for FluentSMTP. Connections by title, provider and sender only; the stored
+ * connection health report (_fluentsmtp_connection_health, written by the plugin's daily check,
+ * ConnectionHealth.php:18-59) is read, never refreshed: checkAll() renews OAuth tokens and writes.
+ */
+function cowboy_mcp_email_fluent_health(): array {
+    [ $conns, $misc, $raw ] = cowboy_mcp_email_fluent_settings();
+    $labels   = cowboy_mcp_email_fluent_labels();
+    $default  = cowboy_mcp_email_fluent_default_key( $conns, $misc );
+    $fallback = is_scalar( $misc['fallback_connection'] ?? null ) && isset( $conns[ (string) $misc['fallback_connection'] ] ) ? (string) $misc['fallback_connection'] : null;
+    $ps       = null === $default ? null : $conns[ $default ]['provider_settings'];
+    $mailer   = null === $ps ? 'none' : sanitize_key( (string) ( $ps['provider'] ?? '' ) );
+    $missing  = null === $ps ? [ 'connection' ] : cowboy_mcp_email_fluent_missing( $ps );
+
+    // Without a connection FluentPHPMailer::send() hands the message to PHPMailer as is: PHP
+    // mail(), and no log row (FluentPHPMailer.php:23-39). Failed sends are logged whatever
+    // log_emails says, unless FLUENTMAIL_LOG_OFF (BaseHandler::shouldBeLogged(), :1046-1063).
+    $table   = cowboy_mcp_email_table_exists( 'fsmpt_email_logs' );
+    $log_off = defined( 'FLUENTMAIL_LOG_OFF' ) && FLUENTMAIL_LOG_OFF;
+    $records = match ( true ) {
+        ! $table, $log_off, null === $ps => 'none',
+        'yes' === $misc['log_emails']    => 'all',
+        default                          => 'errors_only',
+    };
+    $keep = is_numeric( $raw['log_saved_interval_days'] ?? null ) ? (int) $raw['log_saved_interval_days'] : 0;   // raw: unset or 0 = never pruned (SchedulerHandler::deleteOldEmails())
+    [ $last, $failures ] = $table ? cowboy_mcp_email_failures_via_log( 'cowboy_mcp_email_fluent_log', 'none' !== $records ) : [ null, null ];
+
+    $report = get_option( '_fluentsmtp_connection_health', [] );
+    $report = is_array( $report ) ? $report : [];
+    $list   = [];
+    $oauth  = [];
+    foreach ( $conns as $key => $conn ) {
+        $cps    = $conn['provider_settings'];
+        $health = is_array( $report[ $key ] ?? null ) ? $report[ $key ] : null;
+        $list[] = [
+            'name'         => is_scalar( $conn['title'] ?? null ) ? mb_substr( wp_strip_all_tags( (string) $conn['title'] ), 0, 200 ) : '',
+            'mailer'       => sanitize_key( (string) ( $cps['provider'] ?? '' ) ),
+            'sender_email' => is_scalar( $cps['sender_email'] ?? null ) ? (string) $cps['sender_email'] : null,
+            'default'      => $key === $default,
+            'fallback'     => $key === $fallback,
+            'health'       => null === $health ? null : [
+                'status'     => is_scalar( $health['status'] ?? null ) ? sanitize_key( (string) $health['status'] ) : null,
+                'message'    => is_scalar( $health['message'] ?? null ) && '' !== (string) $health['message'] ? Cowboy_MCP_Privacy::mask( cowboy_mcp_email_clean_error( (string) $health['message'] ), 'free_text' ) : null,
+                'checked_at' => is_scalar( $health['checked_at'] ?? null ) ? cowboy_mcp_email_iso_date( (string) $health['checked_at'] ) : null,
+            ],
+        ];
+        // The renew cron needs the refresh token (Gmail/Handler.php:228-245): without one an expired token stays expired.
+        $expiry = $cps['expire_stamp'] ?? null;
+        if ( in_array( $cps['provider'] ?? '', [ 'gmail', 'outlook' ], true ) && is_numeric( $expiry ) && (int) $expiry < time() && empty( $cps['refresh_token'] ) ) {
+            $oauth[] = cowboy_mcp_email_oauth_expired( (int) $expiry, 'FluentSMTP' );
+        }
+    }
+
+    $from_email = null === $ps || ! is_scalar( $ps['sender_email'] ?? null ) ? '' : trim( (string) $ps['sender_email'] );
+    $from_name  = null === $ps || ! is_scalar( $ps['sender_name'] ?? null ) ? '' : trim( (string) $ps['sender_name'] );
+    $warnings   = [];
+    if ( in_array( $mailer, [ 'none', 'default' ], true ) ) {
+        $warnings[] = sprintf( COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING, 'FluentSMTP' );
+    }
+    if ( 'yes' === ( $raw['simulate_emails'] ?? '' ) || ( defined( 'FLUENTMAIL_SIMULATE_EMAILS' ) && FLUENTMAIL_SIMULATE_EMAILS ) ) {
+        $warnings[] = 'FluentSMTP is set to simulate sending, so no email leaves the site';   // fluentMailGetProvider() returns the Simulator (helpers.php:216-221)
+    }
+    if ( cowboy_mcp_email_from_domain_differs( '' === $from_email ? null : $from_email ) ) {
+        $warnings[] = "From address domain differs from the site's domain";
+    }
+    $warnings = array_merge( $warnings, array_values( array_unique( $oauth ) ) );
+    if ( ! $table || $log_off ) {
+        $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
+    }
+
+    return [
+        'provider'        => 'fluent-smtp',
+        'version'         => (string) FLUENTMAIL_PLUGIN_VERSION,
+        'mailer'          => $mailer,
+        'mailer_label'    => $labels[ $mailer ] ?? $mailer,
+        'configured'      => [] === $missing,
+        'missing'         => $missing,
+        'from_email'      => '' === $from_email ? null : $from_email,
+        'from_name'       => '' === $from_name ? null : $from_name,
+        'force_from'      => [
+            'email' => null !== $ps && 'no' !== ( $ps['force_from_email'] ?? 'yes' ),
+            'name'  => null !== $ps && 'yes' === ( $ps['force_from_name'] ?? 'no' ),
+        ],
+        'mailer_settings' => null === $ps ? null : cowboy_mcp_email_fluent_mailer_settings( $ps ),
+        'connections'     => $list,
+        'php_mail'        => cowboy_mcp_email_php_mail(),
+        'log'             => [ 'source' => $table ? 'fsmpt_email_logs' : null, 'records' => $records, 'keeps_days' => $keep > 0 ? $keep : null ],
+        'last_failure'    => cowboy_mcp_email_failure( $last ),
+        'failures_7d'     => $failures,
+        'warnings'        => $warnings,
+    ];
+}
+
+/** Non-secret settings of a connection: SMTP host/port/encryption/auth, or an API provider's domain/region. */
+function cowboy_mcp_email_fluent_mailer_settings( array $ps ): ?array {
+    $provider = (string) ( $ps['provider'] ?? '' );
+    if ( 'smtp' === $provider ) {
+        return [
+            'host'       => is_scalar( $ps['host'] ?? null ) ? (string) $ps['host'] : '',
+            'port'       => is_numeric( $ps['port'] ?? null ) ? (int) $ps['port'] : null,
+            'encryption' => is_scalar( $ps['encryption'] ?? null ) && '' !== (string) $ps['encryption'] ? (string) $ps['encryption'] : 'none',
+            'auth'       => 'yes' === ( $ps['auth'] ?? '' ),
+        ];
+    }
+    $out = [];
+    if ( 'mailgun' === $provider && is_scalar( $ps['domain_name'] ?? null ) && '' !== (string) $ps['domain_name'] ) {
+        $out['domain'] = (string) $ps['domain_name'];
+    }
+    if ( in_array( $provider, [ 'mailgun', 'sendgrid', 'sparkpost', 'ses', 'smtp2go' ], true ) && is_scalar( $ps['region'] ?? null ) && '' !== (string) $ps['region'] ) {
+        $out['region'] = (string) $ps['region'];
+    }
+    return $out ? $out : null;
+}
+
+/**
+ * A fsmpt_email_logs row as a log row. `to` is a serialized list of {email, name} (older rows may
+ * be a clipped blob: addresses are pulled out of it); created_at is site-local
+ * (Logger::add(): current_time('mysql'), app/Models/Logger.php:453-455); the error is the
+ * serialized response's message, or its fallback's after a failed fallback (BaseHandler.php:
+ * 830-834, :892-906). Body, headers, attachments and extra are never selected.
+ */
+function cowboy_mcp_email_fluent_row( array $row ): array {
+    $list = cowboy_mcp_email_unserialize( $row['to'] ?? '' );
+    $to   = [];
+    if ( is_array( $list ) ) {
+        foreach ( $list as $item ) {
+            $addr = is_array( $item ) ? ( $item['email'] ?? '' ) : $item;
+            if ( is_scalar( $addr ) && '' !== trim( (string) $addr ) ) {
+                $to[] = (string) $addr;
+            }
+        }
+    } else {
+        $to = cowboy_mcp_email_addresses( $row['to'] ?? '' );
+    }
+    $status = match ( (string) ( $row['status'] ?? '' ) ) {
+        'sent'   => 'sent',
+        'failed' => 'failed',
+        default  => 'waiting',
+    };
+    $error = null;
+    if ( 'failed' === $status ) {
+        $resp  = cowboy_mcp_email_unserialize( $row['response'] ?? '' );
+        $resp  = is_array( $resp ) && is_array( $resp['fallback_response'] ?? null ) ? $resp['fallback_response'] : $resp;
+        $error = is_array( $resp ) ? ( is_scalar( $resp['message'] ?? null ) ? (string) $resp['message'] : null ) : ( is_scalar( $resp ) ? (string) $resp : null );
+    }
+    return cowboy_mcp_email_row(
+        'fluent-smtp',
+        (string) $row['id'],
+        cowboy_mcp_email_local_to_utc( is_scalar( $row['created_at'] ?? null ) ? (string) $row['created_at'] : null ),
+        $status,
+        $to,
+        is_scalar( $row['subject'] ?? null ) ? (string) $row['subject'] : null,
+        null,
+        $error
+    );
+}
+
+/** wp_email_list_log for FluentSMTP: fsmpt_email_logs, searched on recipient and subject only. */
+function cowboy_mcp_email_fluent_log( array $q ): array|WP_Error {
+    global $wpdb;
+    if ( ! cowboy_mcp_email_table_exists( 'fsmpt_email_logs' ) ) {
+        return new WP_Error( 'no_log', cowboy_mcp_email_reactivate_table( 'FluentSMTP' ) );
+    }
+    $table   = $wpdb->prefix . 'fsmpt_email_logs';
+    $limit   = max( 1, (int) $q['per_page'] );
+    $offset  = ( max( 1, (int) $q['page'] ) - 1 ) * $limit;
+    $where   = [];
+    $where[] = match ( $q['status'] ) {
+        'failed' => "status = 'failed'",
+        'sent'   => "status = 'sent'",
+        default  => '1 = 1',
+    };
+    if ( null !== $q['search'] ) {
+        // Recipient and subject only: the response can quote the server, and body/headers never match.
+        $like    = '%' . $wpdb->esc_like( (string) $q['search'] ) . '%';
+        $where[] = $wpdb->prepare( '(`to` LIKE %s OR subject LIKE %s)', $like, $like );
+    }
+    if ( null !== $q['since'] ) {
+        $where[] = $wpdb->prepare( 'created_at >= %s', cowboy_mcp_email_utc_to_local( $q['since'] ) );
+    }
+    if ( null !== $q['until'] ) {
+        $where[] = $wpdb->prepare( 'created_at <= %s', cowboy_mcp_email_utc_to_local( $q['until'] ) );
+    }
+    $cond  = implode( ' AND ', $where );
+    $total = (int) cowboy_mcp_email_db( 'get_var', $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ', $table ) . $cond );
+    $rows  = $total > $offset
+        ? (array) cowboy_mcp_email_db( 'get_results', $wpdb->prepare( 'SELECT id, `to`, subject, status, created_at, response FROM %i WHERE ', $table ) . $cond . $wpdb->prepare( ' ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d', $limit, $offset ) )
+        : [];
+    return [ 'emails' => array_map( 'cowboy_mcp_email_fluent_row', $rows ), 'total' => $total ];
+}
+
+/* ================================================================
+ *  Post SMTP
+ * ================================================================ */
+
+/** Transport slug => name (Postman/Postman-Mail/Postman*Transport.php getName(); `default` spelled out). */
+function cowboy_mcp_email_postsmtp_labels(): array {
+    return [
+        'default'          => 'Default: PHP mail()',
+        'smtp'             => 'Other SMTP',
+        'gmail_api'        => 'Gmail API',
+        'mandrill_api'     => 'Mandrill API',
+        'sendgrid_api'     => 'SendGrid',
+        'mailersend_api'   => 'MailerSend',
+        'mailgun_api'      => 'Mailgun API',
+        'sendinblue_api'   => 'Brevo',
+        'mailtrap_api'     => 'Mailtrap',
+        'resend_api'       => 'Resend',
+        'cloudflare_api'   => 'Cloudflare',
+        'smtpcom_api'      => 'SMTP.com',
+        'mailjet_api'      => 'Mailjet',
+        'sendpulse_api'    => 'SendPulse',
+        'postmark_api'     => 'PostMark',
+        'sparkpost_api'    => 'SparkPost',
+        'elasticemail_api' => 'Elastic Email',
+        'smtp2go_api'      => 'SMTP2Go',
+        'emailit_api'      => 'Emailit',
+        'maileroo_api'     => 'Maileroo',
+        'sweego_api'       => 'Sweego',
+    ];
+}
+
+/**
+ * postman_options as Post SMTP loads it (PostmanOptions::load(), Postman/PostmanOptions.php:
+ * 196-214): on multisite with the network's global settings on, the default site's copy. Read
+ * raw: the getters decode the base64 secrets, and getSendGridRegion() returns POST_SMTP_API_KEY
+ * when that is defined (:546-549).
+ */
+function cowboy_mcp_email_postsmtp_options(): array {
+    $opt = get_option( 'postman_options', [] );
+    if ( is_multisite() ) {
+        $net = get_site_option( 'postman_network_options', [] );
+        if ( is_array( $net ) && isset( $net['post_smtp_global_settings'] ) ) {
+            // Post SMTP's own filter, read the way it reads it.
+            $opt = get_blog_option( (int) apply_filters( 'post_smtp_default_site_option', 1 ), 'postman_options', [] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the mail plugin's own filter.
+        }
+    }
+    return is_array( $opt ) ? $opt : [];
+}
+
+/**
+ * What the selected transport needs before Post SMTP will use it (isConfiguredAndReady(), else it
+ * sends through the Default transport: PostmanTransportRegistry::getActiveTransport(), :194-224),
+ * as option keys => the wp-config constant that replaces the key (null = none). Mirrors each
+ * transport's validateTransportConfiguration(): SMTP host/port/envelope-from, the login for
+ * password auth, client id/secret and the OAuth grant for OAuth 2.0 (PostmanSmtpModuleTransport.php
+ * :95-128, PostmanModuleTransport.php:621-667); API transports their key(s) (PostmanOptions.php
+ * :511-890: one POST_SMTP_API_KEY for every API key, POST_SMTP_SECRET_KEY for SendPulse's secret);
+ * every transport the From address. The OAuth grant lives in postman_auth_token.
+ */
+function cowboy_mcp_email_postsmtp_required( array $opt, string $transport ): array {
+    $auth  = is_scalar( $opt['auth_type'] ?? null ) ? (string) $opt['auth_type'] : 'none';
+    $oauth = [ 'oauth_client_id' => null, 'oauth_client_secret' => null, 'access_token' => null, 'refresh_token' => null ];
+    $keys  = match ( $transport ) {
+        'default'        => [ 'transport_type' => null ],
+        'smtp'           => [ 'hostname' => null, 'port' => null, 'envelope_sender' => null ]
+            + ( in_array( $auth, [ 'plain', 'login', 'crammd5' ], true ) ? [ 'basic_auth_username' => 'POST_SMTP_AUTH_USERNAME', 'basic_auth_password' => 'POST_SMTP_AUTH_PASSWORD' ] : [] )
+            + ( 'oauth2' === $auth ? $oauth : [] ),
+        'gmail_api'      => 'oauth2' === $auth ? $oauth : [ 'access_token' => null, 'refresh_token' => null ],
+        'cloudflare_api' => [ 'cloudflare_api_token' => 'POST_SMTP_API_KEY', 'cloudflare_account_id' => null ],
+        'mailgun_api'    => [ 'mailgun_api_key' => 'POST_SMTP_API_KEY', 'mailgun_domain_name' => null ],
+        'mailjet_api'    => [ 'mailjet_api_key' => 'POST_SMTP_API_KEY', 'mailjet_secret_key' => 'POST_SMTP_API_KEY' ],
+        'sendpulse_api'  => [ 'sendpulse_api_key' => 'POST_SMTP_API_KEY', 'sendpulse_secret_key' => 'POST_SMTP_SECRET_KEY' ],
+        default          => isset( cowboy_mcp_email_postsmtp_labels()[ $transport ] ) ? [ substr( $transport, 0, -4 ) . '_api_key' => 'POST_SMTP_API_KEY' ] : [],
+    };
+    return 'default' === $transport ? $keys : $keys + [ 'sender_email' => null ];
+}
+
+/** Missing requirements of the selected transport (option keys; constants count). Presence only. */
+function cowboy_mcp_email_postsmtp_missing( array $opt, string $transport ): array {
+    $token   = get_option( 'postman_auth_token', [] );
+    $token   = is_array( $token ) ? $token : [];
+    $missing = [];
+    foreach ( cowboy_mcp_email_postsmtp_required( $opt, $transport ) as $key => $const ) {
+        if ( null !== $const && defined( $const ) && constant( $const ) ) {
+            continue;
+        }
+        if ( 'transport_type' === $key ) {
+            $missing[] = $key;   // Default is never "configured and ready" (PostmanDefaultModuleTransport.php:46-48)
+            continue;
+        }
+        $value = in_array( $key, [ 'access_token', 'refresh_token' ], true ) ? ( $token[ $key ] ?? '' ) : ( $opt[ $key ] ?? '' );
+        if ( is_string( $value ) ? '' === trim( $value ) : empty( $value ) ) {
+            $missing[] = $key;
+        }
+    }
+    return $missing;
+}
+
+/** Where Post SMTP logs: its tables while postman_db_version is set, else the legacy postman_sent_mail posts (PostmanEmailLogService.php:64). */
+function cowboy_mcp_email_postsmtp_store(): string {
+    if ( ! get_option( 'postman_db_version' ) ) {
+        return 'posts';
+    }
+    return cowboy_mcp_email_table_exists( 'post_smtp_logs' ) ? 'table' : 'missing';
+}
+
+/** Post SMTP, or null while inactive (POST_SMTP_VER, postman-smtp.php:106). */
+function cowboy_mcp_email_postsmtp_adapter(): ?array {
+    if ( ! defined( 'POST_SMTP_VER' ) ) {
+        return null;
+    }
+    return [
+        'label'   => 'Post SMTP',
+        'version' => (string) POST_SMTP_VER,
+        'health'  => static fn(): array => cowboy_mcp_email_postsmtp_health(),
+        'log'     => static fn( array $q ): array|WP_Error => cowboy_mcp_email_postsmtp_log( $q ),
+    ];
+}
+
+/** wp_email_health for Post SMTP. Settings through an allowlist; no transport object is built and no test runs. */
+function cowboy_mcp_email_postsmtp_health(): array {
+    $opt       = cowboy_mcp_email_postsmtp_options();
+    $labels    = cowboy_mcp_email_postsmtp_labels();
+    $transport = is_scalar( $opt['transport_type'] ?? null ) && '' !== (string) $opt['transport_type'] ? sanitize_key( (string) $opt['transport_type'] ) : 'default';
+    $missing   = cowboy_mcp_email_postsmtp_missing( $opt, $transport );
+    $mode      = defined( 'POST_SMTP_RUN_MODE' ) ? (string) POST_SMTP_RUN_MODE : ( is_scalar( $opt['run_mode'] ?? null ) ? (string) $opt['run_mode'] : 'production' );   // getRunMode()
+    $logging   = defined( 'POST_SMTP_CORE_MAIL_LOG' ) ? (bool) POST_SMTP_CORE_MAIL_LOG : 'true' === (string) ( $opt['mail_log_enabled'] ?? 'true' );   // isMailLoggingEnabled()
+    $store     = cowboy_mcp_email_postsmtp_store();
+    // Rows are written only in production and log-only modes with logging on (PostmanEmailLogService.php:83-100, :150-192).
+    $records = 'missing' === $store || ! $logging || ! in_array( $mode, [ 'production', 'log_only' ], true ) ? 'none' : 'all';
+    [ $last, $failures ] = 'missing' === $store ? [ null, null ] : cowboy_mcp_email_failures_via_log( 'cowboy_mcp_email_postsmtp_log', 'all' === $records );
+    $entries = is_numeric( $opt['mail_log_max_entries'] ?? null ) && (int) $opt['mail_log_max_entries'] > 0 ? (int) $opt['mail_log_max_entries'] : 250;   // trimmed on every write (PostmanEmailLogService.php:375-378)
+
+    $from_email = is_scalar( $opt['sender_email'] ?? null ) ? trim( (string) $opt['sender_email'] ) : '';
+    $from_name  = is_scalar( $opt['sender_name'] ?? null ) ? trim( (string) $opt['sender_name'] ) : '';
+    $warnings   = [];
+    if ( 'default' === $transport || [] !== $missing ) {
+        $warnings[] = sprintf( COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING, 'Post SMTP' );
+    }
+    if ( 'log_only' === $mode ) {
+        $warnings[] = 'Post SMTP is in Log Only mode, so no email leaves the site (emails are logged as if sent); set the delivery mode back to "Log Email and Send"';
+    } elseif ( 'ignore' === $mode ) {
+        $warnings[] = 'Post SMTP is in No Action mode, so no email leaves the site and none is logged; set the delivery mode back to "Log Email and Send"';
+    }
+    if ( cowboy_mcp_email_from_domain_differs( '' === $from_email ? null : $from_email ) ) {
+        $warnings[] = "From address domain differs from the site's domain";
+    }
+    $oauth = cowboy_mcp_email_postsmtp_oauth_warning( $opt, $transport );
+    if ( null !== $oauth ) {
+        $warnings[] = $oauth;
+    }
+    if ( 'none' === $records ) {
+        $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
+    }
+
+    return [
+        'provider'         => 'post-smtp',
+        'version'          => (string) POST_SMTP_VER,
+        'mailer'           => $transport,
+        'mailer_label'     => $labels[ $transport ] ?? $transport,
+        'configured'       => [] === $missing,
+        'missing'          => $missing,
+        'from_email'       => '' === $from_email ? null : $from_email,
+        'from_name'        => '' === $from_name ? null : $from_name,
+        'force_from'       => [
+            'email' => ! empty( $opt['prevent_sender_email_override'] ),
+            'name'  => ! empty( $opt['prevent_sender_name_override'] ),
+        ],
+        'mailer_settings'  => cowboy_mcp_email_postsmtp_mailer_settings( $opt, $transport ),
+        'connections'      => [],
+        'fallback_enabled' => 'yes' === ( $opt['fallback_smtp_enabled'] ?? 'no' ),
+        'delivery_mode'    => $mode,
+        'php_mail'         => cowboy_mcp_email_php_mail(),
+        'log'              => [
+            'source'        => match ( $store ) { 'table' => 'post_smtp_logs', 'posts' => 'postman_sent_mail', default => null },
+            'records'       => $records,
+            'keeps_days'    => null,
+            'keeps_entries' => $entries,
+        ],
+        'last_failure'     => cowboy_mcp_email_failure( $last ),
+        'failures_7d'      => $failures,
+        'warnings'         => $warnings,
+    ];
+}
+
+/** Non-secret transport settings: SMTP host/port/encryption/auth, or Mailgun domain/region, SendGrid region (raw option, never the getter). */
+function cowboy_mcp_email_postsmtp_mailer_settings( array $opt, string $transport ): ?array {
+    if ( 'smtp' === $transport ) {
+        $auth = is_scalar( $opt['auth_type'] ?? null ) ? (string) $opt['auth_type'] : 'none';
+        return [
+            'host'       => is_scalar( $opt['hostname'] ?? null ) ? (string) $opt['hostname'] : '',
+            'port'       => is_numeric( $opt['port'] ?? null ) ? (int) $opt['port'] : null,
+            'encryption' => is_scalar( $opt['enc_type'] ?? null ) && '' !== (string) $opt['enc_type'] ? (string) $opt['enc_type'] : 'none',
+            'auth'       => '' !== $auth && 'none' !== $auth,
+        ];
+    }
+    $map = [ 'mailgun_api' => [ 'domain' => 'mailgun_domain_name', 'region' => 'mailgun_region' ], 'sendgrid_api' => [ 'region' => 'sendgrid_region' ] ];
+    $out = [];
+    foreach ( $map[ $transport ] ?? [] as $field => $key ) {
+        if ( is_scalar( $opt[ $key ] ?? null ) && '' !== (string) $opt[ $key ] ) {
+            $out[ $field ] = (string) $opt[ $key ];
+        }
+    }
+    return $out ? $out : null;
+}
+
+/** An expired OAuth grant with no refresh token (postman_auth_token: access_token, refresh_token, auth_token_expires; PostmanOAuthToken.php:8-13). */
+function cowboy_mcp_email_postsmtp_oauth_warning( array $opt, string $transport ): ?string {
+    if ( ! ( 'gmail_api' === $transport || ( 'smtp' === $transport && 'oauth2' === ( $opt['auth_type'] ?? '' ) ) ) ) {
+        return null;
+    }
+    $token  = get_option( 'postman_auth_token', [] );
+    $expiry = is_array( $token ) ? ( $token['auth_token_expires'] ?? null ) : null;
+    if ( ! is_numeric( $expiry ) || (int) $expiry >= time() || empty( $token['access_token'] ) || ! empty( $token['refresh_token'] ) ) {
+        return null;
+    }
+    return cowboy_mcp_email_oauth_expired( (int) $expiry, 'Post SMTP' );
+}
+
+/**
+ * A post_smtp_logs row (or a legacy postman_sent_mail post) as a log row. `success` is 1 for a
+ * sent email, 'Sent ( ** Fallback ** )' for one sent by the fallback, and otherwise the failure
+ * message (or 0); the vendor's own filter splits sent and failed the same way
+ * (PostmanEmailQueryLog.php:166-172). Legacy posts keep the status message in post_excerpt and
+ * `success` meta as 1/'WARN' for sent (PostmanEmailLogService.php:307-361). Recipients from
+ * to_header, else original_to (comma lists, PostmanEmailLogService.php:265-270). The body,
+ * headers, transcript and solution are never selected.
+ */
+function cowboy_mcp_email_postsmtp_row( array $row, bool $legacy ): array {
+    $success = is_scalar( $row['success'] ?? null ) ? (string) $row['success'] : '';
+    $sent    = $legacy ? in_array( $success, [ '1', 'WARN' ], true ) : in_array( $success, [ '1', 'Sent ( ** Fallback ** )' ], true );
+    $message = $legacy ? (string) ( $row['message'] ?? '' ) : $success;
+    $to      = cowboy_mcp_email_addresses( '' !== trim( (string) ( $row['to_header'] ?? '' ) ) ? $row['to_header'] : ( $row['original_to'] ?? '' ) );
+    $at      = $legacy
+        ? ( is_scalar( $row['at'] ?? null ) ? (string) $row['at'] : null )
+        // `time` is current_time('timestamp'): the site-local wall clock written as a unix number (PostmanEmailLogs.php:408).
+        : ( is_numeric( $row['time'] ?? null ) ? cowboy_mcp_email_local_to_utc( gmdate( 'Y-m-d H:i:s', (int) $row['time'] ) ) : null );
+    return cowboy_mcp_email_row(
+        'post-smtp',
+        (string) $row['id'],
+        $at,
+        $sent ? 'sent' : 'failed',
+        $to,
+        is_scalar( $row['subject'] ?? null ) ? (string) $row['subject'] : null,
+        null,
+        $sent || in_array( $message, [ '', '0' ], true ) ? null : $message
+    );
+}
+
+/** wp_email_list_log for Post SMTP: post_smtp_logs, or the legacy posts; searched on recipient and subject only. */
+function cowboy_mcp_email_postsmtp_log( array $q ): array|WP_Error {
+    global $wpdb;
+    $store = cowboy_mcp_email_postsmtp_store();
+    if ( 'missing' === $store ) {
+        return new WP_Error( 'no_log', cowboy_mcp_email_reactivate_table( 'Post SMTP' ) );
+    }
+    $legacy = 'posts' === $store;
+    $limit  = max( 1, (int) $q['per_page'] );
+    $offset = ( max( 1, (int) $q['page'] ) - 1 ) * $limit;
+    $like   = null === $q['search'] ? null : '%' . $wpdb->esc_like( (string) $q['search'] ) . '%';
+    $where  = [];
+
+    if ( $legacy ) {
+        $from    = $wpdb->prepare(
+            ' FROM %i p LEFT JOIN %i ms ON ms.post_id = p.ID AND ms.meta_key = %s LEFT JOIN %i mt ON mt.post_id = p.ID AND mt.meta_key = %s LEFT JOIN %i mo ON mo.post_id = p.ID AND mo.meta_key = %s WHERE ',
+            $wpdb->posts, $wpdb->postmeta, 'success', $wpdb->postmeta, 'to_header', $wpdb->postmeta, 'original_to'
+        );
+        $where[] = "p.post_type = 'postman_sent_mail' AND p.post_status = 'private'";
+        $sent    = "ms.meta_value IN ('1', 'WARN')";
+        $since   = $q['since'];
+        $until   = $q['until'];
+        if ( null !== $like ) {
+            $where[] = $wpdb->prepare( '(p.post_title LIKE %s OR mt.meta_value LIKE %s OR mo.meta_value LIKE %s)', $like, $like, $like );
+        }
+        $select = 'SELECT p.ID AS id, p.post_title AS subject, p.post_excerpt AS message, p.post_date_gmt AS at, ms.meta_value AS success, mt.meta_value AS to_header, mo.meta_value AS original_to';
+        $order  = ' ORDER BY p.post_date_gmt DESC, p.ID DESC';
+    } else {
+        $from    = $wpdb->prepare( ' FROM %i WHERE ', $wpdb->prefix . 'post_smtp_logs' );
+        $where[] = '1 = 1';
+        $sent  = "success IN ('1', 'Sent ( ** Fallback ** )')";
+        // Bounds in the column's own terms: the local wall clock read as if it were UTC.
+        $since = null === $q['since'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['since'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
+        $until = null === $q['until'] ? null : ( new DateTimeImmutable( (string) cowboy_mcp_email_utc_to_local( $q['until'] ), new DateTimeZone( 'UTC' ) ) )->getTimestamp();
+        if ( null !== $like ) {
+            $where[] = $wpdb->prepare( '(to_header LIKE %s OR original_to LIKE %s OR original_subject LIKE %s)', $like, $like, $like );
+        }
+        $select = 'SELECT id, success, to_header, original_to, original_subject AS subject, `time`';
+        $order  = ' ORDER BY `time` DESC, id DESC';
+    }
+    if ( 'sent' === $q['status'] ) {
+        $where[] = $sent;
+    } elseif ( 'failed' === $q['status'] ) {
+        $where[] = '(' . ( $legacy ? 'ms.meta_value' : 'success' ) . " IS NULL OR NOT ($sent))";
+    }
+    if ( null !== $since ) {
+        $where[] = $legacy ? $wpdb->prepare( 'p.post_date_gmt >= %s', $since ) : $wpdb->prepare( '`time` >= %d', $since );
+    }
+    if ( null !== $until ) {
+        $where[] = $legacy ? $wpdb->prepare( 'p.post_date_gmt <= %s', $until ) : $wpdb->prepare( '`time` <= %d', $until );
+    }
+    $cond  = $from . implode( ' AND ', $where );
+    $total = (int) cowboy_mcp_email_db( 'get_var', 'SELECT COUNT(*)' . $cond );
+    $rows  = $total > $offset
+        ? (array) cowboy_mcp_email_db( 'get_results', $select . $cond . $order . $wpdb->prepare( ' LIMIT %d OFFSET %d', $limit, $offset ) )
+        : [];
+    return [ 'emails' => array_map( static fn( array $r ): array => cowboy_mcp_email_postsmtp_row( $r, $legacy ), $rows ), 'total' => $total ];
 }
 
 /* ================================================================
