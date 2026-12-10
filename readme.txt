@@ -70,6 +70,7 @@ Up to 206 tools. The core set is always on; integrations light up automatically 
 * **SEO MCP** - Yoast SEO, Rank Math, All in One SEO and SEOPress meta read/write/audit (4)
 * **Cache** - WP Rocket, LiteSpeed Cache, W3 Total Cache (4)
 * **Forms** - WPForms, Gravity Forms, Contact Form 7 (1)
+* **Redirects** - Redirection rules, URL check, 404 log (6)
 
 Plus 17 read-only MCP resources, 4 resource templates and 8 guided workflow prompts (site audit, troubleshooting, SEO, security hardening, performance and more).
 
@@ -182,7 +183,7 @@ Guides and comparisons: [cowboymcp.com](https://cowboymcp.com/?utm_source=wporg&
 
 = Works with =
 
-Integrations that light up automatically: WooCommerce, Gutenberg and the Site Editor, Yoast SEO, Rank Math, All in One SEO, SEOPress, The Events Calendar (and Events Calendar Pro), Advanced Custom Fields (ACF), Elementor, Beaver Builder, SiteOrigin Page Builder and Widgets Bundle (most other page builders are supported too, through the post content and meta tools), Wordfence, WP Rocket, LiteSpeed Cache, W3 Total Cache, WPForms, Gravity Forms and Contact Form 7.
+Integrations that light up automatically: WooCommerce, Gutenberg and the Site Editor, Yoast SEO, Rank Math, All in One SEO, SEOPress, The Events Calendar (and Events Calendar Pro), Advanced Custom Fields (ACF), Elementor, Beaver Builder, SiteOrigin Page Builder and Widgets Bundle (most other page builders are supported too, through the post content and meta tools), Wordfence, WP Rocket, LiteSpeed Cache, W3 Total Cache, WPForms, Gravity Forms, Contact Form 7 and Redirection.
 
 = External services =
 

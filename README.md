@@ -40,6 +40,7 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 | ACF / Elementor | 9 / 7 | field groups, fields, repeaters / templates, page content, global styles, widgets |
 | Beaver Builder / SiteOrigin | 7 / 12 | builder pages, layouts with dry-run diff, modules, global settings / layouts and row/widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation |
 | Revisions / Events | 3 / 13 | list, diff & restore post revisions / The Events Calendar events, venues, organizers + Events Calendar Pro recurrence |
+| Redirects | 6 | Redirection plugin: list rules, check a URL, 404 log, create / update / delete with undo |
 | SEO / Cache / Forms | 4 / 4 / 1 | Yoast, Rank Math, All in One SEO & SEOPress meta read/write/audit / WP Rocket, LiteSpeed, W3TC / WPForms, Gravity Forms, CF7 |
 
 Most other page builders are supported too: a builder that keeps its layout in post content or post meta is edited through the standard post tools, with the same dry run and per-change undo.
