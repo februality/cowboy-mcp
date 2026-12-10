@@ -292,11 +292,21 @@ function cowboy_mcp_redirects_target_error( string $target, bool $cut = true ): 
         if ( ! in_array( strtolower( $m[1] ), [ 'http', 'https' ], true ) ) {
             return "Refused: the target {$label} is not a web address (javascript:, data: and other schemes are not allowed). Give a path such as /new-page or a full http(s) URL.";
         }
+        // The authority runs to the first /, ? or # (a backslash stays in it and is refused below).
         if ( ! preg_match( '#^https?://([^/?\#]+)#i', $target, $host ) ) {
             return "Refused: the target {$label} is not a valid URL. Give a path such as /new-page or a full URL such as https://example.com/page.";
         }
-        if ( preg_match( '/[$\\\\{}]/', $host[1] ) ) {
+        if ( preg_match( '/\$\{?\d|\\\\\d/', $host[1] ) ) {
             return "Refused: the target {$label} builds its host from a back-reference, so a visitor could choose where it leads. Write the host out, e.g. https://example.com/\$1.";
+        }
+        // Ruling Z: the authority is allowlisted. wp_sanitize_redirect() deletes characters such as
+        // %, quotes, | ^ < ` and controls, so https://%0a/$1 runs as https:///$1 and browsers read the
+        // visitor's captured text as the host. Allowed: a host of ASCII letters, digits, . and -, or
+        // Unicode letters and numbers, or a bracketed IPv6 literal; then an optional :port. No userinfo.
+        // The /u match fails closed on invalid UTF-8; D keeps $ from passing a trailing line break.
+        if ( preg_match( '/^(?:[\p{L}\p{N}.\-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?$/uD', $host[1] ) !== 1 ) {
+            $shown = addcslashes( $host[1], "\0..\37\177" );
+            return "Refused: the target {$label} uses the host {$shown}, which isn't a plain host name; use a full URL like https://example.com/path.";
         }
         return null;
     }
@@ -325,6 +335,16 @@ function cowboy_mcp_redirects_target_error( string $target, bool $cut = true ): 
 function cowboy_mcp_redirects_stored_target_error( string $target ): ?string {
     $error = cowboy_mcp_redirects_target_error( $target ) ?? cowboy_mcp_redirects_target_error( $target, false );
     return $error === null ? null : (string) preg_replace( '/^(?:Refused: the|The) target /', "Refused: this rule's stored target ", $error, 1 );
+}
+
+/**
+ * A stored target in both forms it can run in: the raw bytes enable() leaves running, and the cut copy
+ * Redirection writes on any other change (cowboy_mcp_redirects_stored_target()). Checks that read the
+ * URL (tail, pass proxy) run on each: https://partner.example<TAB>/x has a path as stored but is re-saved
+ * as https://partner.example.
+ */
+function cowboy_mcp_redirects_target_forms( string $target ): array {
+    return array_values( array_unique( [ trim( $target ), cowboy_mcp_redirects_stored_target( $target ) ?? trim( $target ) ] ) );
 }
 
 /**
@@ -381,7 +401,8 @@ function cowboy_mcp_redirects_pass_proxy_error( int $id, string $target ): ?stri
     if ( ! is_wp_error( cowboy_mcp_redirects_relative( trim( $target ) ) ) && $port( trim( $target ) ) === $port( home_url() ) ) {
         return null;
     }
-    return "Refused: rule #{$id} uses Redirection's pass action with {$target}, which makes this site fetch and serve another site's page; disable or delete the rule, or edit it in wp-admin › Redirection.";
+    $shown = addcslashes( trim( $target ), "\0..\37\177" );
+    return "Refused: rule #{$id} uses Redirection's pass action with {$shown}, which makes this site fetch and serve another site's page; disable or delete the rule, or edit it in wp-admin › Redirection.";
 }
 
 /**
@@ -639,21 +660,27 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             if ( $error !== null ) {
                 return new WP_Error( 'redirect_refused', $stored_target ? $error . ' Send a new target, or disable the rule (enabled: false).' : $error );
             }
-            if ( $new['action_type'] === 'pass' ) {
-                $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], (string) $new['target'] );
+            // A stored target is judged raw and as re-saved (a title-only update re-saves it cut).
+            $forms = $stored_target ? cowboy_mcp_redirects_target_forms( (string) $new['target'] ) : [ (string) $new['target'] ];
+            foreach ( $new['action_type'] === 'pass' ? $forms : [] as $form ) {
+                $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $form );
                 if ( $proxy !== null ) {
                     return new WP_Error( 'redirect_refused', $proxy );
                 }
+            }
+            $no_path = false;
+            foreach ( $forms as $form ) {
+                $no_path = $no_path || ! cowboy_mcp_redirects_target_has_path( $form );
             }
             // Red_Regex::replace() also keeps the text after the match: ^/go/ → / turns
             // /go/$/evil.example/x into //evil.example/x, and ^/go → https://partner.example turns
             // /go.evil.example/x into https://partner.example.evil.example/x. Unless every
             // alternative ends with $, the target needs a path of its own.
             // Ruling T: also for a stored source and target while the rule stays switched on.
-            if ( $tail_open && ( $source_touched || $new['target'] !== $cur['target'] || $new['enabled'] )
-                && ! cowboy_mcp_redirects_target_has_path( (string) $new['target'] ) ) {
+            if ( $tail_open && ( $source_touched || $new['target'] !== $cur['target'] || $new['enabled'] ) && $no_path ) {
                 if ( ! $source_touched && $given_target === null ) {
-                    return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$src_shown} doesn't end with $ and its stored target {$new['target']} has no path, so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $, give the target a path (e.g. /new/), or disable the rule (enabled: false)." );
+                    $tgt_shown = addcslashes( (string) $new['target'], "\0..\37\177" );
+                    return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$src_shown} doesn't end with $ and its stored target {$tgt_shown} has no path (as stored or as Redirection re-saves it), so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $, give the target a path (e.g. /new/), or disable the rule (enabled: false)." );
                 }
                 return new WP_Error( 'redirect_refused', "Refused: this regex source doesn't end with $, so the rest of the visitor's URL is added after the target and can send them to another site; end the source with $ (e.g. ^/old/.*$) or give the target a path (e.g. /new/ or https://example.com/)." );
             }
@@ -679,14 +706,17 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
             if ( $error !== null ) {
                 return new WP_Error( 'redirect_refused', $error . ' Disable the rule (enabled: false) or edit it in wp-admin › Redirection.' );
             }
-            if ( $new['action_type'] === 'pass' ) {
-                $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $target );
-                if ( $proxy !== null ) {
-                    return new WP_Error( 'redirect_refused', $proxy );
+            foreach ( cowboy_mcp_redirects_target_forms( $target ) as $form ) {
+                if ( $new['action_type'] === 'pass' ) {
+                    $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $form );
+                    if ( $proxy !== null ) {
+                        return new WP_Error( 'redirect_refused', $proxy );
+                    }
                 }
-            }
-            if ( $tail_open && ! cowboy_mcp_redirects_target_has_path( $target ) ) {
-                return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$src_shown} doesn't end with $ and its stored target {$target} has no path, so the rest of the visitor's URL is added after the target and can send them to another site; disable the rule (enabled: false) or edit it in wp-admin › Redirection." );
+                if ( $tail_open && ! cowboy_mcp_redirects_target_has_path( $form ) ) {
+                    $tgt_shown = addcslashes( $target, "\0..\37\177" );
+                    return new WP_Error( 'redirect_refused', "Refused: this rule's stored source {$src_shown} doesn't end with $ and its stored target {$tgt_shown} has no path, so the rest of the visitor's URL is added after the target and can send them to another site; disable the rule (enabled: false) or edit it in wp-admin › Redirection." );
+                }
             }
         }
     }
