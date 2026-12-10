@@ -649,6 +649,9 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
         // and refusals then say the stored target is the problem.
         // A pass rule's target can't be sent here (refused below), so for pass only the stored one is judged.
         $stored_target = $stored !== null && $given_target === null && $new['action_type'] === $cur['action_type'];
+        // A target carried over from the stored row, with or without an action change (code 301 on a
+        // pass rule), is judged in both forms: raw, and as Redirection re-saves it on this update.
+        $carried = $stored !== null && $given_target === null;
         if ( $redirect_action && ( $new['action_type'] === 'url' || $stored_target ) && ( ! $stored_target || $new['enabled'] ) ) {
             if ( $new['target'] === null ) {
                 if ( $stored_target ) {
@@ -656,12 +659,12 @@ function cowboy_mcp_redirects_normalize_item( array $item, ?array $stored = null
                 }
                 return $bad( "A target is required for code {$new['code']}: where should visitors go? E.g. /new-page or https://example.com/page." );
             }
-            $error = $stored_target ? cowboy_mcp_redirects_stored_target_error( (string) $new['target'] ) : cowboy_mcp_redirects_target_error( $new['target'] );
+            $error = $carried ? cowboy_mcp_redirects_stored_target_error( (string) $new['target'] ) : cowboy_mcp_redirects_target_error( $new['target'] );
             if ( $error !== null ) {
-                return new WP_Error( 'redirect_refused', $stored_target ? $error . ' Send a new target, or disable the rule (enabled: false).' : $error );
+                return new WP_Error( 'redirect_refused', $carried ? $error . ' Send a new target, or disable the rule (enabled: false).' : $error );
             }
             // A stored target is judged raw and as re-saved (a title-only update re-saves it cut).
-            $forms = $stored_target ? cowboy_mcp_redirects_target_forms( (string) $new['target'] ) : [ (string) $new['target'] ];
+            $forms = $carried ? cowboy_mcp_redirects_target_forms( (string) $new['target'] ) : [ (string) $new['target'] ];
             foreach ( $new['action_type'] === 'pass' ? $forms : [] as $form ) {
                 $proxy = cowboy_mcp_redirects_pass_proxy_error( (int) $stored['id'], $form );
                 if ( $proxy !== null ) {
