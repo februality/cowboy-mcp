@@ -151,7 +151,7 @@ class Cowboy_MCP_Security {
      * through the redacting paths (redact_option_value()); refused where the value
      * cannot be redacted (wp_cli output).
      */
-    private const SECRET_BEARING_OPTIONS = '/^(wp_mail_smtp|edd_settings|give_settings|wp_rocket_settings|w3tc_config|wpforms_settings|post_smtp_options|swpsmtp_options|easy_wp_smtp)$|^updraft_|^litespeed\.conf\./';
+    private const SECRET_BEARING_OPTIONS = '/^(wp_mail_smtp|edd_settings|give_settings|wp_rocket_settings|w3tc_config|wpforms_settings|postman_options|swpsmtp_options|easy_wp_smtp|fluentmail-settings|_fluent_smtp_notify_settings|wp_mail_smtp_additional_connections|postman_auth_token|postman_office365_oauth|post_smtp_mobile_app_connection|post_smtp_webhook_urls|postman_network_options|wp_mail_smtp_email_detective_site_token)$|^updraft_|^litespeed\.conf\./';
 
     /** Whether an option's value carries secrets inside it (see SECRET_BEARING_OPTIONS). */
     public static function is_secret_bearing_option( string $name ): bool {
