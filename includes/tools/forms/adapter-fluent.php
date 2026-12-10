@@ -25,8 +25,17 @@ function cowboy_mcp_forms_fluent_adapter(): ?array {
 /** Elements with a name that hold no submitted value: captchas, buttons, layout and hooks. */
 const COWBOY_MCP_FORMS_FLUENT_SKIP = [ 'recaptcha', 'hcaptcha', 'turnstile', 'custom_submit_button', 'save_progress_button', 'button', 'custom_html', 'section_break', 'form_step', 'shortcode', 'action_hook' ];
 
-/** Repeater elements: Pro's repeater_field (rows of cells) and the legacy input_repeat (columns of cells). */
-const COWBOY_MCP_FORMS_FLUENT_REPEATERS = [ 'repeater_field', 'input_repeat' ];
+/**
+ * Repeater elements: Pro's repeater_field and the repeater_container (rows of cells) and the legacy
+ * input_repeat (columns of cells). Any other element with a password inside it is dropped whole.
+ */
+const COWBOY_MCP_FORMS_FLUENT_REPEATERS = [ 'repeater_field', 'repeater_container', 'input_repeat' ];
+
+/** Elements a repeater_container may hold that render no input control, so take no cell. */
+const COWBOY_MCP_FORMS_FLUENT_NO_CONTROL = [ 'custom_html', 'section_break' ];
+
+/** Most search candidates read before the search gives up and asks for a date range. */
+const COWBOY_MCP_FORMS_FLUENT_SEARCH_CAP = 20000;
 
 const COWBOY_MCP_FORMS_FLUENT_TABLES_MISSING = 'Fluent Forms is active but its database tables are missing. Deactivate and reactivate Fluent Forms to create them.';
 
@@ -139,13 +148,35 @@ function cowboy_mcp_forms_fluent_label( array $field ): string {
     return '';
 }
 
-/** A field's kind input: element and attributes.type (a text input typed password is a password). */
+/**
+ * A field's kind input: element and attributes.type (a text input typed password is a password).
+ * Fail closed: an element this adapter doesn't read as a repeater but that has a password anywhere
+ * inside its definition is treated as a password, so it is never listed, returned or searched.
+ */
 function cowboy_mcp_forms_fluent_def( array $field ): array {
     $attributes = is_array( $field['attributes'] ?? null ) ? $field['attributes'] : [];
-    return [
-        'type'       => (string) ( $field['element'] ?? '' ),
-        'input_type' => is_scalar( $attributes['type'] ?? null ) ? (string) $attributes['type'] : '',
-    ];
+    $element    = (string) ( $field['element'] ?? '' );
+    $type       = is_scalar( $attributes['type'] ?? null ) ? (string) $attributes['type'] : '';
+    if ( ! in_array( $element, COWBOY_MCP_FORMS_FLUENT_REPEATERS, true ) && cowboy_mcp_forms_fluent_has_password_inside( $field ) ) {
+        $type = 'password';
+    }
+    return [ 'type' => $element, 'input_type' => $type ];
+}
+
+/** True when any definition nested inside $field (not $field itself) is a password input. */
+function cowboy_mcp_forms_fluent_has_password_inside( array $field ): bool {
+    foreach ( $field as $value ) {
+        if ( ! is_array( $value ) ) {
+            continue;
+        }
+        if ( 'input_password' === ( $value['element'] ?? null ) || ( is_array( $value['attributes'] ?? null ) && 'password' === strtolower( (string) ( is_scalar( $value['attributes']['type'] ?? null ) ? $value['attributes']['type'] : '' ) ) ) ) {
+            return true;
+        }
+        if ( cowboy_mcp_forms_fluent_has_password_inside( $value ) ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** form_id => active submissions (read and unread; not spam, not trashed), one grouped query. */
@@ -216,7 +247,10 @@ function cowboy_mcp_forms_fluent_entries( array $q ): array|WP_Error {
         $total = (int) cowboy_mcp_forms_fluent_db( 'get_var', $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ', $table ) . $where );
         $rows  = cowboy_mcp_forms_fluent_db( 'get_results', $wpdb->prepare( 'SELECT * FROM %i WHERE ', $table ) . $where . $wpdb->prepare( ' ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d', $per_page, $offset ) );
     } else {
-        $ids   = cowboy_mcp_forms_fluent_search_ids( $table, $where, $fields, $search );
+        $ids = cowboy_mcp_forms_fluent_search_ids( $table, $where, $fields, $search );
+        if ( is_wp_error( $ids ) ) {
+            return $ids;
+        }
         $total = count( $ids );
         $page  = array_slice( $ids, $offset, $per_page );
         $rows  = [];
@@ -247,9 +281,11 @@ function cowboy_mcp_forms_fluent_entries( array $q ): array|WP_Error {
  * nonces, captcha tokens and fields since removed from the form, with JSON escaping (/ as \/).
  * A plain LIKE on it would confirm a password or match a field name, so SQL only narrows the
  * candidates (LIKE on the raw text and its JSON-escaped forms) and the match itself runs on the
- * values wp_forms_get_entry would return. Candidates are read in batches of 500.
+ * values wp_forms_get_entry would return. Candidates are read in batches ($batch), each batch
+ * starting after the last row of the one before (keyset, so no row is read twice); past $cap
+ * candidates the search stops with a refusal that asks for a date range.
  */
-function cowboy_mcp_forms_fluent_search_ids( string $table, string $where, array $fields, string $search ): array {
+function cowboy_mcp_forms_fluent_search_ids( string $table, string $where, array $fields, string $search, int $batch = 500, int $cap = COWBOY_MCP_FORMS_FLUENT_SEARCH_CAP ): array|WP_Error {
     global $wpdb;
     // A choice is stored as its value but matched by its label too: a label hit adds its value.
     $terms = [ $search ];
@@ -267,11 +303,18 @@ function cowboy_mcp_forms_fluent_search_ids( string $table, string $where, array
             $likes[ $variant ] = $wpdb->prepare( 'response LIKE %s', '%' . $wpdb->esc_like( $variant ) . '%' );
         }
     }
-    $sql = $wpdb->prepare( 'SELECT id, response FROM %i WHERE ', $table ) . $where . ' AND (' . implode( ' OR ', $likes ) . ') ORDER BY created_at DESC, id DESC';
-    $ids = [];
-    for ( $offset = 0; ; $offset += 500 ) {
-        $batch = (array) cowboy_mcp_forms_fluent_db( 'get_results', $sql . $wpdb->prepare( ' LIMIT %d OFFSET %d', 500, $offset ) );
-        foreach ( $batch as $row ) {
+    $sql   = $wpdb->prepare( 'SELECT id, created_at, response FROM %i WHERE ', $table ) . $where . ' AND (' . implode( ' OR ', $likes ) . ')';
+    $batch = max( 1, $batch );
+    $ids   = [];
+    $read  = 0;
+    $after = '';
+    while ( true ) {
+        $rows = (array) cowboy_mcp_forms_fluent_db( 'get_results', $sql . $after . $wpdb->prepare( ' ORDER BY created_at DESC, id DESC LIMIT %d', $batch ) );
+        $read += count( $rows );
+        if ( $read > $cap ) {
+            return new WP_Error( 'search_too_broad', sprintf( 'Too many entries contain this text to check them all (more than %d). Narrow the search with since and until.', $cap ) );
+        }
+        foreach ( $rows as $row ) {
             $response = json_decode( (string) $row['response'], true );
             foreach ( cowboy_mcp_forms_fluent_search_values( $fields, is_array( $response ) ? $response : [] ) as $text ) {
                 if ( false !== mb_stripos( $text, $search, 0, 'UTF-8' ) ) {
@@ -280,9 +323,14 @@ function cowboy_mcp_forms_fluent_search_ids( string $table, string $where, array
                 }
             }
         }
-        if ( count( $batch ) < 500 ) {
+        if ( count( $rows ) < $batch ) {
             return $ids;
         }
+        $last  = end( $rows );
+        // MySQL sorts NULL dates last in DESC order: they follow every dated row.
+        $after = null === $last['created_at']
+            ? $wpdb->prepare( ' AND created_at IS NULL AND id < %d', (int) $last['id'] )
+            : $wpdb->prepare( ' AND (created_at < %s OR created_at IS NULL OR (created_at = %s AND id < %d))', $last['created_at'], $last['created_at'], (int) $last['id'] );
     }
 }
 
@@ -309,7 +357,7 @@ function cowboy_mcp_forms_fluent_search_values( array $fields, array $response )
         $files = [];
         if ( in_array( $field['def']['type'], COWBOY_MCP_FORMS_FLUENT_REPEATERS, true ) ) {
             foreach ( cowboy_mcp_forms_fluent_repeater_rows( $field['raw'], $raw ) as $row ) {
-                foreach ( $row as [ , , $sub_kind, $cell ] ) {
+                foreach ( $row as [ , , $sub_kind, $cell, ] ) {
                     if ( 'password' !== $sub_kind ) {
                         $add( $cell );
                     }
@@ -465,17 +513,32 @@ function cowboy_mcp_forms_fluent_choices( array $field ): array {
 }
 
 /**
- * A repeater's stored value as rows of [child index, label, kind, raw cell]. The children are
- * the repeater's `fields` list. repeater_field stores rows of cells by child index (validated with
- * array_column( $value, $index ), app/Helpers/Helper.php:1550-1558); the legacy input_repeat
- * stores one list per child (rendered as $value[$child][$row], app/Modules/Form/FormDataParser.php:188-213).
+ * A repeater's stored value as rows of [child index, label, kind, raw cell, child definition].
+ * repeater_field: children are its `fields` list, rows of cells by child index (validated with
+ * array_column( $value, $index ), app/Helpers/Helper.php:1550-1558). repeater_container: children
+ * are columns[*].fields in order, minus custom_html / section_break, which render no control; each
+ * row is posted as name[row][] by control position (repeater-container-names-update,
+ * assets/js/fluentform-advanced.js; columns, app/Services/FormBuilder/FormBuilder.php:430-441).
+ * The legacy input_repeat stores one list per child (rendered as $value[$child][$row],
+ * app/Modules/Form/FormDataParser.php:188-213).
  */
 function cowboy_mcp_forms_fluent_repeater_rows( array $field, mixed $raw ): array {
     if ( ! is_array( $raw ) ) {
         return [];
     }
+    $defs = (array) ( $field['fields'] ?? [] );
+    if ( 'repeater_container' === ( $field['element'] ?? '' ) ) {
+        $defs = [];
+        foreach ( (array) ( $field['columns'] ?? [] ) as $column ) {
+            foreach ( (array) ( is_array( $column ) ? ( $column['fields'] ?? [] ) : [] ) as $child ) {
+                if ( is_array( $child ) && ! in_array( (string) ( $child['element'] ?? '' ), COWBOY_MCP_FORMS_FLUENT_NO_CONTROL, true ) ) {
+                    $defs[] = $child;
+                }
+            }
+        }
+    }
     $children = [];
-    foreach ( (array) ( $field['fields'] ?? [] ) as $index => $child ) {
+    foreach ( $defs as $index => $child ) {
         if ( is_array( $child ) ) {
             $children[ $index ] = [ $child, cowboy_mcp_forms_fluent_label( $child ), cowboy_mcp_forms_kind( 'fluentform', cowboy_mcp_forms_fluent_def( $child ) ) ];
         }
@@ -498,7 +561,7 @@ function cowboy_mcp_forms_fluent_repeater_rows( array $field, mixed $raw ): arra
         foreach ( $children as $index => [ $child, $label, $kind ] ) {
             $name = (string) ( $child['attributes']['name'] ?? '' );
             $cell = $item[ $index ] ?? ( '' !== $name ? ( $item[ $name ] ?? null ) : null );
-            $row[] = [ $index, $label, $kind, $cell ];
+            $row[] = [ $index, $label, $kind, $cell, $child ];
         }
         $rows[] = $row;
     }
@@ -513,11 +576,10 @@ function cowboy_mcp_forms_fluent_repeater_text( array $field, mixed $raw, string
     $lines = [];
     foreach ( cowboy_mcp_forms_fluent_repeater_rows( $field, $raw ) as $row ) {
         $cells = [];
-        foreach ( $row as [ $index, $label, $kind, $cell ] ) {
+        foreach ( $row as [ $index, $label, $kind, $cell, $child ] ) {
             if ( 'password' === $kind ) {
                 continue;
             }
-            $child = (array) ( $field['fields'][ $index ] ?? [] );
             $value = cowboy_mcp_forms_value( cowboy_mcp_forms_fluent_value( $child, $cell ?? '', $kind, $id, $files ), $kind )['value'];
             $text  = is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : (string) $value;
             if ( '' !== trim( $text ) ) {
