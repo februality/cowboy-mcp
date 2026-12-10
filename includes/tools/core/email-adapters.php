@@ -566,9 +566,20 @@ function cowboy_mcp_email_wpms_log_source( array $cfg, array $opt ): array {
     return [ 'kind' => null, 'table' => null, 'records' => 'none', 'keeps_days' => null, 'email_log_missing' => $missing ];
 }
 
-/** The log tool's refusal for a plugin whose log table is missing (health warns with the spec's logging-off line). */
+/**
+ * The log tool's refusal for a plugin whose log table is missing (health warns with the spec's
+ * logging-off line). Opening wp-admin does not bring the table back: each migration acts only
+ * while its stored version is below the current one (MigrationAbstract::validate_db()), and a
+ * dropped table leaves the version in place. The fix is the vendor's nonce-protected "create the
+ * missing DB tables" link, which DBRepair::fix_missing_db_tables() handles by resetting the
+ * version (WP Mail SMTP src/DBRepair.php:35-89, Easy WP SMTP src/DBRepair.php:36-90). Both
+ * plugins show it on Tools › Debug Events ("Debug Events are Not Installed Correctly": WP Mail
+ * SMTP src/Admin/Pages/DebugEventsTab.php:485-492, Easy WP SMTP :520; tab in Area.php:1108 / :949)
+ * and in Site Health, which lists the debug-events table (SiteHealth.php:269-296; Core.php
+ * get_custom_db_tables()).
+ */
 function cowboy_mcp_email_wpms_missing_table( array $cfg ): string {
-    return sprintf( "%s's log table is missing, so failures aren't recorded; opening any wp-admin page runs the plugin's database setup again.", $cfg['label'] );
+    return sprintf( "%1\$s's log table is missing, so failures aren't recorded; the \"create the missing DB tables\" link on %1\$s's Tools › Debug Events page (or Tools › Site Health) recreates it.", $cfg['label'] );
 }
 
 /** wp_email_health for one plugin of the WP Mail SMTP family. */
@@ -610,9 +621,12 @@ function cowboy_mcp_email_wpms_health( array $cfg ): array {
         // so only a missing table means failures go unrecorded.
         $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
     }
-    if ( $source['email_log_missing'] ) {
-        // Pro creates the table in a migration run on admin_init (src/Pro/Pro.php:784, src/Migrations.php:25).
-        $warnings[] = sprintf( "%s's email log is on but its email log table is missing, so only failures are listed; opening any wp-admin page runs the plugin's database setup again.", $cfg['label'] );
+    if ( $source['email_log_missing'] && null !== $source['kind'] ) {
+        // Same repair link, on Pro's Email Log page ("Email Logging is Not Installed Correctly",
+        // src/Pro/Emails/Logs/Admin/PageAbstract.php:82-127) and in Site Health, which lists the log
+        // table while the log is on (src/Pro/Pro.php:660-666). With both tables gone only the
+        // logging-off line above is shown.
+        $warnings[] = sprintf( "%1\$s's email log is on but its email log table is missing, so only failures are listed; the \"create the missing DB tables\" link on %1\$s's Email Log page (or Tools › Site Health) recreates it.", $cfg['label'] );
     }
 
     return [
@@ -709,8 +723,19 @@ function cowboy_mcp_email_wpms_log_row( array $cfg, array $row ): array {
         $to,
         is_scalar( $row['subject'] ?? null ) ? (string) $row['subject'] : null,
         cowboy_mcp_email_wpms_mailer_labels()[ $mailer ] ?? ( '' === $mailer ? null : $mailer ),
-        in_array( $status, [ 'failed', 'blocked' ], true ) && is_scalar( $row['error_text'] ?? null ) ? (string) $row['error_text'] : null
+        cowboy_mcp_email_wpms_log_error( $status, $row['error_text'] ?? null )
     );
+}
+
+/**
+ * A Pro log row's error: failed rows and blocked rows (the reason). Pro stores the blocked reason
+ * through esc_html__() (src/Pro/Emails/Logs/Logs.php:1226), so it is decoded to plain text first.
+ */
+function cowboy_mcp_email_wpms_log_error( string $status, mixed $text ): ?string {
+    if ( ! is_scalar( $text ) || ! in_array( $status, [ 'failed', 'blocked' ], true ) ) {
+        return null;
+    }
+    return 'blocked' === $status ? html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : (string) $text;
 }
 
 /** wp_email_list_log for one plugin of the WP Mail SMTP family: Pro's email log, else the error events. */
