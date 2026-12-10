@@ -48,13 +48,19 @@ class Cowboy_MCP_Privacy {
      */
     private const EMAIL_RE = '/[\p{L}\p{N}._%+\-][\p{L}\p{N}._%+\-\']{0,63}@[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?){0,9}/u';
 
-    /** Whether the owner turned masking on. Read fresh each call: only wp-admin writes it. */
     /** Post types that hold form submissions or contacts: generic post tools leave them alone while masking is on. */
     const SUBMISSION_POST_TYPES = [ 'flamingo_inbound', 'flamingo_contact', 'nf_sub' ];
+
+    /** What a masked read shows in place of a form submission's details (change journal, menu items). */
+    const HIDDEN_SUBMISSION = 'Form submission; not shown while personal details are masked.';
 
     /** Arguments that name one post by id, on any built-in tool (all of them mean a WordPress post id). */
     private const POST_ID_ARGS = [ 'post_id', 'post_parent', 'source_post_id', 'revision_id', 'compare_to' ];
 
+    /** Menu item types whose object_id is not a post. */
+    private const NON_POST_MENU_ITEM_TYPES = [ 'custom', 'taxonomy' ];
+
+    /** Whether the owner turned masking on. Read fresh each call: only wp-admin writes it. */
     public static function enabled(): bool {
         $settings = get_option( 'cowboy_mcp_settings', [] );
         return is_array( $settings ) && ! empty( $settings['mask_personal_data'] );
@@ -68,28 +74,107 @@ class Cowboy_MCP_Privacy {
         if ( ! self::enabled() ) {
             return null;
         }
+        // Point at the forms tools only while they exist (Flamingo or Ninja off: the posts stay, the tools go).
+        $forms = class_exists( 'Cowboy_MCP_Tools' ) && Cowboy_MCP_Tools::domain_available( 'forms/tools-forms.php' );
         if ( is_string( $post_or_type ) ) {
             return match ( $post_or_type ) {
-                'flamingo_inbound' => new WP_Error( 'submission_post', 'Posts of type flamingo_inbound are Flamingo messages (form submissions). List them with wp_forms_list_entries (provider: cf7).' ),
-                'nf_sub'           => new WP_Error( 'submission_post', 'Posts of type nf_sub are Ninja Forms entries (form submissions). List them with wp_forms_list_entries (provider: ninja-forms).' ),
+                'flamingo_inbound' => new WP_Error( 'submission_post', 'Posts of type flamingo_inbound are Flamingo messages (form submissions)'
+                    . ( $forms ? '. List them with wp_forms_list_entries (provider: cf7).' : "; they aren't available while personal details are masked." ) ),
+                'nf_sub'           => new WP_Error( 'submission_post', 'Posts of type nf_sub are Ninja Forms entries (form submissions)'
+                    . ( $forms ? '. List them with wp_forms_list_entries (provider: ninja-forms).' : "; they aren't available while personal details are masked." ) ),
                 'flamingo_contact' => new WP_Error( 'submission_post', "Posts of type flamingo_contact are Flamingo address-book contacts; they aren't available while personal details are masked." ),
                 default            => null,
             };
         }
-        $post = $post_or_type instanceof WP_Post ? $post_or_type : ( $post_or_type > 0 ? get_post( $post_or_type ) : null ); // get_post( 0 ) is the global post
-        if ( $post instanceof WP_Post && 'revision' === $post->post_type && $post->post_parent > 0 ) {
-            $post = get_post( (int) $post->post_parent );
-        }
-        if ( ! $post instanceof WP_Post ) {
+        $post = self::resolve_post( $post_or_type );
+        if ( null === $post ) {
             return null;
         }
         $id = (int) $post->ID;
         return match ( $post->post_type ) {
-            'flamingo_inbound' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo message (form submission). Read it with wp_forms_get_entry (provider: cf7, entry_id: {$id})." ),
-            'nf_sub'           => new WP_Error( 'submission_post', "Post {$id} is a Ninja Forms entry (form submission). Read it with wp_forms_get_entry (provider: ninja-forms, entry_id: {$id})." ),
+            'flamingo_inbound' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo message (form submission)"
+                . ( $forms ? ". Read it with wp_forms_get_entry (provider: cf7, entry_id: {$id})." : "; it isn't available while personal details are masked." ) ),
+            'nf_sub'           => new WP_Error( 'submission_post', "Post {$id} is a Ninja Forms entry (form submission)"
+                . ( $forms ? ". Read it with wp_forms_get_entry (provider: ninja-forms, entry_id: {$id})." : "; it isn't available while personal details are masked." ) ),
             'flamingo_contact' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo address-book contact; it isn't available while personal details are masked." ),
             default            => null,
         };
+    }
+
+    /** The post an id or WP_Post names (a revision resolves to its parent); null when there is none. */
+    private static function resolve_post( int|WP_Post $post ): ?WP_Post {
+        $post = $post instanceof WP_Post ? $post : ( $post > 0 ? get_post( $post ) : null ); // get_post( 0 ) is the global post
+        if ( $post instanceof WP_Post && 'revision' === $post->post_type && $post->post_parent > 0 ) {
+            $post = get_post( (int) $post->post_parent );
+        }
+        return $post instanceof WP_Post ? $post : null;
+    }
+
+    /** Whether an id names a form submission post (or a revision of one), whatever the switch says. */
+    public static function is_submission_post( int $id ): bool {
+        $post = self::resolve_post( $id );
+        return null !== $post && in_array( $post->post_type, self::SUBMISSION_POST_TYPES, true );
+    }
+
+    /**
+     * Whether a menu item (tool tree, journal snapshot or nav-menu shape: type, object, object_id) points
+     * at a submission. WordPress titles a post item from the post object_id names, whatever object says.
+     */
+    public static function menu_item_is_submission( array $item ): bool {
+        $type = is_scalar( $item['type'] ?? null ) ? sanitize_key( (string) $item['type'] ) : 'custom';
+        if ( in_array( $type, self::NON_POST_MENU_ITEM_TYPES, true ) ) {
+            return false;
+        }
+        $object = is_scalar( $item['object'] ?? null ) ? self::type_key( (string) $item['object'] ) : '';
+        $id     = $item['object_id'] ?? 0;
+        return in_array( $object, self::SUBMISSION_POST_TYPES, true )
+            || ( ( is_scalar( $id ) || is_array( $id ) ) && self::is_submission_post( (int) $id ) );
+    }
+
+    /**
+     * wp_list_changes rows, with masking on: a form submission's journaled state (posts, menu items
+     * pointing at one, search-and-replace rows of one or of a post since deleted) is replaced with HIDDEN_SUBMISSION, and its
+     * label (the post title) too. The journal itself keeps the true values, so undo still restores them.
+     */
+    public static function journal_rows( array $rows ): array {
+        if ( ! self::enabled() ) {
+            return $rows;
+        }
+        global $wpdb;
+        foreach ( $rows as &$row ) {
+            $type  = (string) ( $row['object_type'] ?? '' );
+            $id    = (int) ( $row['object_id'] ?? 0 );
+            $state = is_array( $row['before_state'] ?? null ) ? $row['before_state'] : null;
+            if ( in_array( $type, [ 'post', 'media' ], true ) ) {
+                $post_type = is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : null;
+                if ( in_array( $post_type, self::SUBMISSION_POST_TYPES, true ) || self::is_submission_post( $id ) ) {
+                    $row['object_label'] = "Form submission #{$id}";
+                    if ( null !== $state ) {
+                        $row['before_state'] = [ 'post_type' => $post_type ?? get_post_type( $id ), 'hidden' => self::HIDDEN_SUBMISSION ];
+                    }
+                }
+            } elseif ( 'menu' === $type && is_array( $state['items'] ?? null ) ) {
+                foreach ( $state['items'] as $i => $item ) {
+                    if ( is_array( $item ) && self::menu_item_is_submission( $item ) ) {
+                        $row['before_state']['items'][ $i ]['title'] = self::HIDDEN_SUBMISSION;
+                    }
+                }
+            } elseif ( 'db_rows' === $type && is_array( $state['rows'] ?? null ) ) {
+                foreach ( $state['rows'] as $i => $r ) {
+                    // A row of a post deleted since is hidden too: nothing left says it wasn't a submission.
+                    $pk = (int) ( $r['pk_val'] ?? 0 );
+                    if ( is_array( $r ) && ( $r['table'] ?? '' ) === $wpdb->posts && ( $pk < 1 || ! get_post( $pk ) || self::is_submission_post( $pk ) ) ) {
+                        foreach ( [ 'old', 'new' ] as $col ) {
+                            if ( array_key_exists( $col, $r ) ) {
+                                $row['before_state']['rows'][ $i ][ $col ] = self::HIDDEN_SUBMISSION;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        unset( $row );
+        return $rows;
     }
 
     /**
@@ -123,6 +208,13 @@ class Cowboy_MCP_Privacy {
                 return $refused;
             }
         }
+        // Menu items: WordPress titles a post item from its target, so wp_list_menu_items would read it back.
+        if ( 'wp_set_menu_items' === $tool && is_array( $args['items'] ?? null ) ) {
+            $refused = self::refuse_menu_items( $args['items'] );
+            if ( $refused ) {
+                return $refused;
+            }
+        }
         $type = $args['post_type'] ?? null;
         if ( is_string( $type ) ) {
             $refused = self::refuse_post( self::type_key( $type ) );
@@ -139,6 +231,32 @@ class Cowboy_MCP_Privacy {
             }
         }
         return $args;
+    }
+
+    /** The refusal for the first item (children included) whose target is a submission post. */
+    private static function refuse_menu_items( array $items ): ?WP_Error {
+        foreach ( $items as $item ) {
+            if ( ! is_array( $item ) ) {
+                continue;
+            }
+            $type = is_scalar( $item['type'] ?? null ) ? sanitize_key( (string) $item['type'] ) : 'custom';   // the handler's default
+            if ( ! in_array( $type, self::NON_POST_MENU_ITEM_TYPES, true ) ) {
+                $id = $item['object_id'] ?? 0;
+                if ( ! is_object( $id ) ) {   // judged as the handler casts it: (int)
+                    $refused = self::refuse_post( (int) $id );
+                    if ( $refused ) {
+                        return $refused;
+                    }
+                }
+            }
+            if ( is_array( $item['children'] ?? null ) ) {
+                $refused = self::refuse_menu_items( $item['children'] );
+                if ( $refused ) {
+                    return $refused;
+                }
+            }
+        }
+        return null;
     }
 
     /** A post type name as the handlers' sanitize_key() and the accent- and case-blind post_type column see it. */

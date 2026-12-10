@@ -1962,12 +1962,16 @@ class Cowboy_MCP_Rollback {
 		$copy_of = ( 'post' === $type && 'create' === $row['action'] && 'wp_create_post' === $row['tool'] && class_exists( 'Cowboy_MCP_Drafts' ) )
 			? Cowboy_MCP_Drafts::original_of( (int) $id )
 			: 0;
+		// An agent's conflict message names the object; a masked form submission is named by id only.
+		$label = 'admin' === $actor || ! class_exists( 'Cowboy_MCP_Privacy' )
+			? $row['object_label']
+			: ( Cowboy_MCP_Privacy::journal_rows( [ $row ] )[0]['object_label'] ?? $row['object_label'] );
 		if ( ! $force && $row['after_hash'] !== null && $row['after_hash'] !== '' && $current_hash !== $row['after_hash']
 			&& ! self::legacy_ping_hash_matches( $type, $pre_undo, (string) $row['after_hash'] )
 			&& ! ( $copy_of > 0 && hash_equals( (string) $row['after_hash'], self::draft_copy_hash( $pre_undo ) ) ) ) {
 			return new WP_Error(
 				'undo_conflict',
-				"Conflict: '{$row['object_label']}' ({$type} {$id}) has been modified since change #{$change_id} was made. "
+				"Conflict: '{$label}' ({$type} {$id}) has been modified since change #{$change_id} was made. "
 					. 'Undoing now would clobber the later change.',
 				[ 'suggestion' => ( class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() )
 					? 'Undo the later change first, or pass both change ids in change_ids. A drafts-only connection cannot force an undo.'

@@ -37,16 +37,19 @@ function cowboy_mcp_menu_item_args( array $node, int $parent, int $position ): a
 /** Nested tree of a menu's items, children under `children`. */
 function cowboy_mcp_menu_items_tree( int $menu_id ): array {
     $items     = wp_get_nav_menu_items( $menu_id ) ?: [];
+    $masked    = Cowboy_MCP_Privacy::enabled();
     $by_parent = [];
     foreach ( $items as $item ) {
         $by_parent[ (int) $item->menu_item_parent ][] = $item;
     }
-    $build = function ( int $parent ) use ( &$build, $by_parent ): array {
+    $build = function ( int $parent ) use ( &$build, $by_parent, $masked ): array {
         $out = [];
         foreach ( $by_parent[ $parent ] ?? [] as $item ) {
-            $out[] = [
+            // "Mask personal details": a post item takes its title from its target, e.g. a contact's email.
+            $hidden = $masked && Cowboy_MCP_Privacy::menu_item_is_submission( [ 'type' => $item->type, 'object' => $item->object, 'object_id' => $item->object_id ] );
+            $out[]  = [
                 'db_id'       => (int) $item->db_id,
-                'title'       => $item->title,
+                'title'       => $hidden ? Cowboy_MCP_Privacy::HIDDEN_SUBMISSION : $item->title,
                 'url'         => $item->url,
                 'type'        => $item->type,
                 'object'      => $item->object,

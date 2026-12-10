@@ -39,7 +39,9 @@ return [
     ],
     'handlers' => [
         'wp_list_changes' => function ( array $a ) {
-            return Cowboy_MCP_Rollback::query( $a );
+            $result            = Cowboy_MCP_Rollback::query( $a );
+            $result['entries'] = Cowboy_MCP_Privacy::journal_rows( $result['entries'] );   // "Mask personal details"
+            return $result;
         },
 
         'wp_undo_change' => function ( array $a ) {
