@@ -183,6 +183,21 @@ function cowboy_mcp_forms_cf7_orphan_channels( array $claimed ): array {
     return $out;
 }
 
+/**
+ * The orphan channels wp_forms_list lists (term id => WP_Term): under "Contact Form 7", claimed by
+ * no form, holding at least one message. The only channels a `channel-<id>` form id may name.
+ * $claimed: channel term id => anything, from cowboy_mcp_forms_cf7_channel_forms() when omitted.
+ */
+function cowboy_mcp_forms_cf7_listed_orphans( ?array $claimed = null ): array {
+    $out = [];
+    foreach ( cowboy_mcp_forms_cf7_orphan_channels( $claimed ?? cowboy_mcp_forms_cf7_channel_forms() ) as $term_id => $term ) {
+        if ( cowboy_mcp_forms_cf7_count( $term_id, array_keys( COWBOY_MCP_FORMS_CF7_STATUSES ) ) ) {
+            $out[ $term_id ] = $term;   // no form and no messages: nothing to read, not listed
+        }
+    }
+    return $out;
+}
+
 /** Messages on a channel (this channel only, not its children) in the given post statuses. */
 function cowboy_mcp_forms_cf7_count( int $channel, array $statuses = [ 'publish' ] ): int {
     if ( ! $channel ) {
@@ -251,10 +266,7 @@ function cowboy_mcp_forms_cf7_forms(): array {
     if ( ! $stores ) {
         return $out;
     }
-    foreach ( cowboy_mcp_forms_cf7_orphan_channels( $claimed ) as $term_id => $term ) {
-        if ( ! cowboy_mcp_forms_cf7_count( $term_id, array_keys( COWBOY_MCP_FORMS_CF7_STATUSES ) ) ) {
-            continue;   // no form and no messages: nothing to read
-        }
+    foreach ( cowboy_mcp_forms_cf7_listed_orphans( $claimed ) as $term_id => $term ) {
         $out[] = [
             'id'      => 'channel-' . $term_id,
             'title'   => (string) $term->name,
@@ -273,8 +285,10 @@ function cowboy_mcp_forms_cf7_resolve_form( string $form_id ): array|WP_Error {
     $missing = new WP_Error( 'unknown_form', sprintf( 'No form %s in Contact Form 7. Forms are listed by wp_forms_list.', $form_id ) );
 
     if ( preg_match( '/^channel-([1-9]\d*)$/', $form_id, $m ) ) {
-        $term = get_term( (int) $m[1], Flamingo_Inbound_Message::channel_taxonomy );
-        return $term instanceof WP_Term ? [ 'channel' => (int) $term->term_id, 'types' => null ] : $missing;
+        // Only an orphan CF7 channel wp_forms_list lists: never the "Contact Form 7" parent (it
+        // holds every form's channel), a live form's channel (it has its own id) or another
+        // plugin's Flamingo channel.
+        return isset( cowboy_mcp_forms_cf7_listed_orphans()[ (int) $m[1] ] ) ? [ 'channel' => (int) $m[1], 'types' => null ] : $missing;
     }
     if ( ! preg_match( '/^[1-9]\d*$/', $form_id ) ) {
         return $missing;
@@ -347,7 +361,8 @@ function cowboy_mcp_forms_cf7_entries( array $q ): array|WP_Error {
 
     $statuses = 'all' === $q['status'] ? array_keys( COWBOY_MCP_FORMS_CF7_STATUSES ) : [ array_search( $q['status'], COWBOY_MCP_FORMS_CF7_STATUSES, true ) ];
     $args     = [
-        'channel_id'     => $form['channel'],   // find() turns this into one term_id tax clause
+        // This channel only: find()'s channel_id clause would include child terms.
+        'tax_query'      => [ [ 'taxonomy' => Flamingo_Inbound_Message::channel_taxonomy, 'field' => 'term_id', 'terms' => $form['channel'], 'include_children' => false ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one indexed term.
         'post_status'    => $statuses,
         'posts_per_page' => (int) $q['per_page'],
         'offset'         => ( (int) $q['page'] - 1 ) * (int) $q['per_page'],
@@ -400,17 +415,28 @@ function cowboy_mcp_forms_cf7_entry( string $entry_id ): array|WP_Error {
         return $missing;
     }
 
+    // Only messages on a CF7 form's channel or on an orphan channel wp_forms_list lists: not
+    // other plugins' Flamingo messages, the "Contact Form 7" parent, or messages with no channel.
     $terms   = wp_get_object_terms( $post->ID, Flamingo_Inbound_Message::channel_taxonomy, [ 'orderby' => 'term_id' ] );
+    $forms   = cowboy_mcp_forms_cf7_channel_forms();
+    $orphans = null;
     $form_id = '';
-    $types   = null;
-    if ( is_array( $terms ) && $terms ) {
-        $forms   = cowboy_mcp_forms_cf7_channel_forms();
-        $channel = (int) $terms[0]->term_id;
-        $form_id = $forms[ $channel ] ?? 'channel-' . $channel;
+    foreach ( is_array( $terms ) ? $terms : [] as $term ) {
+        $channel = (int) $term->term_id;
         if ( isset( $forms[ $channel ] ) ) {
-            $form  = cowboy_mcp_forms_cf7_resolve_form( $form_id );
-            $types = is_wp_error( $form ) ? null : $form['types'];
+            $form_id = $forms[ $channel ];
+            break;
+        }
+        $orphans ??= cowboy_mcp_forms_cf7_listed_orphans( $forms );
+        if ( isset( $orphans[ $channel ] ) ) {
+            $form_id = 'channel-' . $channel;
+            break;
         }
     }
+    if ( '' === $form_id ) {
+        return $missing;
+    }
+    $form  = cowboy_mcp_forms_cf7_resolve_form( $form_id );
+    $types = is_wp_error( $form ) ? null : $form['types'];
     return cowboy_mcp_forms_cf7_shape( new Flamingo_Inbound_Message( $post ), $post, $form_id, $types, true );
 }
