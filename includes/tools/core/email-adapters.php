@@ -16,6 +16,9 @@ defined( 'ABSPATH' ) || exit;
 
 const COWBOY_MCP_EMAIL_PHP_MAIL_WARNING = 'Sending through PHP mail(): WordPress keeps no record of failures and mail from many hosts lands in spam; an SMTP plugin fixes both';
 
+/** The same advice while a mail plugin is active but set to PHP mail() (Ruling FV); %s = the plugin's label. */
+const COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING = 'Sending through PHP mail(): mail from many hosts lands in spam; choose a mailer in %s.';
+
 const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only one sends';
 
 /** Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP only when the debug-events table is missing. */
@@ -53,20 +56,66 @@ function cowboy_mcp_email_adapters(): array {
  * ================================================================ */
 
 /**
- * Error text safe to show: secrets scrubbed, the SMTP transcript cut (a debug transcript starts
- * at the plugin's "SMTP Debug:" line; an AUTH command (AUTH LOGIN, AUTH PLAIN <credentials>, …)
- * and everything after it go; CLIENT -> SERVER lines carry headers and body), lines of pure
- * base64 (12+ chars) dropped, capped at 2,000 chars.
+ * How the lines of a PHPMailer debug transcript start, whatever the site's language: SMTP.php
+ * edebug() (Connection:, SERVER -> CLIENT:, CLIENT -> SERVER: (DATA = headers and body), SMTP
+ * ERROR/NOTICE/INBOUND:, SMTP -> get_lines(), Auth method…) and PHPMailer.php edebug() for mail()
+ * and sendmail (Sending with …, Sendmail path/command:, Envelope sender:, then To/Subject/Headers),
+ * plus the vendors' English "SMTP Debug:" marker. Upper-case "SMTP ERROR:" is the debug line;
+ * PHPMailer's own ErrorInfo reads "SMTP Error:" and is kept. The plugins write the marker with
+ * esc_html__() (WP Mail SMTP src/MailCatcherTrait.php:341, Easy WP SMTP :347), so it is in the
+ * sending user's language: the transcript is cut at its first PHPMailer line instead.
+ */
+const COWBOY_MCP_EMAIL_TRANSCRIPT_STARTS = [
+    'SMTP Debug:',
+    'Connection: ',
+    'Connection failed. ',
+    'SERVER -> CLIENT:',
+    'CLIENT -> SERVER:',
+    'SMTP ERROR:',
+    'SMTP NOTICE:',
+    'SMTP INBOUND:',
+    'SMTP -> ',
+    'Auth method',
+    'Requested auth method',
+    'Sending with ',
+    'Sendmail path:',
+    'Sendmail command:',
+    'Envelope sender:',
+];
+
+/** Whether a line opens or continues a debug transcript (PHPMailer's "echo" output may prefix a timestamp). */
+function cowboy_mcp_email_is_transcript_line( string $line ): bool {
+    $line = (string) preg_replace( '/\A\s*(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\s+)?/', '', $line );
+    foreach ( COWBOY_MCP_EMAIL_TRANSCRIPT_STARTS as $start ) {
+        if ( str_starts_with( $line, $start ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Error text safe to show: secrets scrubbed; the debug transcript cut at its first line (see
+ * COWBOY_MCP_EMAIL_TRANSCRIPT_STARTS), together with the marker line just before it when that
+ * line is marker-shaped (a short label ending in one colon, e.g. "Débogage SMTP :"); an AUTH
+ * command (AUTH LOGIN, AUTH PLAIN <credentials>, …) and everything after it go; lines of pure
+ * base64 (12+ chars) dropped; capped at 2,000 chars.
  */
 function cowboy_mcp_email_clean_error( string $text ): string {
     $text = Cowboy_MCP_Security::scrub_secrets( $text );
     $keep = [];
     foreach ( preg_split( '/\r\n|\r|\n/', $text ) as $line ) {
         $trim = trim( $line );
-        if ( 'SMTP Debug:' === $trim || preg_match( '/\bAUTH(?:\s+[A-Z][A-Z0-9-]*|\s*\z)/', $line ) ) {
+        if ( cowboy_mcp_email_is_transcript_line( $line ) ) {
+            if ( [] !== $keep && preg_match( '/\A[^:]{1,40}:\s*\z/u', (string) end( $keep ) ) ) {
+                array_pop( $keep );
+            }
             break;
         }
-        if ( '' === $trim || str_contains( $line, 'CLIENT -> SERVER:' ) || preg_match( '#^[A-Za-z0-9+/]{12,}={0,2}\z#', $trim ) ) {
+        if ( preg_match( '/\bAUTH(?:\s+[A-Z][A-Z0-9-]*|\s*\z)/', $line ) ) {
+            break;
+        }
+        if ( '' === $trim || preg_match( '#^[A-Za-z0-9+/]{12,}={0,2}\z#', $trim ) ) {
             continue;
         }
         $keep[] = rtrim( $line );
@@ -159,9 +208,29 @@ function cowboy_mcp_email_db( string $method, string $sql ): mixed {
     $error  = (string) $wpdb->last_error;
     $wpdb->suppress_errors( $quiet );
     if ( '' !== $error ) {
-        throw new RuntimeException( esc_html( 'database error: ' . preg_replace( "/ near '.*\\z/s", '', $error ) ) );
+        // Plain text: the message reaches the agent inside a JSON tool result, never HTML (esc_html()
+        // would turn "doesn't" into "doesn&#039;t"); callers scrub secrets before using it.
+        $failure = new RuntimeException( 'database error: ' . preg_replace( "/ near '.*\\z/s", '', $error ) );
+        throw $failure;
     }
     return $result;
+}
+
+/**
+ * "<column, cut before any debug transcript> LIKE %search%": one SUBSTRING_INDEX per transcript
+ * line start, each anchored to a line break (SUBSTRING_INDEX matches case-sensitively, so the
+ * debug "SMTP ERROR:" never cuts at ErrorInfo's "SMTP Error:").
+ */
+function cowboy_mcp_email_error_like( string $column, string $search ): string {
+    global $wpdb;
+    $expr = '%i';
+    $args = [ $column ];
+    foreach ( COWBOY_MCP_EMAIL_TRANSCRIPT_STARTS as $start ) {
+        $expr   = 'SUBSTRING_INDEX(' . $expr . ', %s, 1)';
+        $args[] = "\n" . $start;
+    }
+    $args[] = '%' . $wpdb->esc_like( $search ) . '%';
+    return $wpdb->prepare( $expr . ' LIKE %s', ...$args ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $expr is built from fixed placeholders only.
 }
 
 /** Retention in seconds ('' / 0 = kept until deleted) as whole days, or null for "forever". */
@@ -483,15 +552,18 @@ function cowboy_mcp_email_wpms_connections( array $cfg ): array {
 /**
  * Where this plugin's failures are kept right now: Pro's email log while it is on and its table
  * exists ({kind: email_log, records: all}), else the debug-events table (errors only), else none.
+ * `email_log_missing` is true when Pro's email log is on but its table is gone (the fallback shows).
  */
 function cowboy_mcp_email_wpms_log_source( array $cfg, array $opt ): array {
-    if ( null !== $cfg['email_log'] && true === (bool) cowboy_mcp_email_wpms_get( $cfg, $opt, 'logs.enabled' ) && cowboy_mcp_email_table_exists( $cfg['email_log'] ) ) {
-        return [ 'kind' => 'email_log', 'table' => $cfg['email_log'], 'records' => 'all', 'keeps_days' => cowboy_mcp_email_keeps_days( cowboy_mcp_email_wpms_get( $cfg, $opt, 'logs.log_retention_period' ) ) ];
+    $log_on  = null !== $cfg['email_log'] && true === (bool) cowboy_mcp_email_wpms_get( $cfg, $opt, 'logs.enabled' );
+    $missing = $log_on && ! cowboy_mcp_email_table_exists( $cfg['email_log'] );
+    if ( $log_on && ! $missing ) {
+        return [ 'kind' => 'email_log', 'table' => $cfg['email_log'], 'records' => 'all', 'keeps_days' => cowboy_mcp_email_keeps_days( cowboy_mcp_email_wpms_get( $cfg, $opt, 'logs.log_retention_period' ) ), 'email_log_missing' => false ];
     }
     if ( cowboy_mcp_email_table_exists( $cfg['debug_table'] ) ) {
-        return [ 'kind' => 'debug_events', 'table' => $cfg['debug_table'], 'records' => 'errors_only', 'keeps_days' => cowboy_mcp_email_keeps_days( cowboy_mcp_email_wpms_get( $cfg, $opt, 'debug_events.retention_period' ) ) ];
+        return [ 'kind' => 'debug_events', 'table' => $cfg['debug_table'], 'records' => 'errors_only', 'keeps_days' => cowboy_mcp_email_keeps_days( cowboy_mcp_email_wpms_get( $cfg, $opt, 'debug_events.retention_period' ) ), 'email_log_missing' => $missing ];
     }
-    return [ 'kind' => null, 'table' => null, 'records' => 'none', 'keeps_days' => null ];
+    return [ 'kind' => null, 'table' => null, 'records' => 'none', 'keeps_days' => null, 'email_log_missing' => $missing ];
 }
 
 /** The log tool's refusal for a plugin whose log table is missing (health warns with the spec's logging-off line). */
@@ -524,7 +596,7 @@ function cowboy_mcp_email_wpms_health( array $cfg ): array {
 
     $warnings = [];
     if ( 'mail' === $mailer ) {
-        $warnings[] = COWBOY_MCP_EMAIL_PHP_MAIL_WARNING;
+        $warnings[] = sprintf( COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING, $cfg['label'] );
     }
     if ( cowboy_mcp_email_from_domain_differs( '' === $from_email ? null : $from_email ) ) {
         $warnings[] = "From address domain differs from the site's domain";
@@ -537,6 +609,10 @@ function cowboy_mcp_email_wpms_health( array $cfg ): array {
         // Errors always go to debug events (DebugEvents::add(), WP Mail SMTP src/Admin/DebugEvents/DebugEvents.php:180-204),
         // so only a missing table means failures go unrecorded.
         $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
+    }
+    if ( $source['email_log_missing'] ) {
+        // Pro creates the table in a migration run on admin_init (src/Pro/Pro.php:784, src/Migrations.php:25).
+        $warnings[] = sprintf( "%s's email log is on but its email log table is missing, so only failures are listed; opening any wp-admin page runs the plugin's database setup again.", $cfg['label'] );
     }
 
     return [
@@ -633,7 +709,7 @@ function cowboy_mcp_email_wpms_log_row( array $cfg, array $row ): array {
         $to,
         is_scalar( $row['subject'] ?? null ) ? (string) $row['subject'] : null,
         cowboy_mcp_email_wpms_mailer_labels()[ $mailer ] ?? ( '' === $mailer ? null : $mailer ),
-        'failed' === $status && is_scalar( $row['error_text'] ?? null ) ? (string) $row['error_text'] : null
+        in_array( $status, [ 'failed', 'blocked' ], true ) && is_scalar( $row['error_text'] ?? null ) ? (string) $row['error_text'] : null
     );
 }
 
@@ -653,7 +729,7 @@ function cowboy_mcp_email_wpms_log( array $cfg, array $q ): array|WP_Error {
     if ( 'email_log' === $source['kind'] ) {
         $where[] = match ( $q['status'] ) {
             'failed' => 'status = 0',
-            'sent'   => 'status IN (1, 2, 3)',
+            'sent'   => 'status IN (1, 3)',   // sent, delivered; 2 (waiting) can still fail
             default  => '1 = 1',
         };
         $date = 'date_sent';
@@ -669,8 +745,9 @@ function cowboy_mcp_email_wpms_log( array $cfg, array $q ): array|WP_Error {
         $where[] = 'event_type = 0';
         $date    = 'created_at';
         if ( null !== $q['search'] ) {
-            // Match the error only: the debug transcript (headers, body, AUTH) follows the "SMTP Debug:" line.
-            $where[] = $wpdb->prepare( 'SUBSTRING_INDEX(content, %s, 1) LIKE %s', 'SMTP Debug:', '%' . $wpdb->esc_like( (string) $q['search'] ) . '%' );
+            // Match the error only: cut the content at the first line that starts a debug transcript
+            // (headers, body, AUTH), whatever language the marker before it is in.
+            $where[] = cowboy_mcp_email_error_like( 'content', (string) $q['search'] );
         }
         $columns = 'id, content, created_at';
     }
