@@ -30,7 +30,9 @@ const COWBOY_MCP_FORMS_GRAVITY_STATUSES = [ 'active', 'spam', 'trash' ];
 /**
  * A form's value-holding fields, in form order: [[GF_Field, label, field_def]]. Display-only
  * fields (html, section, page, captcha, honeypot, submit) are skipped. Shared by the forms
- * listing and the entries so their kinds always match.
+ * listing and the entries so their kinds always match. A field flagged as personal data, or one
+ * visitors never see (visibility hidden or administrative), is hidden unless its type says more.
+ * Also takes a repeater's sub-fields as ['fields' => $repeater->fields].
  */
 function cowboy_mcp_forms_gravity_fields( array $form ): array {
     $out = [];
@@ -49,7 +51,7 @@ function cowboy_mcp_forms_gravity_fields( array $form ): array {
         $out[] = [ $field, $label, [
             'type'       => $type,
             'input_type' => (string) ( $field->inputType ?? '' ),
-            'personal'   => ! empty( $field->personalDataErase ),
+            'personal'   => ! empty( $field->personalDataErase ) || in_array( (string) ( $field->visibility ?? '' ), [ 'hidden', 'administrative' ], true ),
         ] ];
     }
     return $out;
@@ -112,15 +114,13 @@ function cowboy_mcp_forms_gravity_entries( array $q ): array|WP_Error {
         if ( null === $q[ $ours ] ) {
             continue;
         }
-        $local = get_date_from_gmt( (string) $q[ $ours ], 'Y-m-d H:i:s' );
-        if ( 1 !== preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $local ) ) {
-            return new WP_Error( 'invalid_date', 'Dates must be YYYY-MM-DD (e.g. 2026-03-05).' );
-        }
-        $criteria[ $theirs ] = $local;
+        $criteria[ $theirs ] = get_date_from_gmt( (string) $q[ $ours ], 'Y-m-d H:i:s' );
     }
     if ( null !== $q['search'] && '' !== $q['search'] ) {
-        // An empty key is Gravity's search across every field value.
-        $criteria['field_filters'] = [ 'mode' => 'all', [ 'key' => 0, 'operator' => 'contains', 'value' => (string) $q['search'] ] ];
+        // An empty key is Gravity's search across every field value. GF wraps the value in %…%
+        // for LIKE without escaping it: % and _ must match themselves, not act as wildcards.
+        global $wpdb;
+        $criteria['field_filters'] = [ 'mode' => 'all', [ 'key' => 0, 'operator' => 'contains', 'value' => $wpdb->esc_like( (string) $q['search'] ) ] ];
     }
     $per_page = max( 1, (int) $q['per_page'] );   // page_size 0 would drop the LIMIT
     $total    = 0;
@@ -230,6 +230,10 @@ function cowboy_mcp_forms_gravity_value( object $field, array $entry, string $ki
         return cowboy_mcp_forms_gravity_list_text( $raw );
     }
 
+    if ( is_array( $field->fields ?? null ) ) {
+        return cowboy_mcp_forms_gravity_repeater_text( $field, $raw, $files );
+    }
+
     $inputs = method_exists( $field, 'get_entry_inputs' ) ? $field->get_entry_inputs() : ( $field->inputs ?? null );
     if ( is_array( $inputs ) && $inputs ) {
         if ( 'consent' === $type ) {
@@ -258,6 +262,47 @@ function cowboy_mcp_forms_gravity_value( object $field, array $entry, string $ki
         return cowboy_mcp_forms_gravity_choice_text( $field, $raw );
     }
     return $raw;
+}
+
+/**
+ * A repeater's items (hydrated by GF as [index => [sub-field or input id => value]]) as text:
+ * one item per line, "Label: value, …". Each sub-field is converted and masked by its own kind,
+ * so the whole stays free text; password sub-fields are skipped (GF decrypts only top-level
+ * passwords, so a stored one would come back as ciphertext or plain text). Nested repeaters
+ * recurse; sub-field uploads join $files.
+ */
+function cowboy_mcp_forms_gravity_repeater_text( object $repeater, mixed $items, array &$files ): string {
+    if ( ! is_array( $items ) ) {
+        return '';
+    }
+    $subs  = cowboy_mcp_forms_gravity_fields( [ 'fields' => $repeater->fields ] );
+    $lines = [];
+    foreach ( $items as $item ) {
+        if ( ! is_array( $item ) ) {
+            continue;
+        }
+        $cells = [];
+        foreach ( $subs as [ $sub, $label, $def ] ) {
+            $kind = cowboy_mcp_forms_kind( 'gravityforms', $def );
+            if ( 'password' === $kind ) {
+                continue;
+            }
+            $value = cowboy_mcp_forms_gravity_value( $sub, $item, $kind, $files );
+            if ( is_array( $sub->fields ?? null ) ) {
+                $text = str_replace( "\n", '; ', (string) $value );   // a nested repeater's lines
+            } else {
+                $value = cowboy_mcp_forms_value( $value, $kind )['value'];   // masked by the sub-field's kind
+                $text  = is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : (string) $value;
+            }
+            if ( '' !== trim( $text ) ) {
+                $cells[] = ( '' === $label ? (string) $sub->id : $label ) . ': ' . $text;
+            }
+        }
+        if ( $cells ) {
+            $lines[] = implode( ', ', $cells );
+        }
+    }
+    return implode( "\n", $lines );
 }
 
 /** A choice's label for its stored value (the value itself when no choice matches). */
@@ -297,7 +342,7 @@ function cowboy_mcp_forms_gravity_list_text( mixed $raw ): string {
     if ( ! is_string( $raw ) || '' === $raw ) {
         return '';
     }
-    $rows = class_exists( 'GFCommon' ) ? GFCommon::maybe_unserialize( $raw ) : $raw;   // allowed_classes false
+    $rows = cowboy_mcp_forms_gravity_unserialize( $raw );
     if ( ! is_array( $rows ) ) {
         return is_scalar( $rows ) ? (string) $rows : '';
     }
@@ -319,4 +364,19 @@ function cowboy_mcp_forms_gravity_list_text( mixed $raw ): string {
         }
     }
     return implode( "\n", $lines );
+}
+
+/**
+ * A serialized stored value unserialized without objects (allowed_classes false); anything else
+ * as given. GFCommon::maybe_unserialize() does exactly this but exists only since GF 3.1.1.
+ * $vendor_helper false forces the fallback (harness).
+ */
+function cowboy_mcp_forms_gravity_unserialize( string $raw, bool $vendor_helper = true ): mixed {
+    if ( $vendor_helper && method_exists( 'GFCommon', 'maybe_unserialize' ) ) {
+        return GFCommon::maybe_unserialize( $raw );
+    }
+    if ( ! is_serialized( $raw ) ) {
+        return $raw;
+    }
+    return @unserialize( trim( $raw ), [ 'allowed_classes' => false ] );   // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
 }
