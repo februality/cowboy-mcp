@@ -239,6 +239,7 @@ class Cowboy_MCP_Checkpoint {
 		$total  = 0;
 		$sum    = 0;
 		$cols   = null;
+		$bits   = self::bit_columns( $table );
 		while ( true ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `{$table}` LIMIT %d OFFSET %d", self::CHUNK_ROWS, $offset ), ARRAY_A );
@@ -253,8 +254,14 @@ class Cowboy_MCP_Checkpoint {
 			foreach ( $rows as $row ) {
 				$sum  = ( $sum + self::row_fp( $row ) ) % self::FP_PRIME;
 				$vals = [];
-				foreach ( $row as $v ) {
-					$vals[] = $v === null ? 'NULL' : "'" . $wpdb->remove_placeholder_escape( esc_sql( (string) $v ) ) . "'";
+				foreach ( $row as $col => $v ) {
+					if ( $v === null ) {
+						$vals[] = 'NULL';
+					} elseif ( isset( $bits[ $col ] ) ) {
+						$vals[] = self::bit_literal( (string) $v );
+					} else {
+						$vals[] = "'" . $wpdb->remove_placeholder_escape( esc_sql( (string) $v ) ) . "'";
+					}
 				}
 				$tuple = '(' . implode( ',', $vals ) . ')';
 				if ( $stmt !== '' && strlen( $head . $stmt . ',' . $tuple ) > self::MAX_STMT ) {
@@ -270,6 +277,32 @@ class Cowboy_MCP_Checkpoint {
 			$offset += self::CHUNK_ROWS;
 		}
 		return $total;
+	}
+
+	/** Names of the table's BIT columns (as keys), e.g. Ninja Forms' wp_nf3_* flags. */
+	private static function bit_columns( string $table ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$columns = $wpdb->get_results( "SHOW COLUMNS FROM `{$table}`", ARRAY_A );
+		$bits    = [];
+		foreach ( (array) $columns as $column ) {
+			if ( isset( $column['Field'], $column['Type'] ) && str_starts_with( strtolower( (string) $column['Type'] ), 'bit' ) ) {
+				$bits[ (string) $column['Field'] ] = true;
+			}
+		}
+		return $bits;
+	}
+
+	/**
+	 * A BIT value as an SQL literal. Quoted, MySQL/MariaDB read it as bytes: '0' is 0x30 and lands
+	 * in a BIT(1) column as 1. mysqli returns BIT as decimal text ("0", "1"), written unquoted; raw
+	 * bytes (another driver) become a hex literal.
+	 */
+	private static function bit_literal( string $v ): string {
+		if ( $v !== '' && ctype_digit( $v ) ) {
+			return ltrim( $v, '0' ) === '' ? '0' : ltrim( $v, '0' );
+		}
+		return $v === '' ? '0' : '0x' . bin2hex( $v );
 	}
 
 	/** Order-independent row hash over the raw values $wpdb returns (not the SQL). */
