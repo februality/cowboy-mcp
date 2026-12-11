@@ -26,8 +26,8 @@ const COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING = 'Sending through PHP mail(): ma
 const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only one sends';
 
 /**
- * Only where failures really go unrecorded (Ruling FU): WP Mail SMTP / Easy WP SMTP when the
- * debug-events table is missing; FluentSMTP with FLUENTMAIL_LOG_OFF or no connection (failed
+ * Only where failures really go unrecorded because logging is off (Ruling FU; a WP Mail SMTP /
+ * Easy WP SMTP debug-events table that is missing gets cowboy_mcp_email_wpms_missing_table()): FluentSMTP with FLUENTMAIL_LOG_OFF or no connection (failed
  * sends are logged whatever `log_emails` says); Post SMTP with logging off or in No Action mode.
  * A FluentSMTP or Post SMTP log table missing while logging is on gets
  * cowboy_mcp_email_reactivate_table() instead.
@@ -134,7 +134,7 @@ function cowboy_mcp_email_clean_error( string $text ): string {
         }
         $keep[] = rtrim( $line );
     }
-    return mb_substr( trim( implode( "\n", $keep ) ), 0, 2000 );
+    return Cowboy_MCP_Privacy::cut_text( trim( implode( "\n", $keep ) ), 2000 );
 }
 
 /** A stored UTC 'Y-m-d H:i:s' (or a unix time) as ISO 8601 in the site timezone; null when unreadable. */
@@ -600,8 +600,7 @@ function cowboy_mcp_email_wpms_log_source( array $cfg, array $opt ): array {
 }
 
 /**
- * The log tool's refusal for a plugin whose log table is missing (health warns with the spec's
- * logging-off line). Opening wp-admin does not bring the table back: each migration acts only
+ * The log tool's refusal, and health's warning, for a plugin whose log table is missing. Opening wp-admin does not bring the table back: each migration acts only
  * while its stored version is below the current one (MigrationAbstract::validate_db()), and a
  * dropped table leaves the version in place. The fix is the vendor's nonce-protected "create the
  * missing DB tables" link, which DBRepair::fix_missing_db_tables() handles by resetting the
@@ -651,14 +650,14 @@ function cowboy_mcp_email_wpms_health( array $cfg ): array {
     }
     if ( null === $source['kind'] ) {
         // Errors always go to debug events (DebugEvents::add(), WP Mail SMTP src/Admin/DebugEvents/DebugEvents.php:180-204),
-        // so only a missing table means failures go unrecorded.
-        $warnings[] = COWBOY_MCP_EMAIL_LOGGING_OFF_WARNING;
+        // so only a missing table means failures go unrecorded: say so, with the repair link (logging itself isn't off).
+        $warnings[] = cowboy_mcp_email_wpms_missing_table( $cfg );
     }
     if ( $source['email_log_missing'] && null !== $source['kind'] ) {
         // Same repair link, on Pro's Email Log page ("Email Logging is Not Installed Correctly",
         // src/Pro/Emails/Logs/Admin/PageAbstract.php:82-127) and in Site Health, which lists the log
         // table while the log is on (src/Pro/Pro.php:660-666). With both tables gone only the
-        // logging-off line above is shown.
+        // missing-table line above is shown.
         $warnings[] = sprintf( "%1\$s's email log is on but its email log table is missing, so only failures are listed; the \"create the missing DB tables\" link on %1\$s's Email Log page (or Tools › Site Health) recreates it.", $cfg['label'] );
     }
 
@@ -1611,6 +1610,10 @@ function cowboy_mcp_email_call_log( array $adapter, array $q ): array|WP_Error {
  * read is named in `notes`.
  */
 function cowboy_mcp_email_list_log( array $args ): array|WP_Error {
+    $bad = Cowboy_MCP_Tools::string_args_error( $args, [ 'status', 'since', 'until', 'search' ] );
+    if ( $bad ) {
+        return $bad;
+    }
     $adapters = cowboy_mcp_email_adapters();
     if ( [] === $adapters ) {
         return new WP_Error( 'no_mail_plugin', 'No mail plugin is active, so there is no mail log: WordPress keeps no record of sent or failed emails. wp_email_health shows how this site sends mail; wp_test_email sends a real test message.' );

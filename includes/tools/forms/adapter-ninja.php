@@ -122,7 +122,11 @@ function cowboy_mcp_forms_ninja_def( array $settings, bool $repeater_readable ):
     if ( ! ( $repeater_readable && 'repeater' === $type ) && cowboy_mcp_forms_ninja_has_password_inside( $settings ) ) {
         $type = 'password';
     }
-    return [ 'type' => $type, 'personal' => in_array( $settings['personally_identifiable'] ?? null, [ 1, '1', true ], true ) ];
+    return [
+        'type'     => $type,
+        'personal' => in_array( $settings['personally_identifiable'] ?? null, [ 1, '1', true ], true ),
+        'names'    => array_filter( [ $settings['key'] ?? null, cowboy_mcp_forms_ninja_label( $settings ) ], 'is_scalar' ),
+    ];
 }
 
 /** True when any definition nested inside $settings (not $settings itself) is a password field. */

@@ -108,6 +108,10 @@ function cowboy_mcp_forms_untrusted_note(): string {
  * plugin failing to read its forms does not hide the others: its block carries `error`.
  */
 function cowboy_mcp_forms_list( array $args ): array|WP_Error {
+    $bad = Cowboy_MCP_Tools::string_args_error( $args, [ 'provider' ] );
+    if ( $bad ) {
+        return $bad;
+    }
     $only     = isset( $args['provider'] ) && is_scalar( $args['provider'] ) ? trim( (string) $args['provider'] ) : '';
     $adapters = cowboy_mcp_forms_adapters();
 
@@ -155,6 +159,10 @@ function cowboy_mcp_forms_arg( array $args, string $key ): string {
  * stores entries but cannot read them yet answers with its why_not.
  */
 function cowboy_mcp_forms_entry_adapter( array $args, string $op ): array|WP_Error {
+    $bad = Cowboy_MCP_Tools::string_args_error( $args, [ 'provider', 'form_id', 'entry_id', 'status', 'since', 'until', 'search' ] );
+    if ( $bad ) {
+        return $bad;
+    }
     $provider = cowboy_mcp_forms_arg( $args, 'provider' );
     $provider = cowboy_mcp_forms_resolve_provider( '' === $provider ? null : $provider );
     if ( is_wp_error( $provider ) ) {

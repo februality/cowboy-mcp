@@ -91,10 +91,37 @@ function cowboy_mcp_forms_kind_map( string $provider ): array {
 }
 
 /**
+ * The kind a field's name, key or label suggests, for fields whose type says only free text
+ * (a text box named `name` or labelled "Full Name"): `email`, `e-mail`, `*-email`, "Email Address"
+ * → email; `tel`, `phone`, `mobile`, "Phone Number" → phone; `name`, `*-name`, "Your Name" → name;
+ * `address`, `street`, `city`, `zip`, `postcode`, `postal` and their `*-` / spaced forms → address;
+ * else free_text. A trailing `*`, `:` or `?` ("Name *") is ignored.
+ */
+function cowboy_mcp_forms_kind_by_name( string $name ): string {
+    $name = (string) preg_replace( '/[\s*:?]+$/u', '', strtolower( trim( $name ) ) );
+    $sep  = '(?:^|[-_.:\s])';
+    if ( preg_match( "/{$sep}e-?mail(?:[-_\s]?address)?$/", $name ) ) {
+        return 'email';
+    }
+    if ( preg_match( "/{$sep}(?:tel|phone|telephone|mobile)(?:[-_\s]?(?:number|no))?$/", $name ) ) {
+        return 'phone';
+    }
+    if ( preg_match( "/{$sep}name$/", $name ) ) {
+        return 'name';
+    }
+    if ( preg_match( "/{$sep}(?:address(?:[-_\s]?(?:line[-_\s]?)?[0-9])?|street|city|zip(?:[-_\s]?code)?|post[-_\s]?code|postal(?:[-_\s]?code)?)$/", $name ) ) {
+        return 'address';
+    }
+    return 'free_text';
+}
+
+/**
  * A field's kind. $field_def: `type` (the plugin's field type), optional `input_type` (Gravity
- * inputType, Fluent attributes.type: a field can be shown as another type, so both count) and
- * optional `personal` (Ninja personally_identifiable, Gravity personalDataErase). The most
- * telling kind of the two types wins; password beats everything, so it is always dropped.
+ * inputType, Fluent attributes.type: a field can be shown as another type, so both count),
+ * optional `personal` (Ninja personally_identifiable, Gravity personalDataErase) and optional
+ * `names` (the field's key, name attribute and labels). The most telling kind of the two types
+ * wins; password beats everything, so it is always dropped. A field the types call free text
+ * takes the kind its names suggest (cowboy_mcp_forms_kind_by_name()).
  */
 function cowboy_mcp_forms_kind( string $provider, array $field_def ): string {
     static $rank = [ 'password' => 6, 'file' => 5, 'email' => 4, 'phone' => 4, 'name' => 4, 'address' => 4, 'consent' => 3, 'hidden' => 2 ];
@@ -113,7 +140,16 @@ function cowboy_mcp_forms_kind( string $provider, array $field_def ): string {
     if ( null !== $best ) {
         return $best;
     }
-    return empty( $field_def['personal'] ) ? 'free_text' : 'hidden';
+    if ( ! empty( $field_def['personal'] ) ) {
+        return 'hidden';
+    }
+    foreach ( (array) ( $field_def['names'] ?? [] ) as $name ) {
+        $kind = is_scalar( $name ) ? cowboy_mcp_forms_kind_by_name( (string) $name ) : 'free_text';
+        if ( 'free_text' !== $kind ) {
+            return $kind;
+        }
+    }
+    return 'free_text';
 }
 
 /**
@@ -203,7 +239,7 @@ function cowboy_mcp_forms_text( mixed $raw, int &$budget, bool &$truncated ): st
     }
     // A byte length within the budget is a character length within it too: skip counting.
     if ( strlen( $text ) > $budget && mb_strlen( $text, 'UTF-8' ) > $budget ) {
-        $text      = mb_substr( $text, 0, max( 0, $budget ), 'UTF-8' );
+        $text      = Cowboy_MCP_Privacy::cut_text( $text, max( 0, $budget ) );
         $truncated = true;
     }
     $budget -= mb_strlen( $text, 'UTF-8' );

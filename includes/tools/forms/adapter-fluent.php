@@ -163,7 +163,8 @@ function cowboy_mcp_forms_fluent_def( array $field ): array {
     if ( ! in_array( $element, COWBOY_MCP_FORMS_FLUENT_REPEATERS, true ) && cowboy_mcp_forms_fluent_has_password_inside( $field ) ) {
         $type = 'password';
     }
-    return [ 'type' => $element, 'input_type' => $type ];
+    $names = [ $attributes['name'] ?? null, cowboy_mcp_forms_fluent_label( $field ) ];
+    return [ 'type' => $element, 'input_type' => $type, 'names' => array_filter( $names, 'is_scalar' ) ];
 }
 
 /** True when any definition nested inside $field (not $field itself) is a password input. */

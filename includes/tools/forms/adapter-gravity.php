@@ -52,6 +52,7 @@ function cowboy_mcp_forms_gravity_fields( array $form ): array {
             'type'       => $type,
             'input_type' => (string) ( $field->inputType ?? '' ),
             'personal'   => ! empty( $field->personalDataErase ) || in_array( (string) ( $field->visibility ?? '' ), [ 'hidden', 'administrative' ], true ),
+            'names'      => [ $label, (string) ( $field->label ?? '' ) ],
         ] ];
     }
     return $out;
