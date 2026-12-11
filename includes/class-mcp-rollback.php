@@ -1948,6 +1948,17 @@ class Cowboy_MCP_Rollback {
 		$type = $row['object_type'];
 		$id   = $row['object_id'];
 
+		// A redirect with Redirection off or its rules table gone: say so, not "modified since".
+		if ( 'redirect_row' === $type ) {
+			if ( ! class_exists( 'Red_Item' ) ) {
+				return new WP_Error( 'undo_unsupported', 'Redirection is not active; activate it, then undo again.' );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+			if ( null === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'redirection_items' ) ) ) ) {
+				return new WP_Error( 'undo_unsupported', "Redirection's rules table ({$wpdb->prefix}redirection_items) is missing, so nothing can be restored. Ask the owner to repair it in wp-admin › Tools › Redirection › Support (Plugin Status, \"Magic fix\"), then undo again." );
+			}
+		}
+
 		// ── Conflict check: has the object changed since this edit? ──
 		if ( $type === 'db_rows' ) {
 			$current      = [ 'values' => self::db_rows_current_values( $row['before_state']['rows'] ?? [] ) ];

@@ -1187,6 +1187,21 @@ function cowboy_mcp_redirects_check_update( array $a ): array|WP_Error {
     if ( $checked['errors'] ) {
         return new WP_Error( 'redirect_refused', (string) reset( $checked['errors'] ) );
     }
+    // An enabled stored rule that already catches a protected path (made in wp-admin, or before these
+    // checks) may only be switched off or given a new source, which validate() checks in full like a new
+    // rule; re-targeting, re-coding, regrouping or retitling it while it still catches the path is
+    // refused (owner ruling 2026-12-11). A disabled one may be edited while it stays off; turning it on
+    // without a new source is refused here too. Runs after validate() so its more specific refusals win.
+    $changed = (array) $n['_changed'];
+    $live    = 'enabled' === ( $row['status'] ?? '' ) || in_array( 'enabled', $changed, true );
+    if ( $changed && $live && ! in_array( 'source', $changed, true ) && ! ( $changed === [ 'enabled' ] && false === $patch['enabled'] ) ) {
+        foreach ( cowboy_mcp_redirects_stored_warnings( $row ) as $warning ) {
+            if ( str_starts_with( $warning, 'catches a protected path: ' ) ) {
+                $hit = substr( $warning, strlen( 'catches a protected path: ' ) );
+                return new WP_Error( 'redirect_refused', 'Refused: rule #' . (int) $row['id'] . " catches {$hit}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '. Switch it off (enabled: false, on its own) or give it a new source; to change it otherwise, ask the owner to edit it in wp-admin › Redirection.' );
+            }
+        }
+    }
     $a['_normalized'] = [ $n ];
     $a['_warnings']   = [ $checked['warnings'][0] ];
     return $a;

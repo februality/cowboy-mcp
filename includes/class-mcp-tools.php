@@ -1414,14 +1414,26 @@ class Cowboy_MCP_Tools {
 
     /**
      * Redirection active with its database installed and current: no install and no upgrade
-     * pending (Redirection\Database\Status; needs_updating() guarded for versions without it).
+     * pending (Redirection\Database\Status; needs_updating() guarded for versions without it), and
+     * its rules and groups tables really there (Status reads only its stored version, so a dropped
+     * table would leave the tools answering with database errors). One query per request.
      */
     private static function redirection_ready(): bool {
         if ( ! class_exists( 'Red_Item' ) || ! class_exists( 'Redirection\\Database\\Status' ) ) {
             return false;
         }
         $status = new Redirection\Database\Status();
-        return ! $status->needs_installing() && ! ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() );
+        if ( $status->needs_installing() || ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() ) ) {
+            return false;
+        }
+        global $wpdb;
+        static $memo = [];
+        if ( ! isset( $memo[ $wpdb->prefix ] ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $tables              = (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'redirection_' ) . '%' ) );
+            $memo[ $wpdb->prefix ] = ! array_diff( [ $wpdb->prefix . 'redirection_items', $wpdb->prefix . 'redirection_groups' ], $tables );
+        }
+        return $memo[ $wpdb->prefix ];
     }
 
     /**
