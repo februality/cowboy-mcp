@@ -432,6 +432,13 @@ class Cowboy_MCP_Tools {
             }
         }
 
+        // confirm answers a safety question, so only a clear yes counts: `"false"`, `"0"`, `"no"`, a list
+        // or any other value is false (empty() would read the string "false" as confirmed). Every gate
+        // and handler below sees the strict boolean.
+        if ( array_key_exists( 'confirm', $args ) ) {
+            $args['confirm'] = self::is_clear_yes( $args['confirm'] );
+        }
+
         // "Mask personal details": form submissions are read through the forms tools only, so
         // no built-in tool may name a submission post or post type (judged before any preview).
         $privacy = Cowboy_MCP_Privacy::gate( $name, $args );
@@ -646,9 +653,33 @@ class Cowboy_MCP_Tools {
             $bounds[] = $dt->format( 'Y-m-d H:i:s' );
         }
         if ( $since !== null && $since !== '' && $until !== null && $until !== '' && $since > $until ) {
-            return new WP_Error( 'invalid_date', 'Dates must be YYYY-MM-DD (e.g. 2026-03-05).' );
+            return new WP_Error( 'invalid_date', "since ({$since}) is after until ({$until}): give since on or before until." );
         }
         return $bounds;
+    }
+
+    /** true for true, 1 and the strings "true", "1", "yes", "on" (any case, trimmed); false for anything else. */
+    public static function is_clear_yes( mixed $value ): bool {
+        if ( is_bool( $value ) ) {
+            return $value;
+        }
+        if ( is_int( $value ) ) {
+            return 1 === $value;
+        }
+        return is_string( $value ) && in_array( strtolower( trim( $value ) ), [ 'true', '1', 'yes', 'on' ], true );
+    }
+
+    /**
+     * invalid_params for the first of $keys present in $args with a value that isn't text (a list,
+     * an object, true/false), so a filter is never silently dropped; null when all are fine. Numbers pass.
+     */
+    public static function string_args_error( array $args, array $keys ): ?WP_Error {
+        foreach ( $keys as $key ) {
+            if ( isset( $args[ $key ] ) && ( ! is_scalar( $args[ $key ] ) || is_bool( $args[ $key ] ) ) ) {
+                return new WP_Error( 'invalid_params', sprintf( '%s must be text, e.g. "%s".', $key, in_array( $key, [ 'since', 'until', 'not_hit_since' ], true ) ? '2026-01-31' : 'example' ) );
+            }
+        }
+        return null;
     }
 
     /**
