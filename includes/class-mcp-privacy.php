@@ -51,17 +51,21 @@ class Cowboy_MCP_Privacy {
     /** Post types that hold form submissions or contacts: generic post tools leave them alone while masking is on. */
     const SUBMISSION_POST_TYPES = [ 'flamingo_inbound', 'flamingo_contact', 'nf_sub' ];
 
-    /** Post types that hold sent email (legacy Post SMTP log: recipients, bodies, transcripts): same gate, own wording (Ruling FW). */
+    /**
+     * Post types that hold sent email (legacy Post SMTP log: recipients, bodies, transcripts): same gate, own
+     * wording (Ruling FW), and gated masking on or off: a body can hold a password-reset link, which anyone
+     * can have sent from the public lost-password form.
+     */
     const SENT_MAIL_POST_TYPES = [ 'postman_sent_mail' ];
 
-    /** Every post type the generic post tools leave alone while masking is on. */
+    /** Every post type the generic post tools leave alone while masking is on (gated_post_types() says which apply now). */
     const GATED_POST_TYPES = [ ...self::SUBMISSION_POST_TYPES, ...self::SENT_MAIL_POST_TYPES ];
 
     /** What a masked read shows in place of a form submission's details (change journal, menu items). */
     const HIDDEN_SUBMISSION = 'Form submission; not shown while personal details are masked.';
 
-    /** The same for a sent email. */
-    const HIDDEN_SENT_MAIL = 'Sent email; not shown while personal details are masked.';
+    /** The same for a sent email (masking on or off). */
+    const HIDDEN_SENT_MAIL = 'Sent email; email contents are never shown.';
 
     /** Arguments that name one post by id, on any built-in tool (all of them mean a WordPress post id). */
     private const POST_ID_ARGS = [ 'post_id', 'post_parent', 'source_post_id', 'revision_id', 'compare_to' ];
@@ -75,12 +79,18 @@ class Cowboy_MCP_Privacy {
         return is_array( $settings ) && ! empty( $settings['mask_personal_data'] );
     }
 
+    /** The post types built-in tools leave alone right now: sent email always, form submissions while masking is on. */
+    public static function gated_post_types(): array {
+        return self::enabled() ? self::GATED_POST_TYPES : self::SENT_MAIL_POST_TYPES;
+    }
+
     /**
-     * While masking is on, the refusal for a submission post (by id or WP_Post; a revision counts
-     * as its parent) or a submission post type (by name); null when it may be read or written.
+     * The refusal for a gated post (by id or WP_Post; a revision counts as its parent) or a gated post
+     * type (by name), per gated_post_types(); null when it may be read or written.
      */
     public static function refuse_post( int|WP_Post|string $post_or_type ): ?WP_Error {
-        if ( ! self::enabled() ) {
+        $gated = self::gated_post_types();
+        if ( is_string( $post_or_type ) && ! in_array( $post_or_type, $gated, true ) ) {
             return null;
         }
         // Point at the forms tools only while they exist (Flamingo or Ninja off: the posts stay, the tools go).
@@ -92,12 +102,12 @@ class Cowboy_MCP_Privacy {
                 'nf_sub'           => new WP_Error( 'submission_post', 'Posts of type nf_sub are Ninja Forms entries (form submissions)'
                     . ( $forms ? '. List them with wp_forms_list_entries (provider: ninja-forms).' : "; they aren't available while personal details are masked." ) ),
                 'flamingo_contact' => new WP_Error( 'submission_post', "Posts of type flamingo_contact are Flamingo address-book contacts; they aren't available while personal details are masked." ),
-                'postman_sent_mail' => new WP_Error( 'submission_post', "Posts of type postman_sent_mail are sent emails logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies aren't available while personal details are masked." ),
+                'postman_sent_mail' => new WP_Error( 'submission_post', "Posts of type postman_sent_mail are sent emails logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies are never returned." ),
                 default            => null,
             };
         }
         $post = self::resolve_post( $post_or_type );
-        if ( null === $post ) {
+        if ( null === $post || ! in_array( $post->post_type, $gated, true ) ) {
             return null;
         }
         $id = (int) $post->ID;
@@ -107,7 +117,7 @@ class Cowboy_MCP_Privacy {
             'nf_sub'           => new WP_Error( 'submission_post', "Post {$id} is a Ninja Forms entry (form submission)"
                 . ( $forms ? ". Read it with wp_forms_get_entry (provider: ninja-forms, entry_id: {$id})." : "; it isn't available while personal details are masked." ) ),
             'flamingo_contact' => new WP_Error( 'submission_post', "Post {$id} is a Flamingo address-book contact; it isn't available while personal details are masked." ),
-            'postman_sent_mail' => new WP_Error( 'submission_post', "Post {$id} is a sent email logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies aren't available while personal details are masked." ),
+            'postman_sent_mail' => new WP_Error( 'submission_post', "Post {$id} is a sent email logged by Post SMTP. Read the mail log with wp_email_list_log; email bodies are never returned." ),
             default            => null,
         };
     }
@@ -236,12 +246,11 @@ class Cowboy_MCP_Privacy {
      * wp_list_changes rows, with masking on: a gated post's journaled state (a form submission or a
      * sent email: posts, menu items pointing at one, search-and-replace rows of one or of a post since
      * deleted) is replaced with its hidden text (hidden_text(): HIDDEN_SUBMISSION or HIDDEN_SENT_MAIL),
-     * and its label (the post title) too. The journal itself keeps the true values, so undo still restores them.
+     * and its label (the post title) too. With masking off, only a sent email's own post rows are.
+     * The journal itself keeps the true values, so undo still restores them.
      */
     public static function journal_rows( array $rows ): array {
-        if ( ! self::enabled() ) {
-            return $rows;
-        }
+        $masked = self::enabled();
         global $wpdb;
         // One query for every post the loop below reads, not one per row.
         $ids = [];
@@ -267,7 +276,10 @@ class Cowboy_MCP_Privacy {
             $state = is_array( $row['before_state'] ?? null ) ? $row['before_state'] : null;
             if ( in_array( $type, [ 'post', 'media' ], true ) ) {
                 $post_type = is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : null;
-                if ( in_array( $post_type, self::GATED_POST_TYPES, true ) || self::is_submission_post( $id ) ) {
+                $hide      = $masked
+                    ? in_array( $post_type, self::GATED_POST_TYPES, true ) || self::is_submission_post( $id )
+                    : in_array( $post_type ?? get_post_type( $id ), self::SENT_MAIL_POST_TYPES, true );
+                if ( $hide ) {
                     $post_type         ??= get_post_type( $id ) ?: null;
                     $mail                = in_array( $post_type, self::SENT_MAIL_POST_TYPES, true );
                     $row['object_label'] = ( $mail ? 'Sent email #' : 'Form submission #' ) . $id;
@@ -275,6 +287,8 @@ class Cowboy_MCP_Privacy {
                         $row['before_state'] = [ 'post_type' => $post_type, 'hidden' => self::hidden_text( $post_type ) ];
                     }
                 }
+            } elseif ( ! $masked ) {
+                continue;
             } elseif ( 'menu' === $type && is_array( $state['items'] ?? null ) ) {
                 foreach ( $state['items'] as $i => $item ) {
                     if ( is_array( $item ) && self::menu_item_is_submission( $item ) ) {
@@ -301,18 +315,19 @@ class Cowboy_MCP_Privacy {
     }
 
     /**
-     * call_tool()'s check, before any preview: while masking is on, a built-in tool may not name a
-     * submission post (by id, as a parent, a revision or a layout source) or a submission post type.
-     * A list of post types (wp_seo_audit) loses the submission types instead, unless nothing else is
-     * left. Inbound abilities (names with a slash) are another plugin's; their arguments mean what that
+     * call_tool()'s check, before any preview: a built-in tool may not name a gated post (by id, as a
+     * parent, a revision or a layout source) or a gated post type (gated_post_types(): sent email always,
+     * form submissions while masking is on). A list of post types (wp_seo_audit) loses the gated types
+     * instead, unless nothing else is left. Inbound abilities (names with a slash) are another plugin's; their arguments mean what that
      * plugin says, so they are left to it.
      *
      * @return array|WP_Error The arguments, possibly with submission types taken out of a post type list.
      */
     public static function gate( string $tool, array $args ): array|WP_Error {
-        if ( str_contains( $tool, '/' ) || ! self::enabled() ) {
+        if ( str_contains( $tool, '/' ) ) {
             return $args;
         }
+        $gated = self::gated_post_types();
         $ids = [];
         foreach ( self::POST_ID_ARGS as $key ) {
             $ids[] = $args[ $key ] ?? null;
@@ -345,10 +360,10 @@ class Cowboy_MCP_Privacy {
         }
         if ( is_array( $type ) ) {
             $keys = array_map( static fn( $t ): string => is_scalar( $t ) ? self::type_key( (string) $t ) : '', $type );
-            $kept = array_values( array_filter( $type, static fn( $t, $i ): bool => ! in_array( $keys[ $i ], self::GATED_POST_TYPES, true ), ARRAY_FILTER_USE_BOTH ) );
+            $kept = array_values( array_filter( $type, static fn( $t, $i ): bool => ! in_array( $keys[ $i ], $gated, true ), ARRAY_FILTER_USE_BOTH ) );
             if ( count( $kept ) !== count( $type ) ) {
                 if ( [] === $kept ) {
-                    return self::refuse_post( (string) current( array_intersect( $keys, self::GATED_POST_TYPES ) ) );
+                    return self::refuse_post( (string) current( array_intersect( $keys, $gated ) ) );
                 }
                 $args['post_type'] = $kept;
             }
@@ -387,9 +402,9 @@ class Cowboy_MCP_Privacy {
         return sanitize_key( remove_accents( $type ) );
     }
 
-    /** While masking is on, $types without the gated post types (for list queries); otherwise unchanged. */
+    /** $types without the post types gated_post_types() names now (for list queries). */
     public static function listable_post_types( array $types ): array {
-        return self::enabled() ? array_values( array_diff( $types, self::GATED_POST_TYPES ) ) : $types;
+        return array_values( array_diff( $types, self::gated_post_types() ) );
     }
 
     /**
@@ -402,6 +417,48 @@ class Cowboy_MCP_Privacy {
             return $value;
         }
         return self::mask_value( $value, $kind );
+    }
+
+    /**
+     * While masking is on, every string inside $value (arrays walked, keys kept) with its email addresses
+     * and phone numbers masked as in mask_text(); other types stay as they are. For values whose shape
+     * isn't known, such as option values (a mail plugin's last error names its recipient). No-op while off.
+     */
+    public static function mask_strings( mixed $value ): mixed {
+        if ( ! self::enabled() ) {
+            return $value;
+        }
+        $walk = static function ( mixed $v ) use ( &$walk ): mixed {
+            if ( is_string( $v ) ) {
+                return self::mask_text( $v );
+            }
+            if ( is_array( $v ) ) {
+                return array_map( $walk, $v );
+            }
+            return $v;
+        };
+        return $walk( $value );
+    }
+
+    /**
+     * $text cut to at most $max characters for display. A cut that lands inside a word drops that
+     * partial word when it could be part of an email address or phone number (≤ 320 characters),
+     * so masking never sees a half address it can't recognise (`jane.doe.secre` from `jane.doe.secret@…`).
+     */
+    public static function cut_text( string $text, int $max ): string {
+        if ( mb_strlen( $text, 'UTF-8' ) <= $max ) {
+            return $text;
+        }
+        $cut  = mb_substr( $text, 0, max( 0, $max ), 'UTF-8' );
+        $next = mb_substr( $text, max( 0, $max ), 1, 'UTF-8' );
+        if ( 1 !== preg_match( '/\s/u', $next ) && 1 === preg_match( '/\S+\z/u', $cut, $tail ) ) {
+            $start = mb_strlen( $cut, 'UTF-8' ) - mb_strlen( $tail[0], 'UTF-8' );
+            preg_match( '/\A\S*/u', mb_substr( $text, $start, 400, 'UTF-8' ), $word );
+            if ( mb_strlen( $word[0], 'UTF-8' ) <= 320 ) {   // the whole word, not just its cut part
+                $cut = mb_substr( $cut, 0, $start, 'UTF-8' );
+            }
+        }
+        return $cut;
     }
 
     /**

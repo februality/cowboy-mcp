@@ -75,13 +75,12 @@ function cowboy_mcp_search_replace_where( array $a ): string {
     if ( array_key_exists( 'post_id', $a ) ) {
         $conditions[] = $wpdb->prepare( 'ID = %d', $a['post_id'] );
     }
-    // "Mask personal details": a site-wide replace leaves form submissions and sent emails alone (their old content
-    // would otherwise reach the change journal, which wp_list_changes previews).
-    if ( Cowboy_MCP_Privacy::enabled() ) {
-        $in = implode( ',', array_fill( 0, count( Cowboy_MCP_Privacy::GATED_POST_TYPES ), '%s' ) );
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a run of %s placeholders, one per type.
-        $conditions[] = $wpdb->prepare( "post_type NOT IN ({$in})", ...Cowboy_MCP_Privacy::GATED_POST_TYPES );
-    }
+    // A site-wide replace leaves sent emails and (masking on) form submissions alone: their old content
+    // would otherwise reach the change journal, which wp_list_changes previews.
+    $gated = Cowboy_MCP_Privacy::gated_post_types();
+    $in    = implode( ',', array_fill( 0, count( $gated ), '%s' ) );
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a run of %s placeholders, one per type.
+    $conditions[] = $wpdb->prepare( "post_type NOT IN ({$in})", ...$gated );
     return 'WHERE ' . implode( ' AND ', $conditions );
 }
 

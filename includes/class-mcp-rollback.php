@@ -2638,6 +2638,9 @@ class Cowboy_MCP_Rollback {
 			$state['value'] = Cowboy_MCP_Security::is_sensitive_option( $object_id )
 				? '[REDACTED]'
 				: Cowboy_MCP_Security::redact_option_value( $state['value'] );
+			if ( class_exists( 'Cowboy_MCP_Privacy' ) ) {
+				$state['value'] = Cowboy_MCP_Privacy::mask_strings( $state['value'] );   // "Mask personal details"
+			}
 		}
 		if ( in_array( $object_type, [ 'post', 'media' ], true ) && is_array( $state['meta'] ?? null ) && class_exists( 'Cowboy_MCP_Privacy' ) ) {
 			// The post tools' meta rule: a form submission's or sent email's secret-bearing meta stays out.
