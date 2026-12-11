@@ -138,6 +138,75 @@ class Cowboy_MCP_Privacy {
         return self::hidden_text( null === $post ? null : $post->post_type );
     }
 
+    /**
+     * Post meta of a gated post that agents never see, masking on or off: Flamingo's Akismet record
+     * (Contact Form 7 builds it from the request's server variables, Authorization header included) and
+     * Post SMTP's older sent-mail transcript, message and headers.
+     */
+    private const SECRET_META = [ '_akismet', 'session_transcript', 'original_message', 'original_headers' ];
+
+    /**
+     * Post meta (get_post_meta( $id ) shape) as the post tools, revisions and the change journal show it,
+     * masking on or off. A gated post loses SECRET_META; a Ninja Forms entry also loses each
+     * `_field_<id>` whose field is a password, holds a password (a Repeatable Fieldset's password child),
+     * is a fieldset with an untyped child, or is no longer on its form. Without Ninja Forms the fields
+     * can't be judged, so every `_field_*` goes (fail closed). Other posts come back unchanged.
+     */
+    public static function post_meta_for_agents( array $meta, string $post_type ): array {
+        if ( ! in_array( $post_type, self::GATED_POST_TYPES, true ) ) {
+            return $meta;
+        }
+        $meta = array_diff_key( $meta, array_flip( self::SECRET_META ) );
+        if ( 'nf_sub' !== $post_type ) {
+            return $meta;
+        }
+        $keys = preg_grep( '/^_field_/', array_map( 'strval', array_keys( $meta ) ) );
+        if ( ! $keys ) {
+            return $meta;
+        }
+        $form = $meta['_form_id'] ?? null;
+        $form = is_array( $form ) ? reset( $form ) : $form;
+        $defs = self::ninja_field_settings( is_scalar( $form ) ? (int) $form : 0 );
+        foreach ( $keys as $key ) {
+            $settings = null === $defs ? null : ( $defs[ substr( $key, 7 ) ] ?? null );
+            if ( null === $settings || self::ninja_field_unsafe( $settings ) ) {
+                unset( $meta[ $key ] );
+            }
+        }
+        return $meta;
+    }
+
+    /**
+     * A Ninja form's value-holding fields' settings by field id (the forms adapter's own list), or null
+     * when they can't be read: Ninja Forms inactive, no form id, or Ninja failing.
+     */
+    private static function ninja_field_settings( int $form_id ): ?array {
+        if ( $form_id < 1 || ! function_exists( 'Ninja_Forms' ) ) {
+            return null;
+        }
+        require_once COWBOY_MCP_PATH . 'includes/tools/forms/adapter-ninja.php';
+        try {
+            return array_column( cowboy_mcp_forms_ninja_fields( $form_id ), 'settings', 'id' );
+        } catch ( \Throwable $e ) {
+            return null;
+        }
+    }
+
+    /** Whether a Ninja field's stored value may hold a password, by the forms adapter's own rules. */
+    private static function ninja_field_unsafe( array $settings ): bool {
+        if ( in_array( cowboy_mcp_forms_ninja_def( $settings, false )['type'], COWBOY_MCP_FORMS_NINJA_PASSWORDS, true ) ) {
+            return true;   // a password type, or a password anywhere inside (a fieldset's password child)
+        }
+        if ( 'repeater' === strtolower( trim( (string) ( is_scalar( $settings['type'] ?? null ) ? $settings['type'] : '' ) ) ) ) {
+            foreach ( (array) ( $settings['fields'] ?? [] ) as $child ) {
+                if ( ! is_array( $child ) || ! is_scalar( $child['type'] ?? null ) || '' === trim( (string) $child['type'] ) ) {
+                    return true;   // a child of unknown type: fail closed
+                }
+            }
+        }
+        return false;
+    }
+
     /** The hidden text for a menu item that menu_item_is_submission() flagged: by its target's type, else by `object`. */
     public static function menu_item_hidden_text( array $item ): string {
         $id   = $item['object_id'] ?? 0;

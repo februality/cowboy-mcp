@@ -2639,6 +2639,10 @@ class Cowboy_MCP_Rollback {
 				? '[REDACTED]'
 				: Cowboy_MCP_Security::redact_option_value( $state['value'] );
 		}
+		if ( in_array( $object_type, [ 'post', 'media' ], true ) && is_array( $state['meta'] ?? null ) && class_exists( 'Cowboy_MCP_Privacy' ) ) {
+			// The post tools' meta rule: a form submission's or sent email's secret-bearing meta stays out.
+			$state['meta'] = Cowboy_MCP_Privacy::post_meta_for_agents( $state['meta'], is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : '' );
+		}
 		$state = Cowboy_MCP_Audit_Log::redact_sensitive( $state );
 		array_walk_recursive( $state, function ( &$v, $k ) {
 			if ( $k === 'content_b64' ) {

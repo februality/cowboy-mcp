@@ -586,7 +586,8 @@ class Cowboy_MCP_Security {
     /**
      * Redact a meta map ([key => value] or [key => [values]]) by key sensitivity.
      * Hard-masks credential columns, masks sensitive-named keys, and scrubs
-     * Bearer/MCP tokens from any remaining string values.
+     * Bearer/MCP tokens from any remaining string values, including strings nested
+     * in arrays (get_post_meta( $id ) lists each key's values). Display only.
      *
      * @param array<string,mixed> $meta
      * @return array<string,mixed>
@@ -598,6 +599,12 @@ class Cowboy_MCP_Security {
                 $value = '[REDACTED]';
             } elseif ( is_string( $value ) ) {
                 $value = self::scrub_secrets( $value );
+            } elseif ( is_array( $value ) ) {
+                array_walk_recursive( $value, static function ( &$item ): void {
+                    if ( is_string( $item ) ) {
+                        $item = self::scrub_secrets( $item );
+                    }
+                } );
             }
         }
         unset( $value );

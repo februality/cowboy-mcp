@@ -86,8 +86,9 @@ function cowboy_mcp_format_post( WP_Post $post ): array {
         'permalink'  => get_permalink( $post->ID ),
         'terms'      => $terms,
         // Same redaction as the Woo customer meta tool: plugins keep API keys and
-        // tokens in post meta too.
-        'meta'       => Cowboy_MCP_Security::redact_meta( get_post_meta( $post->ID ) ),
+        // tokens in post meta too. Form submissions and sent emails also lose the
+        // meta that carries request dumps, transcripts and password fields.
+        'meta'       => Cowboy_MCP_Security::redact_meta( Cowboy_MCP_Privacy::post_meta_for_agents( get_post_meta( $post->ID ), $post->post_type ) ),
     ];
 }
 

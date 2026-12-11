@@ -22,7 +22,9 @@ function cowboy_mcp_revision_values( WP_Post $source, WP_Post $parent ): array {
 		$values[ $field ] = (string) $source->$field;
 	}
 	if ( function_exists( 'wp_post_revision_meta_keys' ) ) {
-		foreach ( wp_post_revision_meta_keys( $parent->post_type ) as $key ) {
+		// The post tools' meta rule: a form submission's or sent email's secret-bearing keys stay out.
+		$keys = array_keys( Cowboy_MCP_Privacy::post_meta_for_agents( array_fill_keys( wp_post_revision_meta_keys( $parent->post_type ), [] ), $parent->post_type ) );
+		foreach ( array_map( 'strval', $keys ) as $key ) {
 			if ( isset( $values[ $key ] ) ) {
 				continue; // Already a plain revision field (e.g. footnotes on 6.x+).
 			}
