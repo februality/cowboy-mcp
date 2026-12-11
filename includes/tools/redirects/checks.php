@@ -100,6 +100,17 @@ function cowboy_mcp_redirects_protected_reason( string $hit ): string {
     };
 }
 
+/**
+ * True for a plain source on the home path's /index.php that matches any query (query ignore or pass):
+ * it also catches /index.php?rest_route=…, the REST API's address under plain permalinks.
+ */
+function cowboy_mcp_redirects_index_any_query( string $url, Red_Source_Flags $flags ): bool {
+    if ( $flags->is_query_exact() || $flags->is_query_exact_order() ) {
+        return false;
+    }
+    return ( new Red_Url_Match( $url ) )->get_url() === ( new Red_Url_Match( cowboy_mcp_redirects_home_path() . '/index.php' ) )->get_url();
+}
+
 /** What a conditional rule depends on, by Redirection match type. */
 function cowboy_mcp_redirects_condition_label( string $type ): string {
     $labels = [
@@ -318,9 +329,11 @@ function cowboy_mcp_redirects_target_error( string $target, bool $cut = true ): 
     // wp_sanitize_redirect(), never a slash). Anything else could vanish after keep_target_relative()
     // has checked the target and turn /$1 into //evil.example: a captured value, a character that
     // wp_sanitize_redirect() strips (", <, ^, {, |, and $ as in /$$1), or a [shortcode] Redirection
-    // expands to nothing. The /u match fails closed on invalid UTF-8.
+    // expands to nothing. The /u match fails closed on invalid UTF-8. A percent-encoded non-ASCII
+    // byte (%80–%FF: WordPress's own form for non-Latin slugs, /%D0%BF…) is fixed too: it never
+    // decodes to a slash or a line break, and wp_sanitize_redirect() removes only %0a / %0d.
     if ( $target !== '/' ) {
-        if ( preg_match( '/^\/(?:[A-Za-z0-9._~\-?#=&+]|[\p{L}\p{N}])/u', $target ) !== 1 ) {
+        if ( preg_match( '/^\/(?:[A-Za-z0-9._~\-?#=&+]|[\p{L}\p{N}]|%[89A-Fa-f][0-9A-Fa-f])/u', $target ) !== 1 ) {
             return 'Refused: the target must start with a fixed path segment (e.g. /new/$1); a target that begins with a captured value can send visitors to another site.';
         }
     }
@@ -975,6 +988,14 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
                 $reason = cowboy_mcp_redirects_protected_reason( $hit );
                 return ( ( new Red_Url_Match( $url ) )->get_url() === $hit ? "Refused: {$shown}{$as_stored} is {$reason}." : "Refused: the source {$shown}{$as_stored} would catch {$hit}, {$reason}." ) . ( $fix !== '' ? $fix : ' Choose a different source.' );
             }
+            // /index.php matching any query (ignore, pass) also catches /index.php?rest_route=…,
+            // the REST API's address on sites with plain permalinks.
+            if ( cowboy_mcp_redirects_index_any_query( $url, $red->source_flags ) ) {
+                $index = cowboy_mcp_redirects_home_path() . '/index.php';
+                return "Refused: the source {$shown}{$as_stored} matches any query, so it would also catch {$index}?rest_route=…, "
+                    . cowboy_mcp_redirects_protected_reason( cowboy_mcp_redirects_home_path() . '/?rest_route=' ) . '.'
+                    . ( $fix !== '' ? $fix : ' Send query: exact.' );
+            }
         }
     }
 
@@ -1014,9 +1035,11 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         $target = $row['action_data'];
         if ( $regex ) {
             // 3b. A regex rule whose target it catches again.
-            // Back-references ($1, ${1}, \1) filled with a word and with a number (for (\d+) captures).
+            // Back-references ($1, ${1}, \1) filled with sample values that fit the usual capture
+            // classes: (.*) / ([^/]+) take a hyphenated word, (\d+) a number, ([a-z]+) / (\w+) / ([A-Z]+)
+            // letters only, ([a-z0-9]+) both. `^/lr/([a-z]+)$` → `/lr/z$1` grows on every visit.
             $loops = false;
-            foreach ( [ 'cmcp-sample', '1' ] as $fill ) {
+            foreach ( [ 'cmcp-sample', '1', 'cmcpsample', 'CMCP', 'cmcp1' ] as $fill ) {
                 $sample = (string) preg_replace( '/\$\{?\d+\}?|\\\\\d+/', $fill, $target );
                 $rel    = cowboy_mcp_redirects_relative( $sample );
                 $loops  = $loops || ( ! is_wp_error( $rel ) && $source->is_match( rawurldecode( $rel ), $red->source_flags ) );
@@ -1028,7 +1051,10 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         // 3a. Walk the chain from the target (a regex rule only from its example_url).
         $walk = null;
         if ( ! $regex ) {
-            $walk = cowboy_mcp_redirects_walk( $analysis, $k, $row['url'], $target, $regex_rows );
+            // The target as sent to a visitor of the source: query mode `pass` carries the source's
+            // query along (`/a?x=1` → `/a` arrives as `/a?x=1` again).
+            $sent = cowboy_mcp_redirects_resolve_target( $analysis[ $k ], (string) $row['url'] ) ?? $target;
+            $walk = cowboy_mcp_redirects_walk( $analysis, $k, $row['url'], $sent, $regex_rows );
         } elseif ( $example !== null ) {
             $resolved = cowboy_mcp_redirects_resolve_target( $analysis[ $k ], $example );
             if ( $resolved !== null ) {
@@ -1210,6 +1236,9 @@ function cowboy_mcp_redirects_stored_warnings( Red_Item|array $row ): array {
         }
     } else {
         $hit = cowboy_mcp_redirects_protected( $url );
+        if ( $hit === null && cowboy_mcp_redirects_index_any_query( $url, $flags ) ) {
+            $hit = cowboy_mcp_redirects_home_path() . '/index.php?rest_route=';
+        }
         if ( $hit !== null ) {
             $warnings[] = 'catches a protected path: ' . $hit;
         }

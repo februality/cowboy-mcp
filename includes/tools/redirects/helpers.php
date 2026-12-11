@@ -161,6 +161,10 @@ function cowboy_mcp_redirects_shape( $item, ?string $raw_last_access = null ): a
  */
 function cowboy_mcp_redirects_404s( array $args, int $scan_cap = 50000 ): array|WP_Error {
     global $wpdb;
+    $bad = Cowboy_MCP_Tools::string_args_error( $args, [ 'since', 'until', 'search' ] );
+    if ( $bad ) {
+        return $bad;
+    }
     $table  = $wpdb->prefix . 'redirection_404';
     $bounds = Cowboy_MCP_Tools::date_bounds(
         isset( $args['since'] ) ? (string) $args['since'] : null,

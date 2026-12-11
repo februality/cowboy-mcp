@@ -109,6 +109,10 @@ return [
     'handlers' => [
         'wp_redirects_list' => function ( array $a ) {
             global $wpdb;
+            $bad = Cowboy_MCP_Tools::string_args_error( $a, [ 'search', 'not_hit_since', 'orderby', 'order' ] );
+            if ( $bad ) {
+                return $bad;
+            }
 
             $where = [];
             $args  = [];

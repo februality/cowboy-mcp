@@ -26,14 +26,23 @@ defined( 'ABSPATH' ) || exit;
  *  create). match_url is computed when absent. Objects are cast.
  * ================================================================ */
 
-/** True when $host is this site's host, ignoring a leading www. on either side. */
-function cowboy_mcp_redirects_is_own_host( string $host ): bool {
+/**
+ * True when $host (and $port, when the URL names one) is this site's, ignoring a leading www. on
+ * either side. Ports 80 and 443 count as one (an http/https switch); any other port must be home's
+ * (localhost:9999 is another server than localhost:8890).
+ */
+function cowboy_mcp_redirects_is_own_host( string $host, ?int $port = null ): bool {
     $strip = static function ( string $h ): string {
         $h = strtolower( rtrim( $h, '.' ) );
         return str_starts_with( $h, 'www.' ) ? substr( $h, 4 ) : $h;
     };
-    $own = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-    return $own !== '' && $strip( $host ) === $strip( $own );
+    $home = wp_parse_url( home_url() );
+    $own  = is_array( $home ) ? (string) ( $home['host'] ?? '' ) : '';
+    if ( $own === '' || $strip( $host ) !== $strip( $own ) ) {
+        return false;
+    }
+    $norm = static fn( ?int $p ): ?int => ( null === $p || 80 === $p || 443 === $p ) ? null : $p;
+    return $norm( $port ) === $norm( isset( $home['port'] ) ? (int) $home['port'] : null );
 }
 
 /**
@@ -59,14 +68,14 @@ function cowboy_mcp_redirects_relative( string $url ) {
         if ( ! in_array( $scheme, [ 'http', 'https' ], true ) || empty( $parts['host'] ) ) {
             return new WP_Error( 'invalid_params', sprintf( '%s is not a web address. Give a path on this site (e.g. /old-page) or a full http(s) URL on this site.', $given ) );
         }
-        if ( ! cowboy_mcp_redirects_is_own_host( (string) $parts['host'] ) ) {
+        if ( ! cowboy_mcp_redirects_is_own_host( (string) $parts['host'], isset( $parts['port'] ) ? (int) $parts['port'] : null ) ) {
             return new WP_Error(
                 'foreign_host',
                 sprintf(
                     '%1$s is on another site (%2$s). Give a path on this site, e.g. /old-page, or a full URL on %3$s.',
                     $given,
-                    (string) $parts['host'],
-                    (string) wp_parse_url( home_url(), PHP_URL_HOST )
+                    (string) $parts['host'] . ( isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '' ),
+                    (string) wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . (int) wp_parse_url( home_url(), PHP_URL_PORT ) : '' )
                 )
             );
         }
@@ -93,6 +102,11 @@ function cowboy_mcp_redirects_protected( string $relative ): ?string {
     $qpos  = strpos( $relative, '?' );
     $path  = $qpos === false ? $relative : substr( $relative, 0, $qpos );
     $query = $qpos === false ? '' : substr( $relative, $qpos + 1 );
+    // Redirection's escaped query (Red_Url_Path::get_query_before()): a `\?` ahead of any plain `?`
+    // starts the query too, so `/wp-login.php\?` is the path /wp-login.php with an empty query.
+    if ( $qpos !== false && $qpos > 0 && $relative[ $qpos - 1 ] === '\\' ) {
+        $path = substr( $relative, 0, $qpos - 1 );
+    }
 
     if ( stripos( rawurldecode( $query ), 'rest_route=' ) !== false ) {
         return $home . '/?rest_route=';
@@ -218,6 +232,12 @@ function cowboy_mcp_redirects_probe_paths(): array {
         '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server',
         '/.well-known/openid-configuration',
     ];
+    // The REST API by query (plain permalinks: rest_url() is /index.php?rest_route=/), and this
+    // plugin's endpoint in every REST form, so a pattern aimed at the endpoint alone is caught too.
+    $bases[] = '/index.php?rest_route=/';
+    foreach ( array_merge( cowboy_mcp_redirects_rest_prefixes(), [ '/?rest_route=', '/index.php?rest_route=' ] ) as $prefix ) {
+        $bases[] = $prefix . '/cowboy-mcp/v1/endpoint';
+    }
     $bases = array_merge( $bases, cowboy_mcp_redirects_rest_prefixes() );
     if ( $home === '' ) {
         // RFC 9728 / RFC 8414 path-insertion forms, served only at the domain root.
@@ -254,9 +274,14 @@ function cowboy_mcp_redirects_probe_paths(): array {
         $out[] = strtoupper( $full );
     }
 
+    // wp_login_url() and auth_redirect() send redirect_to as a full URL, encoded or not.
+    $admin   = admin_url();
     $queries = [
         '?redirect_to=%2Fwp-admin%2F&reauth=1', '?redirect_to=/wp-admin/&reauth=1', '?action=logout',
         '?action=lostpassword', '?action=rp', '?loggedout=true', '?interim-login=1', '?cmcp_probe=1',
+        '?redirect_to=' . rawurlencode( $admin ) . '&reauth=1', '?redirect_to=' . $admin . '&reauth=1',
+        '?action=resetpass', '?action=register', '?action=postpass', '?action=confirmaction',
+        '?checkemail=confirm', '?checkemail=registered', '?doing_wp_cron=1765432100.1234567890', '?rsd',
     ];
     foreach ( array_unique( [ $home, $site ] ) as $base ) {
         foreach ( array_merge( [ '/wp-admin', '/wp-admin/' ], cowboy_mcp_redirects_core_files() ) as $core ) {
