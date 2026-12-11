@@ -312,6 +312,7 @@ function cowboy_mcp_forms_ninja_search_ids( array $args, array $fields, string $
                 }
             }
         }
+        wp_cache_delete_multiple( $chunk, 'post_meta' );   // a broad search would otherwise leave every candidate's meta cached
     }
     return $found;
 }

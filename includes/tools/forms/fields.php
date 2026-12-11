@@ -62,7 +62,6 @@ function cowboy_mcp_forms_kind_map( string $provider ): array {
             'phone'              => 'phone',
             'firstname'          => 'name',
             'lastname'           => 'name',
-            'creditcardfullname' => 'name',
             'address'            => 'address',
             'address2'           => 'address',
             'city'               => 'address',

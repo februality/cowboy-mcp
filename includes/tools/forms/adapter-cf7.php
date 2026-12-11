@@ -53,7 +53,7 @@ function cowboy_mcp_forms_cf7_adapter(): ?array {
 /**
  * A CF7 field's kind: the tag's basetype when it says more than free text, else the field name
  * (`email`, `e-mail`, `*-email` → email; `tel`, `phone`, `*-phone` → phone; `name`, `*-name` →
- * name). Without CF7 (or for a posted key no tag declares) only the name is known.
+ * name; `address`, `street`, `city`, `zip`, `postcode`, `postal` and their `*-` forms → address). Without CF7 (or for a posted key no tag declares) only the name is known.
  */
 function cowboy_mcp_forms_cf7_kind( string $name, ?string $basetype = null ): string {
     if ( null !== $basetype ) {
@@ -71,6 +71,9 @@ function cowboy_mcp_forms_cf7_kind( string $name, ?string $basetype = null ): st
     }
     if ( preg_match( '/(?:^|[-_.:])name$/', $name ) ) {
         return 'name';
+    }
+    if ( preg_match( '/(?:^|[-_.:])(?:address(?:[-_]?(?:line[-_]?)?[0-9])?|street|city|zip(?:[-_]?code)?|post[-_]?code|postal(?:[-_]?code)?)$/', $name ) ) {
+        return 'address';
     }
     return 'free_text';
 }

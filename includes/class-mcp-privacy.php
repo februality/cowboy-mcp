@@ -243,6 +243,24 @@ class Cowboy_MCP_Privacy {
             return $rows;
         }
         global $wpdb;
+        // One query for every post the loop below reads, not one per row.
+        $ids = [];
+        foreach ( $rows as $row ) {
+            $type = (string) ( $row['object_type'] ?? '' );
+            if ( in_array( $type, [ 'post', 'media' ], true ) ) {
+                $ids[] = (int) ( $row['object_id'] ?? 0 );
+            } elseif ( 'db_rows' === $type && is_array( $row['before_state']['rows'] ?? null ) ) {
+                foreach ( $row['before_state']['rows'] as $r ) {
+                    if ( is_array( $r ) && ( $r['table'] ?? '' ) === $wpdb->posts ) {
+                        $ids[] = (int) ( $r['pk_val'] ?? 0 );
+                    }
+                }
+            }
+        }
+        $ids = array_values( array_unique( array_filter( $ids, static fn( int $id ): bool => $id > 0 ) ) );
+        if ( $ids ) {
+            _prime_post_caches( $ids, false, false );
+        }
         foreach ( $rows as &$row ) {
             $type  = (string) ( $row['object_type'] ?? '' );
             $id    = (int) ( $row['object_id'] ?? 0 );
