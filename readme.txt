@@ -43,11 +43,12 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 * **Edit pages block by block** - your agent reads any page as a Gutenberg block tree and makes surgical edits: update a heading, move a section, swap a pattern. On block themes it can edit Site Editor templates and global styles too - all undoable.
 * **Run the back office** - add and edit users, change roles, and tidy the media library: find every image missing alt text and fix it in one go.
 * **Run your store** - update WooCommerce products, prices, orders, refunds, coupons and inventory; pull sales reports.
-* **Fix things that break** - read error logs, test emails and HTTP requests, inspect hooks and REST routes, check transients and rewrite rules, and repair database tables.
+* **Fix things that break** - read error logs, find out why emails aren't arriving, test HTTP requests, inspect hooks and REST routes, check transients and rewrite rules, and repair database tables.
 * **Do the developer stuff** - run WP-CLI commands, edit files in `wp-content`, and take site snapshots before big changes.
 * **Vibe code your site** - describe the theme tweak or feature you want; your agent writes the code, checks the error log and fixes what it broke - with undo and checkpoints behind it.
 * **Keep SEO tidy** - read, write and audit Yoast SEO, Rank Math, All in One SEO or SEOPress meta across the site.
 * **Roll back a post** - list a post's revisions, see a git-style diff of what changed, and restore any revision.
+* **Read form entries** - see what visitors sent through your forms, with optional masking of personal details in form entries and email logs.
 * **Run your events** - create and edit The Events Calendar events, venues and organizers; with Events Calendar Pro, manage recurring series and cancel single dates.
 * **Plug into the WordPress Abilities API** - every tool is also a `cowboy-mcp/*` ability, with safe mode, the audit log and undo still in front, and abilities other plugins register become tools for your agent.
 
@@ -69,7 +70,8 @@ Up to 206 tools. The core set is always on; integrations light up automatically 
 * **Events** - The Events Calendar events, venues, organizers (11) plus Events Calendar Pro recurrence and occurrences (2)
 * **SEO MCP** - Yoast SEO, Rank Math, All in One SEO and SEOPress meta read/write/audit (4)
 * **Cache** - WP Rocket, LiteSpeed Cache, W3 Total Cache (4)
-* **Forms** - WPForms, Gravity Forms, Contact Form 7 (1)
+* **Forms** - entries from Contact Form 7 + Flamingo, Gravity Forms, Fluent Forms, Ninja Forms; WPForms forms (3)
+* **Email** - mail settings, failures and the mail log: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP (2)
 * **Redirects** - Redirection rules, URL check, 404 log (6)
 
 Plus 17 read-only MCP resources, 4 resource templates and 8 guided workflow prompts (site audit, troubleshooting, SEO, security hardening, performance and more).
@@ -183,7 +185,7 @@ Guides and comparisons: [cowboymcp.com](https://cowboymcp.com/?utm_source=wporg&
 
 = Works with =
 
-Integrations that light up automatically: WooCommerce, Gutenberg and the Site Editor, Yoast SEO, Rank Math, All in One SEO, SEOPress, The Events Calendar (and Events Calendar Pro), Advanced Custom Fields (ACF), Elementor, Beaver Builder, SiteOrigin Page Builder and Widgets Bundle (most other page builders are supported too, through the post content and meta tools), Wordfence, WP Rocket, LiteSpeed Cache, W3 Total Cache, WPForms, Gravity Forms, Contact Form 7 and Redirection.
+Integrations that light up automatically: WooCommerce, Gutenberg and the Site Editor, Yoast SEO, Rank Math, All in One SEO, SEOPress, The Events Calendar (and Events Calendar Pro), Advanced Custom Fields (ACF), Elementor, Beaver Builder, SiteOrigin Page Builder and Widgets Bundle (most other page builders are supported too, through the post content and meta tools), Wordfence, WP Rocket, LiteSpeed Cache, W3 Total Cache, WPForms, Gravity Forms, Contact Form 7, Flamingo, Fluent Forms, Ninja Forms, WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP and Redirection.
 
 = External services =
 
@@ -237,6 +239,18 @@ It is built so a mistake can be reversed. Keys are hashed and shown once, reques
 = Can I limit what an AI agent is allowed to do? =
 
 Yes. Every API key and every OAuth connection carries a scope: full access, read-only, drafts only, or a custom list of allowed tools. A key gets its scope when it is created; a connection gets full, read-only or drafts only when you approve it, and a custom list later through **Edit access** in Connected apps. Drafts only lets the AI write drafts and upload images but never publish: an edit to a live post goes to a draft copy that you review and publish yourself. Safe mode adds confirmation for destructive tools on top, and the most powerful operations stay locked behind Power mode, which only an administrator can enable in wp-admin.
+
+= What does "Mask personal details" cover? =
+
+Form entries and email logs. The switch is off by default; an administrator turns it on under Settings > Cowboy MCP > Settings, and agents cannot change it. While it is on, agents see email addresses, phone numbers, names, street addresses and IP addresses partly hidden in form entries and email logs: `j***@gmail.com`, `*******89`, `J. S.`, `[hidden]`. Uploaded files keep their name and type but not their link. Searches still run on the stored values, so an agent can find an entry by a known email address. The post tools refuse Flamingo messages, Ninja Forms entries and Post SMTP's older sent-mail records and point the agent to the form and email tools instead, and the change history hides them too. Password fields, SMTP passwords and API keys are never shown, switch on or off.
+
+It does not cover WP-CLI (`wp_cli`), file reads, the database tools, comments, users or WooCommerce. An agent that can use those can still reach personal data; to keep it away, give the connection a custom list of tools without them.
+
+Known limits:
+
+* Inside free text such as messages and subjects, email addresses and phone numbers are found by their shape, so this is best-effort. Names and street addresses in free text are not detected. Phone numbers stay readable when their digits are separated by commas or letters, by full-width or CJK dashes and brackets, or come straight after an "@"; two times joined by a colon (`12:30:45:12:34`) stay readable too. A long number that spans two masked blocks can show up to 4 digits.
+* Because searches run on the stored values, an agent can confirm a guessed email address or phone number from the number of matches, in form entries and in the change history.
+* In a Fluent Forms repeater whose saved rows were edited by hand, a cell can come back under the wrong column and be masked by that column's type.
 
 = Do I need to be a developer? =
 

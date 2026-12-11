@@ -15,7 +15,7 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 
 ## Why Cowboy MCP?
 
-- **Every tool is free.** Up to **206 built-in tools** plus every ability your plugins register through the WordPress Abilities API — content, Gutenberg/Site Editor, WooCommerce, users, media, menus, plugins, themes, files, database, WP-CLI, diagnostics, revisions, SEO (Yoast, Rank Math, AIOSEO, SEOPress), The Events Calendar, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence, caching, forms — GPL-licensed, no credits, no usage meter.
+- **Every tool is free.** Up to **206 built-in tools** plus every ability your plugins register through the WordPress Abilities API — content, Gutenberg/Site Editor, WooCommerce, users, media, menus, plugins, themes, files, database, WP-CLI, diagnostics, revisions, SEO (Yoast, Rank Math, AIOSEO, SEOPress), The Events Calendar, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence, caching, form entries, email health — GPL-licensed, no credits, no usage meter.
 - **Every change is undoable.** A per-change undo journal (before-state snapshots, conflict detection, batch undo) plus one-click database checkpoints, with an always-on audit log. Plugin and theme updates take a file backup and a checkpoint first and auto-restore if the post-update health check fails.
 - **Nothing in the middle.** The MCP endpoint runs inside your WordPress install. No hosted relay, no account, no telemetry — your AI client connects straight to your site.
 - **Safe by default.** Safe mode (confirmation for destructive tools), dry run on every write tool, per-credential read-only, drafts-only or custom scoping, hashed keys shown once, per-key rate limits, denylists for sensitive options / dangerous SQL / WP-CLI commands, SSRF protection, path confinement to `wp-content`, and a Power mode only a human can enable in wp-admin.
@@ -41,7 +41,9 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 | Beaver Builder / SiteOrigin | 7 / 12 | builder pages, layouts with dry-run diff, modules, global settings / layouts and row/widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation |
 | Revisions / Events | 3 / 13 | list, diff & restore post revisions / The Events Calendar events, venues, organizers + Events Calendar Pro recurrence |
 | Redirects | 6 | Redirection plugin: list rules, check a URL, 404 log, create / update / delete with undo |
-| SEO / Cache / Forms | 4 / 4 / 1 | Yoast, Rank Math, All in One SEO & SEOPress meta read/write/audit / WP Rocket, LiteSpeed, W3TC / WPForms, Gravity Forms, CF7 |
+| SEO / Cache | 4 / 4 | Yoast, Rank Math, All in One SEO & SEOPress meta read/write/audit / WP Rocket, LiteSpeed, W3TC |
+| Forms | 3 | forms and their entries, read-only: Contact Form 7 + Flamingo, Gravity Forms, Fluent Forms, Ninja Forms (WPForms: forms only) |
+| Email | 2 | how the site sends mail, the last failure, failures in the last 7 days and the mail log, read-only: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP |
 
 Most other page builders are supported too: a builder that keeps its layout in post content or post meta is edited through the standard post tools, with the same dry run and per-change undo.
 
@@ -168,6 +170,7 @@ curl -s -X POST https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint \
 - **Scoped credentials**: API keys and OAuth connections carry `{mode: full|read_only|drafts|custom, allowed_tools[]}`; enforced at dispatch, also for tools called through `cowboy_run` and batches. `readOnlyHint` is treated as a security boundary.
 - **Keys & limits**: keys stored as one-way hashes, shown once, revocable individually; per-key rate limit (120/min default); request `Origin` allowlist; OAuth tokens stored hashed, off by default, admin consent required.
 - **Guardrails**: protected-option denylist (`siteurl`, `active_plugins`, credentials, the plugin's own settings…), dangerous-SQL and WP-CLI blocklists (`eval`, `shell`, `db drop`, …) applied on a shell-style tokenizer, SSRF validation on outbound requests, `wp-content` path confinement with atomic writes, a PHP syntax check before every file write and no `mu-plugins` writes without Power mode, self-delete and last-administrator protection.
+- **Mask personal details** (off by default, admin-only switch): form entries and email logs come back with emails, phone numbers, names, street addresses and IPs partly hidden; post tools refuse submission and sent-mail posts. Not covered: `wp_cli`, file reads, database tools, comments, users, WooCommerce.
 - **Power mode**: an admin-only checkbox that lifts the curated guardrails for one-off jobs; it can never be enabled through the API, and it never lifts credential-option protection, secret redaction or self-protection.
 - **Connection Doctor**: one-click self-test (HTTPS, reachability, REST, OAuth discovery, host blockers such as Cloudflare challenges, ModSecurity-style WAFs, LiteSpeed caching) with fingerprinted causes and fixes; also `wp cowboy-mcp doctor` and the `wp_connection_doctor` tool.
 
