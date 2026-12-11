@@ -66,9 +66,13 @@ function cowboy_mcp_forms_ninja_forms(): array {
             'entries' => cowboy_mcp_forms_ninja_count( $form_id ),
             'fields'  => $fields,
         ];
-        if ( ! cowboy_mcp_forms_ninja_saves( $form_id ) ) {
+        $save = cowboy_mcp_forms_ninja_save_state( $form_id );
+        if ( 'on' !== $save ) {
             $item['stores_entries'] = false;
-            $item['why_not']        = "This form has no 'Record Submission' action, so Ninja Forms doesn't keep its entries";
+            $item['why_not']        = 'off' === $save
+                ? "This form's 'Record Submission' action is turned off, so Ninja Forms doesn't keep new entries"
+                    . ( $item['entries'] > 0 ? '; entries saved before it was turned off can still be read' : '' )
+                : "This form has no 'Record Submission' action, so Ninja Forms doesn't keep its entries";
         }
         $out[] = $item;
     }
@@ -146,16 +150,21 @@ function cowboy_mcp_forms_ninja_has_password_inside( array $settings ): bool {
 }
 
 /**
- * Whether the form has an active `save` action. Published forms take their actions from the
- * database, and a submission skips inactive ones (includes/AJAX/Controllers/Submission.php:658-665, :725).
+ * The form's `save` action: `on` (an active one), `off` (only switched-off ones) or `none`. Published
+ * forms take their actions from the database, and a submission skips inactive ones
+ * (includes/AJAX/Controllers/Submission.php:658-665, :725).
  */
-function cowboy_mcp_forms_ninja_saves( int $form_id ): bool {
+function cowboy_mcp_forms_ninja_save_state( int $form_id ): string {
+    $state = 'none';
     foreach ( (array) Ninja_Forms()->form( $form_id )->get_actions() as $action ) {
-        if ( 'save' === $action->get_setting( 'type' ) && ! empty( $action->get_setting( 'active' ) ) ) {
-            return true;
+        if ( 'save' === $action->get_setting( 'type' ) ) {
+            if ( ! empty( $action->get_setting( 'active' ) ) ) {
+                return 'on';
+            }
+            $state = 'off';
         }
     }
-    return false;
+    return $state;
 }
 
 /** Active (published, not trashed) submissions of the form. */

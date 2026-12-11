@@ -23,7 +23,8 @@ const COWBOY_MCP_EMAIL_PHP_MAIL_WARNING = 'Sending through PHP mail(): WordPress
 /** The same advice while a mail plugin is active but set to PHP mail() (Ruling FV); %s = the plugin's label. */
 const COWBOY_MCP_EMAIL_PLUGIN_PHP_MAIL_WARNING = 'Sending through PHP mail(): mail from many hosts lands in spam; choose a mailer in %s.';
 
-const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = 'Two mail plugins are active; only one sends';
+/** %s = how many mail plugins are active, as a word for two to four ("Two"), else a number. */
+const COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING = '%s mail plugins are active; only one sends';
 
 /**
  * Only where failures really go unrecorded because logging is off (Ruling FU; a WP Mail SMTP /
@@ -1581,7 +1582,9 @@ function cowboy_mcp_email_health( array $args ): array {
     if ( 1 === count( $providers ) ) {
         return $providers[0] + $untrusted;
     }
-    return [ 'providers' => $providers, 'warnings' => [ COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING ] ] + $untrusted;
+    $count = count( $providers );
+    $words = [ 2 => 'Two', 3 => 'Three', 4 => 'Four' ];
+    return [ 'providers' => $providers, 'warnings' => [ sprintf( COWBOY_MCP_EMAIL_TWO_PLUGINS_WARNING, $words[ $count ] ?? (string) $count ) ] ] + $untrusted;
 }
 
 /** Email log statuses agents may filter by. */
