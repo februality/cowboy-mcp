@@ -241,8 +241,8 @@ class Cowboy_MCP_Admin_Connections {
         // One step for both MiniMax panels: the retry notice is looked up by the shared watch slug (retry_step()).
         /* translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN. Verified with the desktop app 3.1.16 on 2026-11-21. */
         $minimax_step = sprintf( __( 'in MiniMax Code, open Plugins · Skills → Manage → MCP, click ⋯ next to “%1$s” and choose Test connection (in the terminal: mcode mcp login %1$s)', 'cowboy-mcp' ), self::server_name_for( 'minimax-code' ) );
-        /* translators: Cursor's own menu names (Customize, MCPs, Reload, Authenticate), as Cursor shows them in your language. Verified with Cursor 3.24 on 2026-11-07. */
-        $cursor_step = __( 'in Cursor, open Customize → MCPs, click your site, choose Reload, then click Authenticate', 'cowboy-mcp' );
+        /* translators: Grok Build's own menu names (Customize, MCPs, Reload, Sign In; Authenticate before 3.34), as the app shows them in your language. Grok Build is the renamed Cursor. Read from Grok Build 3.34.14 on 2026-12-14. */
+        $cursor_step = __( 'in Grok Build (Cursor), open Customize → MCPs, click your site, choose Reload, then click Sign In (Authenticate in older versions)', 'cowboy-mcp' );
         /* translators: 1: the plugin's name as Kimi lists it, e.g. "My Site (Cowboy MCP)", 2: Kimi plugin id, e.g. cowboy-example-com, 3: MCP server name, e.g. example-com. "Settings", "Plugins" and "Connect" are Kimi Code's own labels: Kimi shows them in English or Simplified Chinese (设置, 插件, 授权), so keep English except in zh_CN. */
         $kimi_step   = sprintf( __( 'in Kimi Code, open Settings → Plugins → %1$s and click Connect (in the terminal: /new, then /mcp-config login plugin-%2$s:%3$s)', 'cowboy-mcp' ), Cowboy_MCP_Client_Bundles::kimi_display_name(), Cowboy_MCP_Client_Bundles::kimi_plugin_name(), Cowboy_MCP_Client_Bundles::kimi_server_name() );
         $registry    = [
@@ -539,7 +539,8 @@ class Cowboy_MCP_Admin_Connections {
         // Whole sentences per client (not sprintf'd names) so translators get
         // complete, grammatical strings.
         $approve_text = $is_chatgpt
-            ? __( 'ChatGPT opens a sign-in page on <strong>your site</strong>. Click <strong>Approve</strong>. Back in ChatGPT, review the tools it found and install the plugin, then start a new chat and type <strong>@</strong> and its name.', 'cowboy-mcp' )
+            // Live 2026-12-14 (Business workspace): a "Continue to <name>" card opens the sign-in; after Approve ChatGPT connects and installs the plugin itself.
+            ? /* translators: "Continue to" starts the label of ChatGPT's own button, which goes on with the plugin's name. */ __( 'Click the <strong>Continue to</strong> button that names your plugin; ChatGPT opens a sign-in page on <strong>your site</strong>. Click <strong>Approve</strong>. Back in ChatGPT, the plugin is connected and installed: start a new chat and type <strong>@</strong> and its name.', 'cowboy-mcp' )
             : __( 'Claude opens a sign-in page on <strong>your site</strong> (if it shows a <strong>Connect</strong> button instead, click it). Click <strong>Approve</strong>, then switch the connector on under <strong>+ → Plugins</strong> (or <strong>+ → Connectors</strong>) in a chat.', 'cowboy-mcp' );
 
         if ( $show_warning && ! $reachable ) {
@@ -604,7 +605,7 @@ class Cowboy_MCP_Admin_Connections {
             self::step_open( '3', __( 'Paste the link', 'cowboy-mcp' ), '' );
             ?>
                 <p><?php
-                    echo wp_kses( __( 'Go to <code>Plugins</code>, click <strong>Add</strong> (or <strong>+</strong>) and choose <strong>Add custom MCP server</strong>.', 'cowboy-mcp' ), [ 'code' => [], 'strong' => [] ] );
+                    echo wp_kses( __( 'Go to <code>Plugins</code>, click <strong>Add</strong> and choose <strong>Add custom MCP server</strong>.', 'cowboy-mcp' ), [ 'code' => [], 'strong' => [] ] );
                     echo ' ';
                     echo wp_kses( __( 'Name it, paste the link as the <strong>Server URL</strong>, keep Authentication on <strong>OAuth</strong>, tick the risk acknowledgement and click <strong>Create as a plugin</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] );
                 ?></p>
@@ -652,15 +653,15 @@ class Cowboy_MCP_Admin_Connections {
      * Whole sentences; %s is only ever the app name elsewhere.
      * 'top' = short hard requirement shown as a callout above step 1 (Perplexity's paid plan); 'plan' = tier note; 'after' = what the app shows once the admin clicks Approve (optional).
      * Gemini verified live 2026-10-11 (personal Google account on Google AI Plus; a Workspace account has no
-     * Custom apps section). Perplexity/Grok wording is from the 2026-10-07 research until their live sign-ins.
+     * Custom apps section). Perplexity, Grok and Muse re-checked live, signed in, on 2026-12-14.
      */
     private static function cloud_copy( string $slug ): array {
         return match ( $slug ) {
             'perplexity' => [
                 'go'      => 'perplexity.ai',
-                'go_note' => wp_kses( __( 'Sign in, then open <strong>Plugins</strong> in the sidebar (<strong>Customize → Connectors</strong> on accounts that do not have it yet).', 'cowboy-mcp' ), [ 'strong' => [] ] ),
-                'paste'   => wp_kses( __( 'Click <strong>Add custom</strong> (<strong>+ Custom connector</strong> on the older page), choose <strong>Add MCP connector</strong> and, if asked, <strong>Remote</strong>. Give it a name, paste the link as the <strong>MCP server URL</strong> (keep OAuth and Streamable HTTP), tick the acknowledgement and click <strong>Add</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
-                'connect' => wp_kses( __( 'Click the new connector’s card (then <strong>Add connector</strong> if it asks) — Perplexity opens the sign-in in a popup.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                'go_note' => wp_kses( __( 'Sign in, then open <strong>Plugins</strong> in the sidebar.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                'paste'   => wp_kses( __( 'Click <strong>Add custom</strong>, choose <strong>Add MCP connector</strong> and, if asked, <strong>Remote</strong>. Give it a name, paste the link as the <strong>MCP server URL</strong> (keep OAuth and Streamable HTTP under <strong>Advanced</strong>), tick the acknowledgement and click <strong>Add as plugin</strong> (<strong>Add</strong> on some accounts).', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                'connect' => wp_kses( __( 'On the plugin page that opens, click <strong>Connect</strong> (for a connector added without a plugin, click its card) — Perplexity opens the sign-in.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 'top'   => wp_kses( __( '<strong>Needs Perplexity Pro, Max or Enterprise.</strong> The free plan has no custom connectors.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 'plan'  => esc_html__( 'Verified on Pro (2026-10-12). On Enterprise, an admin has to allow member custom connectors first.', 'cowboy-mcp' ),
                 'after' => wp_kses( __( 'Back in Perplexity, the connector shows a check mark. Ask a question that names it; Perplexity asks you to reply <code>yes</code> before its first tool run.', 'cowboy-mcp' ), [ 'code' => [] ] ),
@@ -668,19 +669,24 @@ class Cowboy_MCP_Admin_Connections {
             'grok' => [
                 'top'     => self::grok_blocked_note(),
                 'go'      => 'grok.com/connectors',
-                'go_note' => '',
-                'paste'   => wp_kses( __( 'Click <strong>New Connector</strong>, choose <strong>Custom</strong>, give it a name and paste the link as the <strong>Server URL</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
-                'connect' => wp_kses( __( 'Click <strong>Add Connector</strong> — Grok opens the sign-in in a popup.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                // Live 2026-12-14: the address no longer opens the list by itself; connectors live in Settings → Connect Apps
+                // (also the Connect apps button next to your name), filter Custom → "Add a custom connector" → form "Add MCP Server".
+                /* translators: "Settings" and "Connect Apps" are Grok's own menu names. */
+                'go_note' => wp_kses( __( 'Click your name at the bottom left, then <strong>Settings</strong> → <strong>Connect Apps</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                /* translators: "Custom", "Add a custom connector", "Name" and "Server URL" are Grok's own labels. */
+                'paste'   => wp_kses( __( 'Choose <strong>Custom</strong>, click <strong>Add a custom connector</strong>, give it a name and paste the link as the <strong>Server URL</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                /* translators: "Add MCP" is Grok's own button label. */
+                'connect' => wp_kses( __( 'Click <strong>Add MCP</strong> — Grok opens the sign-in in a popup.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 'plan'  => esc_html__( 'Connectors are available on every Grok plan, the free plan included (verified 2026-10-12). On Business and Enterprise workspaces an admin provisions the connector first.', 'cowboy-mcp' ),
-                'after' => wp_kses( __( 'Back in Grok, the connector shows as <strong>Added</strong>. In a chat, type <code>@</code> to pick it.', 'cowboy-mcp' ), [ 'strong' => [], 'code' => [] ] ),
+                'after' => wp_kses( __( 'Back in Grok, the connector shows as <strong>Connected</strong>. In a chat, type <code>@</code> to pick it.', 'cowboy-mcp' ), [ 'strong' => [], 'code' => [] ] ),
             ],
             'gemini-app' => [
                 'go'      => 'gemini.google.com',
                 'go_note' => wp_kses( __( 'Sign in to Gemini with a <strong>personal</strong> Google account — work and school accounts do not get Custom apps.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 // 2026-11-06: a personal account on that page had no + Custom button at all.
-                'paste'   => wp_kses( __( 'Open <strong>Customize → Connectors</strong>, click <strong>+ Custom</strong>, paste the link as the <strong>MCP Server URL</strong> and click <strong>Next</strong>. No <strong>+ Custom</strong> button? Google has not turned on custom connectors for your account yet.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                'paste'   => wp_kses( __( 'On the <strong>Connectors</strong> page (Settings → <strong>Personal Intelligence</strong> → <strong>Connected Apps</strong> leads there too), click <strong>+ Custom</strong>, paste the link as the <strong>MCP Server URL</strong> and click <strong>Next</strong>. No <strong>+ Custom</strong> button? Google has not turned on custom apps for your account yet.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 'connect' => wp_kses( __( 'Follow Gemini’s prompts (tick the acknowledgement, <strong>Connect</strong>, <strong>Agree and continue</strong>) — Gemini opens the sign-in page.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
-                'plan'  => esc_html__( 'Google lists no plan requirement (verified on a Google AI Plus account). You need a personal Google account in the United States, 18 or over, with Gemini in English and Keep Activity on; work and school accounts do not get Custom apps.', 'cowboy-mcp' ),
+                'plan'  => esc_html__( 'Google lists no plan requirement (verified on a Google AI Plus account). You need a personal Google account in the United States, 18 or over, with Gemini in English and History on (Settings → Gemini History); work and school accounts do not get Custom apps.', 'cowboy-mcp' ),
                 'after' => wp_kses( __( 'Back in Gemini, click <strong>Connect</strong> on the “Save your custom app” card. In a chat, type <code>@</code> to pick the app; Gemini asks you to allow its first tool run.', 'cowboy-mcp' ), [ 'strong' => [], 'code' => [] ] ),
             ],
             // Verified live 2026-10-14 on muse.ai (US account): the connector is created from a chat request, Muse
@@ -696,8 +702,9 @@ class Cowboy_MCP_Admin_Connections {
                 // reads no prompt parameter from the URL — checked 2026-10-16). A chat message creates one, so the panel
                 // hands over the exact message that worked live on 2026-10-14 instead of the bare link.
                 'message' => self::muse_connector_message(),
-                'plan'  => esc_html__( 'Meta offers Muse in the United States and Canada. Meta does not review custom connectors, so add only sites you manage.', 'cowboy-mcp' ),
-                'after' => wp_kses( __( 'Muse asks you to approve the requests it sends to your site: <strong>Allow once</strong>, <strong>Allow for this site</strong> or <strong>Always allow</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                'plan'  => esc_html__( 'Muse is for adults 18 and over in the countries where Meta offers it; features vary by country. Meta does not review custom connectors, so add only sites you manage.', 'cowboy-mcp' ),
+                // Live 2026-12-14: only "Allow once" and, behind its arrow, "Always allow this site"; setup alone asked about 15 times.
+                'after' => wp_kses( /* translators: "Allow once" and "Always allow this site" are Muse's own button labels. */ __( 'Muse asks you to approve each request it sends to your site, many times while it sets up. To stop the prompts, open the arrow next to <strong>Allow once</strong> and choose <strong>Always allow this site</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 // Shown only when this admin page came through Cloudflare (CF-Ray): everyone else would read a warning that does not apply.
                 'cloudflare' => wp_kses( __( 'This site is behind Cloudflare: its Browser Integrity Check blocks Muse with error 1010. Turn it off for <code>/wp-json/cowboy-mcp/</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             ],
@@ -866,12 +873,12 @@ class Cowboy_MCP_Admin_Connections {
             ),
             wp_kses( __( 'Click <strong>+ Add</strong>, then <strong>Add custom connector</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
             wp_kses(
-                // Claude's dialog (2026-10-18) detects the sign-in settings itself (some organizations get one more Continue first,
-                // support.claude.com 11175166, 2026-10-26 — hence "finish with Add"); its OAuth-client choices are "Use Claude's published
-                // identity" (CIMD, the recommended default) and "Register automatically" (DCR) — both are paths this plugin serves.
+                // Claude's dialog (support.claude.com 11175166, 2026-12-14): URL → Continue → name + "Sign-in method" (OAuth / API key /
+                // No sign-in) → Add. OAuth clients: "Claude's OAuth client (CIMD)" and "Automatic registration (DCR)" both work here;
+                // "Your own OAuth client" needs a pre-registered client id this plugin never issues.
                 $link_above
-                    ? __( 'Name it, paste the link above and click <strong>Continue</strong>. Keep the sign-in settings Claude detects (either OAuth client option works) and finish with <strong>Add</strong>.', 'cowboy-mcp' )
-                    : __( 'Name it, paste the link from step 1 and click <strong>Continue</strong>. Keep the sign-in settings Claude detects (either OAuth client option works) and finish with <strong>Add</strong>.', 'cowboy-mcp' ),
+                    ? /* translators: bold words are labels in Claude's Add custom connector dialog. */ __( 'Paste the link above and click <strong>Continue</strong>. Check the name, keep the sign-in method Claude picks (<strong>OAuth</strong>; any client option except <strong>Your own OAuth client</strong>) and click <strong>Add</strong>.', 'cowboy-mcp' )
+                    : /* translators: bold words are labels in Claude's Add custom connector dialog. */ __( 'Paste the link from step 1 and click <strong>Continue</strong>. Check the name, keep the sign-in method Claude picks (<strong>OAuth</strong>; any client option except <strong>Your own OAuth client</strong>) and click <strong>Add</strong>.', 'cowboy-mcp' ),
                 [ 'strong' => [] ]
             ),
         ];
@@ -1128,7 +1135,7 @@ class Cowboy_MCP_Admin_Connections {
             'openclaw'    => ( 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && ! $is_local )
                 /* translators: %s: the MCP server name shown in OpenClaw. "Settings", "MCP" and "Sign in" are OpenClaw's own labels. */
                 ? wp_kses( sprintf( __( 'Paste this message into your OpenClaw chat and approve the config change. Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and click <strong>Sign in</strong> next to <code>%s</code>.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] )
-                : wp_kses( __( 'Paste this message into your OpenClaw chat and approve the config change. Then sign in from your terminal: run the last three lines under <strong>Use the terminal instead</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                : wp_kses( __( 'Paste this message into your OpenClaw chat and approve the config change. Then sign in from your terminal: run the second line under <strong>Use the terminal instead</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
             'hermes'      => esc_html__( 'Paste this message into your Hermes chat. Hermes adds the server and sends you a sign-in link; open it in your browser.', 'cowboy-mcp' ),
             default       => '',
         };
@@ -1211,9 +1218,9 @@ class Cowboy_MCP_Admin_Connections {
                 <?php elseif ( 'minimax-code' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( /* translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN. */ __( 'Prefer a form? Add it under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> (Streamable HTTP, this URL).', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
                 <?php elseif ( 'minimax-code-cli' === $slug ) : ?>
-                    <?php $ssh_note = __( 'Add <code>--no-browser</code> and open the printed link in a local browser.', 'cowboy-mcp' ); ?>
+                    <?php $ssh_note = __( 'Open the printed link in a local browser, then paste the address your browser ends on back into the terminal. Add <code>--no-browser</code> if mcode tries to open a browser on the remote machine.', 'cowboy-mcp' ); ?>
                 <?php elseif ( 'kimi-code-cli' === $slug ) : ?>
-                    <p class="description"><?php echo wp_kses( __( 'Using the Kimi Code extension in VS Code? Add the server from its MCP settings, then choose <strong>Auth</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
+                    <p class="description"><?php echo wp_kses( /* translators: "MCP Servers", "Add", "URL", "Requires OAuth" and "Add Server" are the Kimi Code extension's own English labels. */ __( 'Using the Kimi Code extension in VS Code? Open <strong>MCP Servers</strong> from its menu, click <strong>Add</strong>, paste the link as the <strong>URL</strong>, tick <strong>Requires OAuth</strong> and click <strong>Add Server</strong>, then click the key icon next to the server.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
                 <?php elseif ( 'hermes' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'If your browser ends on a <code>127.0.0.1</code> address that will not load, paste that address back into the chat; Hermes completes the sign-in from there.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php endif; ?>
@@ -1232,15 +1239,15 @@ class Cowboy_MCP_Admin_Connections {
                 <?php endif; ?>
                 <?php
                 $file_text = match ( $slug ) {
+                    // A file with both mcpServers (what `muse mcp add` writes) and mcp_servers (Meta's docs) fails with ambiguous_user_key
+                    // and loads no servers at all (Muse Code 1.4.28, 2026-12-14), so the text says which block to merge into.
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
-                    'muse-code' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>muse mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
+                    'muse-code' => sprintf( __( 'Add this to <code>%1$s</code>, then run <code>muse mcp login %2$s</code>. If the file already exists, put the <code>%2$s</code> entry inside its <code>mcpServers</code> block, or inside <code>mcp_servers</code> if it has that one instead: a file with both blocks loads no MCP servers.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     /* translators: %s: config file path */
                     'openclaw'  => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in as above.', 'cowboy-mcp' ),
                     /* translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接). */
                     'minimax-code' => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in with <strong>Test connection</strong> as above.', 'cowboy-mcp' ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
-                    // A file with both mcpServers (what `muse mcp add` writes) and mcp_servers (Meta's docs) fails with ambiguous_user_key
-                    // and loads no servers at all (Muse Code 1.4.28, 2026-12-14), so the text says which block to merge into.
                     'minimax-code-cli' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>mcode mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
                     'kimi-code-cli' => sprintf( __( 'Or, instead of the plugin, add this to <code>%1$s</code> (merge it if the file exists), then run <code>/new</code> and <code>/mcp-config login %2$s</code> in Kimi Code.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
@@ -1309,7 +1316,7 @@ class Cowboy_MCP_Admin_Connections {
             <summary><?php esc_html_e( 'Use the terminal instead', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body">
                 <?php if ( 'openclaw' === $slug ) : ?>
-                    <p><?php esc_html_e( 'Run these in your terminal where OpenClaw is installed. OpenClaw signs in only while its Gateway is stopped, so the second line stops it and the last line starts it again. The third line prints a sign-in link; open it in your browser.', 'cowboy-mcp' ); ?></p>
+                    <p><?php echo wp_kses( __( 'Run these in your terminal where OpenClaw is installed. The second line prints a sign-in link; open it in your browser. If OpenClaw says the command is offline-only (version 2026.11 or older), run <code>openclaw gateway stop</code> first and <code>openclaw gateway start</code> after.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php else : ?>
                     <?php // "press Enter again": Hermes's paste-back stdin thread (tools/mcp_oauth.py _paste_callback_reader) is still blocked in
                           // readline() after the browser callback won, so it swallows the first line typed at "Enable all" (reproduced 2026-10-16). ?>
@@ -1321,10 +1328,12 @@ class Cowboy_MCP_Admin_Connections {
                         // 2026.12.x takes the whole callback address (--callback-url, live 2026.12.11). 2026.11.x needs --code plus
                         // --issuer whenever the callback carried `iss` (RFC 9207; live 2026.11.12), so the fallback names this site's issuer.
                         /* translators: 1: the MCP server name used in the command, 2: this site's sign-in server address */
-                        echo wp_kses( sprintf( __( 'OpenClaw running on another machine? Open the printed link in a local browser, copy the <code>code</code> from the address your browser ends on and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code> before starting the Gateway again.', 'cowboy-mcp' ), esc_html( $domain ), esc_html( Cowboy_MCP_OAuth_Address::advertised_issuer() ) ), [ 'code' => [] ] );
+                        echo wp_kses( sprintf( __( 'OpenClaw running on another machine? Open the printed link in a local browser, then run <code>openclaw mcp login %1$s --callback-url \'&lt;the address your browser ends on&gt;\'</code>. On OpenClaw 2026.11 or older (Gateway stopped): <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code>.', 'cowboy-mcp' ), esc_html( $domain ), esc_html( Cowboy_MCP_OAuth_Address::advertised_issuer() ) ), [ 'code' => [] ] );
                     ?></p>
                 <?php else : ?>
                     <p class="description"><?php esc_html_e( 'Over SSH? Open the printed link in a local browser and paste the address your browser ends on back into the terminal.', 'cowboy-mcp' ); ?></p>
+                    <?php // v0.23.1 and older bound the sign-in probe to connect_timeout (30 s); v1.0 rejects the flag (see oauth_snippet()). ?>
+                    <p class="description"><?php echo wp_kses( __( 'Hermes 0.23.1 or older stops waiting after 30 seconds: add <code>--connect-timeout 300</code> to the command, or run <code>hermes update</code> first.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php endif; ?>
             </div>
         </details>
@@ -1371,13 +1380,13 @@ class Cowboy_MCP_Admin_Connections {
         $settings = get_option( 'cowboy_mcp_settings', [] );
         $oauth_on = class_exists( 'Cowboy_MCP_OAuth' ) && ! empty( $settings['enabled'] ) && ! empty( $settings['oauth_enabled'] );
         $cursor   = ( 'cursor' === $slug );
-        $btn      = $cursor ? __( 'Add to Cursor', 'cowboy-mcp' ) : __( 'Install in VS Code', 'cowboy-mcp' );
+        $btn      = $cursor ? __( 'Add to Grok Build', 'cowboy-mcp' ) : __( 'Install in VS Code', 'cowboy-mcp' );
         $after    = $cursor
-            ? __( 'Accept in Cursor. It opens your browser to sign in.', 'cowboy-mcp' )
+            ? __( 'Accept in Grok Build. It opens your browser to sign in.', 'cowboy-mcp' )
             : __( 'Confirm in VS Code and trust the server. It opens your browser to sign in.', 'cowboy-mcp' );
-        // Cursor's sign-in listener closes about two minutes after the browser opens (observed 2026-11-07); a later
-        // Approve succeeds on the site but never reaches Cursor. VS Code's limit is not measured, so no note there.
-        $after_more = $cursor ? __( 'Approve there within about two minutes. If it takes longer, click Authenticate again in Cursor.', 'cowboy-mcp' ) : '';
+        // Grok Build's (Cursor's) sign-in listener closes about two minutes after the browser opens (observed 2026-11-07); a later
+        // Approve succeeds on the site but never reaches the app. VS Code's limit is not measured, so no note there.
+        $after_more = $cursor ? __( 'Approve there within about two minutes. If it takes longer, click Sign In again in Grok Build (Authenticate in older versions).', 'cowboy-mcp' ) : '';
         ?>
         <?php self::step_open( '1', $btn, '' ); ?>
                 <?php if ( ! $cursor ) : // VS Code's MCP support runs in Copilot Chat; without Copilot the tools have nowhere to appear. ?>
@@ -1400,7 +1409,7 @@ class Cowboy_MCP_Admin_Connections {
                 <?php endif; ?>
                 <?php
                 /* translators: %s: path of the client's config file. */
-                $file_text = $cursor ? __( 'Add this to <code>%s</code>, then restart Cursor. It signs in on first use.', 'cowboy-mcp' ) : '';
+                $file_text = $cursor ? __( 'Add this to <code>%s</code>, then restart Grok Build. It signs in on first use.', 'cowboy-mcp' ) : '';
                 self::render_file_fallback( $slug, $domain, $endpoint, $file_text ); ?>
                 <?php self::render_key_fallback( $slug, $label, $keys, $endpoint, $new_key, $is_local ); ?>
                 </div>
@@ -1449,7 +1458,7 @@ class Cowboy_MCP_Admin_Connections {
             <dl class="cmcp-fields">
                 <dt><?php esc_html_e( 'Endpoint', 'cowboy-mcp' ); ?></dt><dd><?php self::render_paste_field( 'mcp-n8n-ep', $endpoint, '', __( 'Copy endpoint URL', 'cowboy-mcp' ), [ 'start' => 'n8n', 'mode' => 'oauth' ] ); ?></dd>
                 <dt><?php esc_html_e( 'Server Transport', 'cowboy-mcp' ); ?></dt><dd><code>HTTP Streamable</code></dd>
-                <dt><?php esc_html_e( 'Authentication', 'cowboy-mcp' ); ?></dt><dd><?php echo wp_kses( __( '<strong>MCP OAuth2</strong> — create a new MCP OAuth2 API credential, keep <strong>Use Dynamic Client Registration</strong> on and click Connect. n8n registers itself with this site and opens the sign-in.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></dd>
+                <dt><?php esc_html_e( 'Authentication', 'cowboy-mcp' ); ?></dt><dd><?php echo wp_kses( /* translators: "MCP OAuth2", "Register Client Automatically", "Use Dynamic Client Registration" and "Connect" are n8n's own English labels. */ __( '<strong>MCP OAuth2</strong> — create a new MCP OAuth2 API credential, keep <strong>Register Client Automatically</strong> on (<strong>Use Dynamic Client Registration</strong> in n8n before 2.47) and click Connect. n8n identifies itself to this site and opens the sign-in.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></dd>
             </dl>
             <p class="description"><?php
                 /* translators: %s: URL of the Settings tab */
@@ -1574,7 +1583,7 @@ class Cowboy_MCP_Admin_Connections {
             'muse-code',
             'vscode'     => esc_html__( 'Run this in your terminal:', 'cowboy-mcp' ),
             'codex'      => wp_kses( __( 'Run these in your terminal. Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>):', 'cowboy-mcp' ), [ 'code' => [] ] ),
-            'cursor'     => wp_kses( __( 'Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not exist), then restart Cursor:', 'cowboy-mcp' ), [ 'code' => [] ] ),
+            'cursor'     => wp_kses( __( 'Add this to <code>~/.cursor/mcp.json</code> (create the file if it does not exist), then restart Grok Build:', 'cowboy-mcp' ), [ 'code' => [] ] ),
             'deepseek-harness' => esc_html__( 'Save the key where DeepSeek Harness reads it. Run this in your terminal:', 'cowboy-mcp' ),
             /* translators: MiniMax Code's own labels (Plugins · Skills, Manage, MCP, Add server; zh: 插件 · 技能, 管理, MCP, 添加服务器), keep English except in zh_CN. */
             'minimax-code' => wp_kses( __( 'Add this to <code>~/.minimax/mcp.json</code> (merge it if the file exists), or enter the same URL and header under <strong>Plugins · Skills</strong> → <strong>Manage</strong> → <strong>MCP</strong> → <strong>Add server</strong> in the desktop app:', 'cowboy-mcp' ), [ 'code' => [], 'strong' => [] ] ),
@@ -1890,11 +1899,11 @@ class Cowboy_MCP_Admin_Connections {
             /* translators: %s: the MCP server name shown in the client. */
             'opencode'    => sprintf( __( 'Run <code>opencode mcp list</code> — <code>%s</code> should be listed as connected.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
-            'cursor'      => sprintf( __( 'Open <code>Customize</code> in the Cursor sidebar — <code>%s</code> should be listed and enabled. Errors show under <code>Output → MCP Logs</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            'cursor'      => sprintf( __( 'Open <code>Customize</code> in the Grok Build sidebar — <code>%s</code> should be listed and enabled. Errors show under <code>Output → MCP Logs</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'gemini-cli'  => sprintf( __( 'Run <code>gemini mcp list</code> — <code>%s</code> should show as connected.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
-            'vscode'      => sprintf( __( 'Run <code>Chat: Open Customizations</code> from the Command Palette and open <code>Tools</code> — <code>%s</code> should be listed. Errors show under <code>MCP: List Servers → Show Output</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
+            'vscode'      => sprintf( __( 'Run <code>Chat: Open Customizations</code> from the Command Palette and open <code>MCP Servers</code> — <code>%s</code> should be listed. Errors show under <code>MCP: List Servers → Show Output</code>.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
             'muse-code'   => sprintf( __( 'Start <code>muse</code> and run <code>/mcp</code> — <code>%s</code> should be listed with its tools.', 'cowboy-mcp' ), esc_html( $domain ) ),
             /* translators: %s: the MCP server name shown in the client. */
