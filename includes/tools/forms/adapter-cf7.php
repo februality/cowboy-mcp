@@ -39,11 +39,32 @@ function cowboy_mcp_forms_cf7_adapter(): ?array {
         'label'          => 'Contact Form 7',
         'version'        => (string) $version,
         'stores_entries' => $stores,
-        'why_not'        => $stores ? null : "Contact Form 7 keeps no copy of submissions. Install the Flamingo plugin (wp_install_plugin, slug flamingo) to keep future ones; past submissions can't be recovered.",
+        'why_not'        => $stores ? null : cowboy_mcp_forms_cf7_why_not(),
         'forms'          => 'cowboy_mcp_forms_cf7_forms',
         'entries'        => $stores ? 'cowboy_mcp_forms_cf7_entries' : null,
         'entry'          => $stores ? 'cowboy_mcp_forms_cf7_entry' : null,
     ];
+}
+
+/**
+ * Why CF7 entries can't be read while Flamingo isn't loaded. A switched-off or deleted Flamingo
+ * leaves its messages in the database, so those are pointed at rather than called lost.
+ */
+function cowboy_mcp_forms_cf7_why_not(): string {
+    global $wpdb;
+    $installed = file_exists( Cowboy_MCP_Compat::plugins_dir() . '/flamingo/flamingo.php' );
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one indexed count while Flamingo is off.
+    $kept = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s", 'flamingo_inbound' ) );
+    $activate = $installed
+        ? 'Activate it (wp_activate_plugin, plugin_file flamingo/flamingo.php)'
+        : 'Install it (wp_install_plugin, slug flamingo), then activate it';
+    if ( $kept > 0 ) {
+        return sprintf( "Contact Form 7's submissions are kept by the Flamingo plugin, which is %s: %d stored message(s) are still in the database but can't be read until it runs. %s to read them and to keep new ones.", $installed ? 'not active' : 'not installed', $kept, $activate );
+    }
+    if ( $installed ) {
+        return "Contact Form 7 keeps no copy of submissions, and the Flamingo plugin that keeps them is installed but not active. {$activate} to keep future ones; none are stored yet.";
+    }
+    return "Contact Form 7 keeps no copy of submissions. Install the Flamingo plugin (wp_install_plugin, slug flamingo) to keep future ones; past submissions can't be recovered.";
 }
 
 /* ----------------------------------------------------------------
