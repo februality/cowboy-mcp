@@ -107,6 +107,7 @@ class Cowboy_MCP_Tools {
         'wp_redirects_create'    => 'cowboy_mcp_redirects_check_create',
         'wp_redirects_update'    => 'cowboy_mcp_redirects_check_update',
         'wp_redirects_delete'    => 'cowboy_mcp_redirects_check_delete',
+        'wp_cache_flush'         => 'cowboy_mcp_cache_check_flush_args',
     ];
 
     /** Map from domain file path to category name. */
@@ -806,6 +807,13 @@ class Cowboy_MCP_Tools {
             if ( function_exists( 'cowboy_mcp_search_replace_plan' ) ) {
                 $preview['plan']        = cowboy_mcp_search_replace_plan( $filtered_args );
                 $preview['description'] = "Would search and replace text in post_content of post #{$filtered_args['post_id']}.";
+            }
+        }
+        // wp_cache_flush: name the cache layers and what each would purge (arguments passed PRE_DISPATCH).
+        if ( $name === 'wp_cache_flush' ) {
+            self::boot_domains();
+            if ( function_exists( 'cowboy_mcp_cache_flush_plan' ) ) {
+                $preview = array_merge( $preview, cowboy_mcp_cache_flush_plan( $filtered_args ) );
             }
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
