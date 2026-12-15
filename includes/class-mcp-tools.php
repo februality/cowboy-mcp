@@ -1430,9 +1430,13 @@ class Cowboy_MCP_Tools {
         if ( ! class_exists( 'Red_Item' ) || ! class_exists( 'Redirection\\Database\\Status' ) ) {
             return false;
         }
-        $status = new Redirection\Database\Status();
-        if ( $status->needs_installing() || ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() ) ) {
-            return false;
+        try {
+            $status = new Redirection\Database\Status();
+            if ( $status->needs_installing() || ( method_exists( $status, 'needs_updating' ) && $status->needs_updating() ) ) {
+                return false;
+            }
+        } catch ( \Throwable $e ) {
+            return false; // A broken or half-updated Redirection must not stop every other tool from loading.
         }
         global $wpdb;
         static $memo = [];
