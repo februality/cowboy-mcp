@@ -317,8 +317,8 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 
 == Screenshots ==
 
-1. Connections tab - pick your AI tool (claude.ai, ChatGPT, Gemini, Grok, Perplexity, Muse, Claude Code, Codex, Cursor, VS Code, n8n, OpenClaw, Hermes Agent, and more): one click adds the site to Claude, the other AI apps get the exact link or message to paste, terminal tools get a ready-made command, and every app then signs in through your browser. Connected apps - API keys and app connections - are listed in one table with when each was created and last used, and can be limited to chosen tools or revoked.
-2. Settings tab - turn the server on or off, require Safe Mode confirmation for destructive actions, turn on Browser sign-in (OAuth) for apps that connect without a key, set a per-key rate limit, tune the undo journal and database checkpoints, and opt in to advanced Power Mode.
+1. Connections tab - pick your AI tool (claude.ai, ChatGPT, Gemini, Grok, Perplexity, Muse, Claude Code, Codex, Grok Build, VS Code, n8n, OpenClaw, Hermes Agent, and more): one click adds the site to Claude, the other AI apps get the exact link or message to paste, terminal tools get a ready-made command, and every app then signs in through your browser. Connected apps - API keys and app connections - are listed in one table with when each was created and last used, and can be limited to chosen tools or revoked.
+2. Settings tab - turn the server on or off, require Safe Mode confirmation for destructive actions, mask personal details in form entries and email logs, turn on Browser sign-in (OAuth) for apps that connect without a key, set a per-key rate limit, tune the undo journal and database checkpoints, and opt in to advanced Power Mode.
 3. Activity tab - a per-change undo journal: review every change your agents made and roll any of them back individually, plus one-click database checkpoints you can restore the whole site to.
 4. Logs tab - a structured, filterable audit log of every MCP tool call, error, and auth event, auto-pruned after 30 days.
 5. About tab - what Cowboy MCP does, with links to the project site and source.
