@@ -3,6 +3,19 @@
 Full version history for Cowboy MCP. The readme.txt lists the most recent
 release; older entries are kept here.
 
+= 1.7.11 =
+* New: redirects. With the Redirection plugin active, your agent can list redirects, check where a URL leads, read the 404 log, and create, edit or delete redirects, with undo. Redirects that would catch wp-admin, the login page or the REST API are refused.
+* New: form entries. Your agent can read what visitors sent through Contact Form 7 (with Flamingo), Gravity Forms, Fluent Forms and Ninja Forms. Password fields are never shown.
+* New: email health. Your agent can see how the site sends mail, recent failures and the mail log from WP Mail SMTP, Easy WP SMTP, FluentSMTP and Post SMTP.
+* New: "Mask personal details" under Settings > Cowboy MCP > Settings hides email addresses, phone numbers, names and addresses in form entries and email logs. Off by default. The FAQ lists what it covers.
+* Improved: the cache tools work with 21 page caches, proxies and CDNs instead of 3, report what each one did, and preview a flush before it runs.
+* Improved: up-to-date connection steps for VS Code, Codex, Hermes Agent and Muse Code.
+* Changed: `wp_forms_get_provider` is replaced by `wp_forms_list`. Update any custom tool list that names it.
+* Changed: the built-in form and email tools replace the form-entry abilities of Gravity Forms, Ninja Forms and Fluent Forms and the email-log abilities of WP Mail SMTP and Easy WP SMTP. Update any custom tool list that names them.
+* Fix: restoring a database checkpoint no longer fails on sites with Ninja Forms.
+* Fix: various fixes to tools and the console.
+* Security: hardening. Updating is recommended.
+
 = 1.7.10 =
 * New: Cowboy Hub can connect to your site after an administrator approves it. Hub connections are on by default; turning them off under Settings > Cowboy MCP > Settings ends every Hub connection.
 * New: connection steps for Kimi Code, MiniMax Code and DeepSeek Harness.

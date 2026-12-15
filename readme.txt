@@ -5,7 +5,7 @@ Tags: mcp, mcp-server, model-context-protocol, claude, ai-agent
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.7.10
+Stable tag: 1.7.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,7 +13,7 @@ Connect Claude, ChatGPT, Gemini, Cursor & any AI agent to your site. Free, secur
 
 == Description ==
 
-Cowboy MCP connects your WordPress site to Claude, ChatGPT, Cursor, Gemini or any other AI agent, so your AI assistant can run the site for you - and you can undo anything it changed. It is a free, open-source, secure **WordPress MCP server** (Model Context Protocol) that runs inside your own site: no relay, no account. The agent talks straight to your site.
+Cowboy MCP connects your WordPress site to Claude, ChatGPT, Cursor, Gemini or any other AI agent, so your AI assistant can run the site for you - and you can undo anything it changed. It is a free, open-source, secure **WordPress MCP server** (Model Context Protocol) that runs inside your own site: no relay, no account.
 
 **Stop clicking around wp-admin. Just tell your AI what you want.**
 
@@ -31,7 +31,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 
 Ask in plain language - "publish these three drafts," "why is the checkout page 500-ing," "bump every Summer Sale price 20%," "clear the cache and re-check site health" - and your agent gets it done. Most WordPress AI plugins let an assistant write blog posts; Cowboy MCP lets your agent actually *run the site*, including WP-CLI, files, the database, error logs and diagnostics.
 
-Try it without installing: click **Live Preview** above for a throwaway WordPress Playground site with Cowboy MCP active.
+Try it first: click **Live Preview** above for a throwaway site with Cowboy MCP active.
 
 = What is a WordPress MCP server? =
 
@@ -47,14 +47,14 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 * **Do the developer stuff** - run WP-CLI commands, edit files in `wp-content`, and take site snapshots before big changes.
 * **Vibe code your site** - describe the theme tweak or feature you want; your agent writes the code, checks the error log and fixes what it broke - with undo and checkpoints behind it.
 * **Keep SEO tidy** - read, write and audit Yoast SEO, Rank Math, All in One SEO or SEOPress meta across the site.
-* **Roll back a post** - list a post's revisions, see a git-style diff of what changed, and restore any revision.
+* **Roll back a post** - list a post's revisions, diff them and restore any one.
 * **Read form entries** - see what visitors sent through your forms, with optional masking of personal details in form entries and email logs.
 * **Run your events** - create and edit The Events Calendar events, venues and organizers; with Events Calendar Pro, manage recurring series and cancel single dates.
 * **Plug into the WordPress Abilities API** - every tool is also a `cowboy-mcp/*` ability, with safe mode, the audit log and undo still in front, and abilities other plugins register become tools for your agent.
 
 = Tool coverage =
 
-Up to 206 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
+Up to 216 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
 
 * **Content** - posts, pages and custom post types (5) · taxonomies (4) · comments (4) · media (4) · menus (6) · options (1) · revisions: list, diff and restore (3)
 * **Gutenberg MCP** - block tree read/edit with path addressing, block types, patterns, Site Editor templates and template parts, global styles, navigations (15; 8 on classic themes)
@@ -69,12 +69,12 @@ Up to 206 tools. The core set is always on; integrations light up automatically 
 * **SiteOrigin Page Builder** - layouts, row and widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation (12)
 * **Events** - The Events Calendar events, venues, organizers (11) plus Events Calendar Pro recurrence and occurrences (2)
 * **SEO MCP** - Yoast SEO, Rank Math, All in One SEO and SEOPress meta read/write/audit (4)
-* **Cache** - WP Rocket, LiteSpeed Cache, W3 Total Cache (4)
+* **Cache** - 21 page caches, proxies and CDNs: WP Rocket, LiteSpeed Cache, W3 Total Cache, Cloudflare and more (4)
 * **Forms** - entries from Contact Form 7 + Flamingo, Gravity Forms, Fluent Forms, Ninja Forms; WPForms forms (3)
 * **Email** - mail settings, failures and the mail log: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP (2)
 * **Redirects** - Redirection rules, URL check, 404 log (6)
 
-Plus 17 read-only MCP resources, 4 resource templates and 8 guided workflow prompts (site audit, troubleshooting, SEO, security hardening, performance and more).
+Most other page builders work too, through the post content and meta tools. Plus 17 read-only MCP resources, 4 resource templates and 8 guided workflow prompts.
 
 = One-click sign-in for every app =
 
@@ -86,8 +86,6 @@ Two lines, ready to copy on the Connections tab:
 
     claude mcp add -s user --transport http your-site https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint
     claude mcp login your-site
-
-Headless or CI? Use an API key with `--header`.
 
 = Connect Claude to WordPress (claude.ai and Claude Desktop) =
 
@@ -182,10 +180,6 @@ Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect w
 * **A complete server today, wired into the official pieces.** The Abilities API and the official MCP adapter are a framework; Cowboy MCP is the turnkey server and bridges both ways on WordPress 6.9+. Needs WordPress 6.2+, no Composer, Node.js or build step.
 
 Guides and comparisons: [cowboymcp.com](https://cowboymcp.com/?utm_source=wporg&utm_medium=listing).
-
-= Works with =
-
-Integrations that light up automatically: WooCommerce, Gutenberg and the Site Editor, Yoast SEO, Rank Math, All in One SEO, SEOPress, The Events Calendar (and Events Calendar Pro), Advanced Custom Fields (ACF), Elementor, Beaver Builder, SiteOrigin Page Builder and Widgets Bundle (most other page builders are supported too, through the post content and meta tools), Wordfence, WP Rocket, LiteSpeed Cache, W3 Total Cache, WPForms, Gravity Forms, Contact Form 7, Flamingo, Fluent Forms, Ninja Forms, WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP and Redirection.
 
 = External services =
 
@@ -332,17 +326,17 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 
 == Changelog ==
 
-= 1.7.10 =
-* New: Cowboy Hub can connect to your site after an administrator approves it. Hub connections are on by default; turning them off under Settings > Cowboy MCP > Settings ends every Hub connection.
-* New: connection steps for Kimi Code, MiniMax Code and DeepSeek Harness.
-* New: a warning when another plugin runs its own AI sign-in on your site.
-* Improved: up-to-date connection steps for Opencode, Muse Code, Gemini CLI and OpenClaw.
-* Improved: a tidier console that also fits on a phone.
-* Improved: compatible with WordPress 7.2 and PHP 8.6.
-* Changed: on n8n cloud, browser sign-ins need your n8n address (such as yourname.app.n8n.cloud) under Settings > Connections > Additional allowed hosts. The update adds it for n8n cloud connections you already approved.
-* Changed: while an administrator has the approval screen open, your site fetches the Hub's public app description from hub.cowboymcp.com. See External services in the readme.
-* Fix: Wordfence IP blocks made by an agent now take effect. Re-block any address an agent blocked before this update.
-* Fix: various fixes to tools, browser sign-in and the console.
+= 1.7.11 =
+* New: redirects. With the Redirection plugin active, your agent can list redirects, check where a URL leads, read the 404 log, and create, edit or delete redirects, with undo. Redirects that would catch wp-admin, the login page or the REST API are refused.
+* New: form entries. Your agent can read what visitors sent through Contact Form 7 (with Flamingo), Gravity Forms, Fluent Forms and Ninja Forms. Password fields are never shown.
+* New: email health. Your agent can see how the site sends mail, recent failures and the mail log from WP Mail SMTP, Easy WP SMTP, FluentSMTP and Post SMTP.
+* New: "Mask personal details" under Settings > Cowboy MCP > Settings hides email addresses, phone numbers, names and addresses in form entries and email logs. Off by default. The FAQ lists what it covers.
+* Improved: the cache tools work with 21 page caches, proxies and CDNs instead of 3, report what each one did, and preview a flush before it runs.
+* Improved: up-to-date connection steps for VS Code, Codex, Hermes Agent and Muse Code.
+* Changed: `wp_forms_get_provider` is replaced by `wp_forms_list`. Update any custom tool list that names it.
+* Changed: the built-in form and email tools replace the form-entry abilities of Gravity Forms, Ninja Forms and Fluent Forms and the email-log abilities of WP Mail SMTP and Easy WP SMTP. Update any custom tool list that names them.
+* Fix: restoring a database checkpoint no longer fails on sites with Ninja Forms.
+* Fix: various fixes to tools and the console.
 * Security: hardening. Updating is recommended.
 
 = Earlier versions =
