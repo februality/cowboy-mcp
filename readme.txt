@@ -121,7 +121,7 @@ Kimi Code and MiniMax Code sign in through your browser; DeepSeek Harness uses a
 
 = Connect Cursor and VS Code =
 
-Click **Add to Cursor** or **Install in VS Code** on the Connections tab, then sign in in your browser.
+Click **Add to Grok Build** (Cursor's new name) or **Install in VS Code** on the Connections tab, then sign in in your browser.
 
 = Windsurf, Cline, Zed and other editors =
 
