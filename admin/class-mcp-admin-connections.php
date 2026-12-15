@@ -249,14 +249,16 @@ class Cowboy_MCP_Admin_Connections {
             'claude-ai'      => [ 'label' => 'claude.ai',      'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'tunnel', 'retry_step' => $claude_step ],
             'claude-desktop' => [ 'label' => 'Claude Desktop', 'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'claude',      'local' => 'bridge', 'retry_step' => $claude_step, 'http_signin' => false ],
             'chatgpt'        => [ 'label' => 'ChatGPT',        'group' => 'no-terminal', 'type' => 'oauth',      'watch' => 'chatgpt',     'local' => 'tunnel' ],
-            // open_url: Grok verified from docs.x.ai 2026-10-07; the other two are candidates until Task 4 verifies them live (record URL + date here).
-            'gemini-app'     => [ 'label' => 'Gemini',         'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'gemini-app',  'local' => 'tunnel', 'open_url' => 'https://gemini.google.com/customize/connectors', 'open_host' => 'gemini.google.com' ], // Customize → Connectors with the + Custom button (/apps redirects here; verified 2026-10-26)
+            // open_url: Grok from docs.grok.com/grok/connectors (docs.x.ai 301s there; checked 2026-12-14); Gemini and Perplexity checked signed in 2026-12-14.
+            'gemini-app'     => [ 'label' => 'Gemini',         'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'gemini-app',  'local' => 'tunnel', 'open_url' => 'https://gemini.google.com/customize/connectors', 'open_host' => 'gemini.google.com' ], // Connectors page, + Custom → "Connect to an MCP server"; Settings → Personal Intelligence → Connected Apps lands here (signed in, 2026-12-14)
             'grok'           => [ 'label' => 'Grok',           'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'grok',        'local' => 'tunnel', 'open_url' => 'https://grok.com/connectors',                  'open_host' => 'grok.com' ],
-            'perplexity'     => [ 'label' => 'Perplexity',     'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'perplexity',  'local' => 'tunnel', 'open_url' => 'https://www.perplexity.ai/computer/connectors', 'open_host' => 'www.perplexity.ai' ],
-            // Meta Muse (US). Verified live 2026-10-14: no Settings entry for custom connectors — Muse creates one when asked in chat; DCR name "Muse", callback agent.meta.ai/api/hatch/oauth/callback.
+            'perplexity'     => [ 'label' => 'Perplexity',     'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'perplexity',  'local' => 'tunnel', 'open_url' => 'https://www.perplexity.ai/plugins',             'open_host' => 'www.perplexity.ai' ], // the old /computer/connectors redirects here (signed in, 2026-12-14)
+            // Meta Muse (US). Verified live 2026-10-14: no Settings entry for custom connectors — Muse creates one when asked in chat; DCR name "Muse", callback agent.meta.ai/api/hatch/oauth/callback
+            // (since 2026-12 that address 302s to muse.ai/api/hatch/oauth/callback, which Meta's connector platform now lists first; both hosts are allowlisted).
             'muse'           => [ 'label' => 'Muse',           'group' => 'no-terminal', 'type' => 'oauth-cloud', 'watch' => 'muse',        'local' => 'tunnel', 'open_url' => 'https://muse.ai/',                             'open_host' => 'muse.ai' ],
-            // Kimi Code desktop app: its only working OAuth path is a plugin's Connect button (renderer → kimiDesktop.openExternal);
-            // a server added to ~/.kimi-code/mcp.json never shows its sign-in URL there. So the panel hands over this site's plugin
+            // Kimi Code desktop app: the plugin's Connect button is the simplest OAuth path (renderer → kimiDesktop.openExternal).
+            // Up to desktop 1.4.2 a server added to ~/.kimi-code/mcp.json never showed its sign-in URL; since 1.4.3 (PR #5246) it can
+            // sign in from the chat's authorization card, but the plugin keeps the display name and Connect button. So the panel hands over this site's plugin
             // link (Cowboy_MCP_Client_Bundles) for Settings → Plugins → Install custom plugin (any http(s) zip URL is accepted,
             // plain http included despite the dialog's "https" hint). DCR on every Connect, so the Copy opens the window. Shares
             // ~/.kimi-code with the CLI (one sign-in serves both; same watch slug). Real route verified live 2026-11-20, Kimi Code
@@ -274,7 +276,10 @@ class Cowboy_MCP_Admin_Connections {
             // localhost/127.0.0.1/::1, https included (Gemini CLI 0.69 oauth-utils.ts). Missing = works.
             'claude-code'    => [ 'label' => 'Claude Code',    'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'claude-code', 'local' => 'works', 'cimd' => true, 'retry_step' => $cc_step, 'http_signin' => 'exact' ],
             'codex'          => [ 'label' => 'Codex',          'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'codex',       'local' => 'works', 'cimd' => true, 'retry_step' => $cli_step( 'codex mcp login ' . $name ) ],
-            'cursor'         => [ 'label' => 'Cursor',         'group' => 'terminal',    'type' => 'oauth-link', 'watch' => 'cursor',      'local' => 'works', 'retry_step' => $cursor_step ],
+            // Cursor was renamed Grok Build on 2026-11-30 (3.34; download GrokBuild-darwin-arm64.dmg). The slug, cursor:// deep link,
+            // ~/.cursor/mcp.json, OAuth callbacks and DCR name "Cursor" are unchanged (3.34.14 bundle, 2026-12-14); the macOS menu
+            // bar and Linux packages still say Cursor, hence both names in the label.
+            'cursor'         => [ 'label' => 'Grok Build (Cursor)', 'group' => 'terminal',    'type' => 'oauth-link', 'watch' => 'cursor',      'local' => 'works', 'retry_step' => $cursor_step ],
             'vscode'         => [ 'label' => 'VS Code',        'group' => 'terminal',    'type' => 'oauth-link', 'watch' => 'vscode',      'local' => 'works' ],
             'gemini-cli'     => [ 'label' => 'Gemini CLI',     'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'gemini-cli',  'local' => 'works', 'http_signin' => 'exact', 'private_signin' => false ],
             'opencode'       => [ 'label' => 'Opencode',       'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'opencode',    'local' => 'works', 'retry_step' => $cli_step( 'opencode mcp auth ' . $name ) ],
@@ -301,15 +306,16 @@ class Cowboy_MCP_Admin_Connections {
             // then reads "Authorized" and new chats get the tools. Its runtime (@mavis/agent-core 0.2.1, assertEndpointAllowed) needs
             // https except on loopback hosts (localhost, *.localhost, 127.x, ::1), so 'http_signin' => false.
             'minimax-code'   => [ 'label' => 'MiniMax Code',   'group' => 'no-terminal', 'type' => 'oauth-cli',  'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => false, 'retry_step' => $minimax_step, 'beta' => true ],
-            // CLI (@minimax-ai/code 0.7.8 package source, 2026-11-19 - the public GitHub repo stops at 0.7.2; OAuth since 0.7.6):
+            // CLI (@minimax-ai/code 0.7.8 package source, 2026-11-19 - public GitHub releases lag npm (v0.8.5 on 2026-12-07; re-read at 0.8.8 on 2026-12-14); OAuth since 0.7.6):
             // `mcode mcp login <name>` (or /mcp → Enter in the TUI). It opens a sign-in page only over https or plain http on exactly
             // localhost, 127.0.0.1, [::1] (chunk-XTBZ7I7Q.js z(); "...is not an HTTPS address, so it was not opened"), so
             // 'http_signin' => 'exact'. No retry_step: retry_step() finds the desktop entry's, which names both ways in. Verified live
             // 2026-11-21 (0.7.8) on a scratch site at http://127.0.0.1:8891: message (one edit approval) → `mcode mcp login 127.0.0.1
             // --no-browser` → consent → "127.0.0.1 authorized." → /mcp "✓ Authorized" → a fresh session ran the test prompt.
             'minimax-code-cli' => [ 'label' => 'MiniMax Code CLI', 'group' => 'terminal', 'type' => 'oauth-cli', 'watch' => 'minimax-code', 'local' => 'works', 'cimd' => true, 'http_signin' => 'exact', 'beta' => true ],
-            // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key only. Released builds (0.2.2-rc.5, 2026-11-18)
-            // have no MCP OAuth ("No OAuth flow"); master signs in only for connector-plugin accounts. Its documented chat path
+            // DeepSeek Harness (desktop app + `npx @deepseek-ai/dsh web`): API key route. npm latest (0.3.0-rc.2, 2026-12-14)
+            // signs in to a custom MCP server only through the experimental Connectors plugin (Plugins → Experimental plugins →
+            // Connectors, off by default; DCR "DeepSeek Harness"); the panel keeps the key route until that leaves experimental. Its documented chat path
             // (docs/user/develop/practice/dynamic-cordis.md) installs a config-only @deepseek-ai/dsh-mcp-client bundle; the key
             // stays in $DSH_HOME/.env and the header references it as ${credential:REF} with expandTemplates (dsh-mcp-client
             // src/templates.ts, dsh-credentials-local README). Verified live 2026-11-20 on 0.2.2-rc.5 (`dsh web`, Standard mode,
@@ -322,7 +328,8 @@ class Cowboy_MCP_Admin_Connections {
             // verified the same day by the owner against a live https site (1.7.8): restart after the .env write, paste, Allow once.
             'deepseek-harness' => [ 'label' => 'DeepSeek Harness', 'group' => 'terminal', 'type' => 'api-key', 'watch' => 'deepseek-harness', 'local' => 'works', 'beta' => true ],
             'n8n'            => [ 'label' => 'n8n',            'group' => 'automation',  'type' => 'n8n',        'watch' => 'n8n',         'local' => 'works' ],
-            // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 (verified live against openclaw 2026.10.4, 2026-10-16).
+            // OpenClaw (self-hosted agent gateway): `openclaw mcp add … --auth oauth` + `openclaw mcp login`; DCR "OpenClaw MCP" on 127.0.0.1:8989 offline
+            // (openclaw 2026.10.4, 2026-10-16) or 127.0.0.1:<gateway-port>/oauth/mcp/callback with the Gateway running (2026.12.11, 2026-12-14).
             'openclaw'       => [ 'label' => 'OpenClaw',       'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'openclaw',    'local' => 'works' ],
             // Hermes Agent (Nous Research): `hermes mcp add <name> --url … --auth oauth` signs in at once. It identifies itself with a
             // CIMD document on main (CIMD_DOCUMENT_HOSTS has nousresearch.github.io) and with DCR "Hermes Agent" on older builds, so
@@ -1114,9 +1121,10 @@ class Cowboy_MCP_Admin_Connections {
             'kimi-code-cli' => wp_kses( __( 'Run these in Kimi Code (type <code>kimi</code> to start it). Each line is its own message.', 'cowboy-mcp' ), [ 'code' => [] ] ),
             // OpenClaw and Hermes are driven from chat apps, so the pasted message is the default (owner, 2026-10-17); the
             // terminal commands sit in the collapsed "Use the terminal instead" row (render_terminal_details()).
-            // `openclaw mcp login` is refused while the Gateway runs (live 2026.11.12), so the agent cannot sign in. Settings → MCP
-            // → Sign in works through the running Gateway, but only for an https authorize URL on a host that does not resolve to a
-            // private IP (live 2026.11.12); local or http sites sign in from the terminal instead ($is_local is advisory copy only).
+            // `openclaw mcp login` works while the Gateway runs since 2026.12.1 (bdd7cd53; live 2026.12.11), and is refused on
+            // 2026.11.x. Settings → MCP → Sign in works through the running Gateway, but (live 2026.11.12) only for an https
+            // authorize URL on a host that does not resolve to a private IP; local or http sites sign in from the terminal instead
+            // ($is_local is advisory copy only). Not re-tested on 2026.12.x.
             'openclaw'    => ( 'https' === wp_parse_url( $endpoint, PHP_URL_SCHEME ) && ! $is_local )
                 /* translators: %s: the MCP server name shown in OpenClaw. "Settings", "MCP" and "Sign in" are OpenClaw's own labels. */
                 ? wp_kses( sprintf( __( 'Paste this message into your OpenClaw chat and approve the config change. Then open <strong>Settings</strong> → <strong>MCP</strong> in OpenClaw and click <strong>Sign in</strong> next to <code>%s</code>.', 'cowboy-mcp' ), esc_html( $domain ) ), [ 'code' => [], 'strong' => [] ] )
@@ -1231,6 +1239,8 @@ class Cowboy_MCP_Admin_Connections {
                     /* translators: %s: config file path. "Test connection" is MiniMax Code's own label (zh: 测试连接). */
                     'minimax-code' => __( 'Add this to <code>%s</code> (merge it if the file exists), then sign in with <strong>Test connection</strong> as above.', 'cowboy-mcp' ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
+                    // A file with both mcpServers (what `muse mcp add` writes) and mcp_servers (Meta's docs) fails with ambiguous_user_key
+                    // and loads no servers at all (Muse Code 1.4.28, 2026-12-14), so the text says which block to merge into.
                     'minimax-code-cli' => sprintf( __( 'Add this to <code>%1$s</code> (merge it if the file exists), then run <code>mcode mcp login %2$s</code>.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
                     /* translators: 1: config file path, 2: the MCP server name used in the command */
                     'kimi-code-cli' => sprintf( __( 'Or, instead of the plugin, add this to <code>%1$s</code> (merge it if the file exists), then run <code>/new</code> and <code>/mcp-config login %2$s</code> in Kimi Code.', 'cowboy-mcp' ), '%s', esc_html( $domain ) ),
@@ -1250,7 +1260,7 @@ class Cowboy_MCP_Admin_Connections {
 
     /**
      * Kimi Code desktop: copy this site's plugin link, install it under Settings → Plugins → Install custom plugin, then the
-     * plugin page's Connect opens the browser sign-in (the desktop's only working OAuth path; live-verified 2026-11-20).
+     * plugin page's Connect opens the browser sign-in (live-verified 2026-11-20; since desktop 1.4.3 a plain mcp.json server can also sign in from a chat card).
      */
     private static function render_kimi_desktop_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $plugin = Cowboy_MCP_Client_Bundles::kimi_plugin_name();
@@ -1308,8 +1318,8 @@ class Cowboy_MCP_Admin_Connections {
                 <?php self::render_code( 'mcp-oauth-cmd-' . $slug, self::oauth_snippet( $slug, $domain, $endpoint ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'oauth' ] ); ?>
                 <?php if ( 'openclaw' === $slug ) : ?>
                     <p class="description"><?php
-                        // OpenClaw rejects a pasted code without --issuer whenever the callback carried `iss` (RFC 9207;
-                        // live 2026.11.12, docs/cli/mcp/transports.md), so the command names this site's issuer.
+                        // 2026.12.x takes the whole callback address (--callback-url, live 2026.12.11). 2026.11.x needs --code plus
+                        // --issuer whenever the callback carried `iss` (RFC 9207; live 2026.11.12), so the fallback names this site's issuer.
                         /* translators: 1: the MCP server name used in the command, 2: this site's sign-in server address */
                         echo wp_kses( sprintf( __( 'OpenClaw running on another machine? Open the printed link in a local browser, copy the <code>code</code> from the address your browser ends on and run <code>openclaw mcp login %1$s --code &lt;code&gt; --issuer %2$s</code> before starting the Gateway again.', 'cowboy-mcp' ), esc_html( $domain ), esc_html( Cowboy_MCP_OAuth_Address::advertised_issuer() ) ), [ 'code' => [] ] );
                     ?></p>
@@ -1329,14 +1339,15 @@ class Cowboy_MCP_Admin_Connections {
     /**
      * OpenClaw: its agents carry an `openclaw` tool that proposes typed config operations (`config set`) which the owner
      * approves in the chat (Allow once / `/approve <id>`; Full Access applies them at once - docs/cli/openclaw.md
-     * "Operations and approval", 2026.10.4). The agent must not sign in: `openclaw mcp login` is offline-only and refused
-     * while the Gateway runs (docs/tools/mcp.md, live 2026.11.12), so the owner signs in from Settings → MCP or the terminal.
+     * "Operations and approval", 2026.10.4). The owner signs in from Settings → MCP or the terminal: `openclaw mcp login` was
+     * offline-only up to 2026.11.x (live 2026.11.12) and works with the Gateway running since 2026.12.1 (live 2026.12.11), so
+     * the message stays version-neutral.
      * The model-driven turn itself was not observed live (no OpenClaw model account here); the commands in
      * render_terminal_details() are the live-verified path.
      */
     private static function openclaw_chat_message( string $domain, string $endpoint ): string {
         $json = (string) wp_json_encode( [ 'url' => $endpoint, 'transport' => 'streamable-http', 'auth' => 'oauth' ], JSON_UNESCAPED_SLASHES );
-        return 'Add an MCP server to my OpenClaw config: set mcp.servers.' . $domain . ' to ' . $json . ' (propose the config change and wait for my approval). Do not run `openclaw mcp login`: it cannot run while the Gateway is running. I will sign in myself once the server is saved.';
+        return 'Add an MCP server to my OpenClaw config: set mcp.servers.' . $domain . ' to ' . $json . ' (propose the config change and wait for my approval). I will sign in myself once the server is saved; do not sign in for me.';
     }
 
     /**
@@ -1354,7 +1365,7 @@ class Cowboy_MCP_Admin_Connections {
         return 'Add an MCP server to my Hermes config and sign in to it. 1) In your terminal run `hermes config set mcp_servers.' . $domain . '.url ' . $endpoint . '`, `hermes config set mcp_servers.' . $domain . '.auth oauth` and `hermes config set mcp_servers.' . $domain . '.connect_timeout 300`. 2) Call your manage_connections tool with action "authorize" and connectors [{"name": "' . $domain . '", "mcp": true}], then send me the connect_url it returns so I can approve in my browser. 3) If I paste back an address starting with http://127.0.0.1, fetch that exact address with curl from your terminal; that completes the sign-in. 4) Run `hermes mcp test ' . $domain . '` and tell me which tools it found. If you have no manage_connections tool, say so and I will run `hermes mcp login ' . $domain . '` myself.';
     }
 
-    /** IDEs with an install link: Cursor, VS Code. */
+    /** IDEs with an install link: Grok Build (formerly Cursor), VS Code. */
     private static function render_oauth_link_panel( string $slug, string $label, array $keys, string $endpoint, $new_key, bool $is_local ): void {
         $domain   = self::server_name();
         $settings = get_option( 'cowboy_mcp_settings', [] );
@@ -1645,9 +1656,11 @@ class Cowboy_MCP_Admin_Connections {
         return match ( $slug ) {
             'claude-code'    => 'claude mcp add -s user --transport http ' . $domain . ' ' . $endpoint . ' --header "' . $hname . ': ' . $hvalue . '"',
             // `codex mcp add` has no header option besides --bearer-token-env-var (Authorization only); config.toml's
-            // env_http_headers takes any header name (codex mcp get --json, 0.167.2, 2026-11-12).
+            // env_http_headers takes any header name (codex mcp get --json, 0.167.2, 2026-11-12). `codex mcp remove` first keeps
+            // re-runs valid: a second [mcp_servers."<name>"] table is a duplicate key and Codex will not start at all. remove exits 0
+            // when there is no entry and fails on an already-invalid file, so && stops before appending (0.177.4, 2026-12-14).
             'codex'          => $stripped
-                ? 'export COWBOY_MCP_API_KEY="' . $key_display . "\"\n" . 'mkdir -p "${CODEX_HOME:-$HOME/.codex}" && cat >> "${CODEX_HOME:-$HOME/.codex}/config.toml" <<\'EOF\'' . "\n\n[mcp_servers.\"" . $domain . "\"]\nurl = \"" . $endpoint . "\"\nenv_http_headers = { \"" . $hname . "\" = \"COWBOY_MCP_API_KEY\" }\nEOF"
+                ? 'export COWBOY_MCP_API_KEY="' . $key_display . "\"\n" . 'codex mcp remove ' . $domain . ' >/dev/null && mkdir -p "${CODEX_HOME:-$HOME/.codex}" && cat >> "${CODEX_HOME:-$HOME/.codex}/config.toml" <<\'EOF\'' . "\n\n[mcp_servers.\"" . $domain . "\"]\nurl = \"" . $endpoint . "\"\nenv_http_headers = { \"" . $hname . "\" = \"COWBOY_MCP_API_KEY\" }\nEOF"
                 : 'export COWBOY_MCP_API_KEY="' . $key_display . "\"\n" . 'codex mcp add ' . $domain . ' --url ' . $endpoint . ' --bearer-token-env-var COWBOY_MCP_API_KEY',
             // opencode's --header takes KEY=VALUE (opencode mcp add --help, 1.18 and 2.1). 2.x writes to the project config unless
             // --global is given; 1.x always writes globally and rejects --global (both checked 2026-10-26), hence the panel's note.
@@ -1799,15 +1812,15 @@ class Cowboy_MCP_Admin_Connections {
             'kimi-code-cli'  => '/mcp-config login plugin-' . Cowboy_MCP_Client_Bundles::kimi_plugin_name() . ':' . Cowboy_MCP_Client_Bundles::kimi_server_name(),
             // No `mcode mcp add` (0.7.8): the pasted message or the file adds the server, then `login` runs OAuth.
             'minimax-code-cli' => 'mcode mcp login ' . $domain,
-            // `add` saves without probing when auth is oauth (works with the Gateway running), then `login` prints the sign-in link
-            // (verified live, openclaw 2026.10.4). `login` is refused while the Gateway runs (live 2026.11.12), hence stop/start around it.
-            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --auth oauth' . "\n" . 'openclaw gateway stop' . "\n" . 'openclaw mcp login ' . $domain . "\n" . 'openclaw gateway start',
+            // `add` saves without probing when auth is oauth (works with the Gateway running), then `login` prints the sign-in link.
+            // `login` works while the Gateway runs since 2026.12.1 (bdd7cd53; live 2026.12.11, 2026-12-14); 2026.11.x refuses it
+            // ("This command is offline-only"), which the panel's note covers with gateway stop/start.
+            'openclaw'       => 'openclaw mcp add ' . $domain . ' --url ' . $endpoint . ' --transport streamable-http --auth oauth' . "\n" . 'openclaw mcp login ' . $domain,
             // `add --auth oauth` runs the sign-in itself (prints the link, waits for the loopback callback) and then asks which tools
-            // to enable (hermes_cli/mcp_config.py, main 2026-10-16). Its probe is bounded by connect_timeout, default 30 s - too short
-            // for a browser round trip (reproduced live: "timed out after 30s"), and on timeout Hermes offers to save the server
-            // DISABLED. --connect-timeout 300 matches `hermes mcp login`'s own 5-minute window; it is persisted in config.yaml and
-            // only matters for a server that accepts the connection and then hangs (refused/unknown hosts still fail at once).
-            'hermes'         => 'hermes mcp add ' . $domain . ' --url ' . $endpoint . ' --auth oauth --connect-timeout 300',
+            // to enable. Since v0.23.2 (04903d96e6, #49759) the probe waits the full login window (oauth.timeout 300 s + 15 s);
+            // v1.0.0 removed --connect-timeout (04cd5a8f), which now fails with "unrecognized arguments" (v1.0.4, 2026-12-14).
+            // Builds up to v0.23.1 still stop at 30 s, hence the panel's note to add the flag there.
+            'hermes'         => 'hermes mcp add ' . $domain . ' --url ' . $endpoint . ' --auth oauth',
             'cursor'         => self::file_snippet( $slug, $domain, $endpoint ),
             default          => '',
         };
@@ -1860,8 +1873,10 @@ class Cowboy_MCP_Admin_Connections {
             return 'cursor://anysphere.cursor-deeplink/mcp/install?name=' . rawurlencode( $domain ) . '&config=' . rawurlencode( $config );
         }
         if ( 'vscode' === $slug ) {
-            $config = (string) wp_json_encode( [ 'type' => 'http', 'url' => $endpoint ], JSON_UNESCAPED_SLASHES );
-            return 'https://insiders.vscode.dev/redirect/mcp/install?name=' . rawurlencode( $domain ) . '&config=' . rawurlencode( $config );
+            // Documented form (code.visualstudio.com/api/extension-guides/ai/mcp, checked 2026-12-14): vscode.dev/redirect?url=
+            // wrapping vscode:mcp/install?<url-encoded JSON with name>. 302s to vscode:mcp/install?{"name",…}.
+            $config = (string) wp_json_encode( [ 'name' => $domain, 'type' => 'http', 'url' => $endpoint ], JSON_UNESCAPED_SLASHES );
+            return 'https://vscode.dev/redirect?url=' . rawurlencode( 'vscode:mcp/install?' . rawurlencode( $config ) );
         }
         return '';
     }

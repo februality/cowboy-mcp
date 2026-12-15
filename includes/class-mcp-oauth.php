@@ -61,11 +61,14 @@ class Cowboy_MCP_OAuth {
      * No multi-tenant host belongs here: a subdomain match on one (n8n cloud's
      * <tenant>.app.n8n.cloud) lets anyone who rents a tenant receive the code.
      * n8n cloud users add their own tenant host under Additional allowed hosts.
+     * Muse: Meta's connector platform names https://muse.ai/api/hatch/oauth/callback as its connector
+     * callback (MUSE_CONNECTOR_OAUTH_CALLBACK_URL, platform.muse.ai bundle, 2026-12-14) and keeps the older
+     * agent.meta.ai one, which now 302s there. Both domains are registered to Meta Platforms, Inc.
      * Administrators extend the list in Settings (oauth_extra_redirect_hosts) or
      * via the cowboy_mcp_oauth_redirect_hosts filter; oauth_redirect_allowlist=false
      * restores the old any-host behaviour.
      */
-    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
+    const DEFAULT_REDIRECT_HOSTS = [ 'chatgpt.com', 'openai.com', 'claude.ai', 'claude.com', 'anthropic.com', 'vscode.dev', 'cursor.com', 'perplexity.ai', 'perplexity.com', 'grok.com', 'mistral.ai', 'antigravity.google', 'oauth-redirect.googleusercontent.com', 'meta.ai', 'muse.ai' ]; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entries (Gemini app and Muse callbacks), not asset URLs.
     const LOOPBACK_HOSTS         = [ 'localhost', '127.0.0.1', '::1' ];
     /**
      * Private-use redirect URIs accepted verbatim (RFC 8252 §7.1), mapped to the client slug.
@@ -80,7 +83,7 @@ class Cowboy_MCP_OAuth {
         'claude-code' => 'Claude Code',
         'codex'       => 'Codex',
         'gemini-cli'  => 'Gemini CLI',
-        'cursor'      => 'Cursor',
+        'cursor'      => 'Grok Build', // renamed from Cursor 2026-11-30; slug, callbacks and DCR name unchanged
         'vscode'      => 'VS Code',
         'opencode'    => 'Opencode',
         'mcp-remote'  => 'Claude Desktop', // the mcp-remote bridge is offered for Claude Desktop on local sites (DCR name "MCP CLI Client")
@@ -228,8 +231,8 @@ class Cowboy_MCP_OAuth {
         $map  = [
             'chatgpt.com' => 'ChatGPT', 'openai.com' => 'ChatGPT',
             'claude.ai' => 'Claude', 'claude.com' => 'Claude', 'anthropic.com' => 'Claude',
-            'vscode.dev' => 'VS Code', 'cursor.com' => 'Cursor', 'perplexity.ai' => 'Perplexity', 'n8n.cloud' => 'n8n',
-            'grok.com' => 'Grok', 'mistral.ai' => 'Le Chat', 'oauth-redirect.googleusercontent.com' => 'Gemini', 'antigravity.google' => 'Antigravity', 'meta.ai' => 'Muse', 'hub.cowboymcp.com' => 'Cowboy Hub', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
+            'vscode.dev' => 'VS Code', 'cursor.com' => 'Grok Build', 'perplexity.ai' => 'Perplexity', 'n8n.cloud' => 'n8n',
+            'grok.com' => 'Grok', 'mistral.ai' => 'Le Chat', 'oauth-redirect.googleusercontent.com' => 'Gemini', 'antigravity.google' => 'Antigravity', 'meta.ai' => 'Muse', 'muse.ai' => 'Muse', 'hub.cowboymcp.com' => 'Cowboy Hub', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entries (Gemini app and Muse callbacks), not asset URLs.
         ];
         foreach ( $map as $base => $label ) {
             if ( $host === $base || str_ends_with( $host, '.' . $base ) ) {
@@ -264,7 +267,7 @@ class Cowboy_MCP_OAuth {
             'chatgpt.com' => 'chatgpt', 'openai.com' => 'chatgpt',
             'claude.ai' => 'claude', 'claude.com' => 'claude', 'anthropic.com' => 'claude',
             'vscode.dev' => 'vscode', 'cursor.com' => 'cursor', 'perplexity.ai' => 'perplexity', 'n8n.cloud' => 'n8n',
-            'grok.com' => 'grok', 'mistral.ai' => 'lechat', 'oauth-redirect.googleusercontent.com' => 'gemini-app', 'antigravity.google' => 'antigravity', 'meta.ai' => 'muse', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entry (Gemini app callback), not an asset URL.
+            'grok.com' => 'grok', 'mistral.ai' => 'lechat', 'oauth-redirect.googleusercontent.com' => 'gemini-app', 'antigravity.google' => 'antigravity', 'meta.ai' => 'muse', 'muse.ai' => 'muse', // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- OAuth redirect-host allowlist entries (Gemini app and Muse callbacks), not asset URLs.
         ];
         $all_loopback = ! empty( $uris );
         foreach ( $uris as $u ) {
@@ -289,7 +292,7 @@ class Cowboy_MCP_OAuth {
         // as "Hermes Agent" (DCR) or through its CIMD document of the same name (tools/mcp_oauth.py) - both verified 2026-10-16.
         // Kimi Code 2.x registers as "kimi-code (<server name>)" on 127.0.0.1:<random>/callback (@moonshot-ai/kimi-code 2.7.0,
         // agent-core-v2 mcpCore/oauth); MiniMax Code as "MiniMax Code", by DCR or its CIMD document (@minimax-ai/code 0.7.8);
-        // DeepSeek Harness as "DeepSeek Harness" (master-only connector accounts; packages/mcp/mcp-client oauth.ts) - all read
+        // DeepSeek Harness as "DeepSeek Harness" (connector-plugin accounts and the experimental Connectors tab, 0.3.0-rc.2; packages/mcp/mcp-client oauth.ts) - all read
         // in source and checked against wp-env 2026-11-19.
         foreach ( [ 'claude code' => 'claude-code', 'codex' => 'codex', 'gemini cli' => 'gemini-cli', 'visual studio code' => 'vscode', 'cursor' => 'cursor', 'opencode' => 'opencode', 'openclaw' => 'openclaw', 'hermes' => 'hermes', 'kimi-code' => 'kimi-code', 'minimax code' => 'minimax-code', 'deepseek harness' => 'deepseek-harness', 'muse code' => 'muse-code', 'mcp cli' => 'mcp-remote', 'zed' => 'zed', 'cline' => 'cline', 'goose' => 'goose', 'amp' => 'amp', 'kiro' => 'kiro', 'qwen code' => 'qwen-code', 'kilo' => 'kilo', 'raycast' => 'raycast', 'windsurf' => 'windsurf', 'devin' => 'windsurf', 'n8n' => 'n8n' ] as $prefix => $slug ) {
             if ( str_starts_with( $name, $prefix ) ) {
@@ -565,6 +568,21 @@ class Cowboy_MCP_OAuth {
     // Not hub.cowboymcp.com: the Hub's exact document address and callback pass on their own
     // (Cowboy_MCP_Hub::is_hub_client() / is_hub_redirect()); no other document or callback there does.
     const CIMD_DOCUMENT_HOSTS = [ 'claude.ai', 'claude.com', 'anthropic.com', 'chatgpt.com', 'openai.com', 'perplexity.ai', 'perplexity.com', 'nousresearch.github.io', 'agent.minimax.io', 'opencode.ai' ]; // Perplexity: https://www.perplexity.ai/.well-known/mcp-client.json (verified live 2026-10-12; no DCR any more)
+    /**
+     * Client ID Metadata Documents trusted by their exact address, on hosts this site does not
+     * trust as a whole (the same idea as the Hub's exact-URL pass). Byte-for-byte match only.
+     * VS Code sends its product.json `authClientIdMetadataUrl` as client_id whenever the server
+     * advertises CIMD and it holds no stored registration (microsoft/vscode
+     * src/vs/workbench/api/browser/mainThreadAuthentication.ts, 1.148.0 and 1.150.0); it registers
+     * by DCR only after an invalid_client token response, which a refused /authorize never
+     * reaches, so without this every VS Code browser sign-in dead-ends. vscode.dev stays off
+     * CIMD_DOCUMENT_HOSTS: it serves the web editor's page for any other path, and nothing but
+     * these two addresses is trusted there. Insiders publishes its own copy (verified 2026-12-14).
+     */
+    const CIMD_DOCUMENT_URLS = [
+        'https://vscode.dev/oauth/client-metadata.json',
+        'https://insiders.vscode.dev/oauth/client-metadata.json',
+    ];
 
     /**
      * Whether a client_id is a Client ID Metadata Document URL
@@ -602,7 +620,7 @@ class Cowboy_MCP_OAuth {
      * carry user content on subdomains (community.openai.com serves raw post text), and a
      * JSON document there could name itself "ChatGPT".
      * The Hub's exact document address, passed as $client_id, gets through on its own,
-     * with the allowlist on or off.
+     * with the allowlist on or off; so do the exact addresses in CIMD_DOCUMENT_URLS.
      */
     public static function cimd_host_allowed( string $host, string $client_id = '' ): bool {
         $host = strtolower( trim( $host, '[]' ) );
@@ -610,6 +628,9 @@ class Cowboy_MCP_OAuth {
             return false;
         }
         if ( Cowboy_MCP_Hub::is_hub_client( $client_id ) ) {
+            return true;
+        }
+        if ( in_array( $client_id, self::CIMD_DOCUMENT_URLS, true ) && strtolower( (string) wp_parse_url( $client_id, PHP_URL_HOST ) ) === $host ) {
             return true;
         }
         if ( ! self::redirect_allowlist_enabled() ) {
