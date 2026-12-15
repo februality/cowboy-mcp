@@ -409,7 +409,7 @@ class Cowboy_MCP_Privacy {
 
     /**
      * Mask one value by kind: email|phone|name|address|ip|user_agent|location|file|hidden|
-     * free_text|consent|other. Arrays are masked element-wise (keys kept); a file is one
+     * free_text|url|consent|other. Arrays are masked element-wise (keys kept); a file is one
      * {name, type, url} array. null and '' come back as they are. No-op while masking is off.
      */
     public static function mask( mixed $value, string $kind ): mixed {
@@ -459,6 +459,28 @@ class Cowboy_MCP_Privacy {
             }
         }
         return $cut;
+    }
+
+    /**
+     * mask_text() for a URL, path or referrer, which can carry an address percent-encoded
+     * (?email=jane%40example.com). A URL with nothing to mask comes back byte-identical; one with
+     * something masked comes back decoded, with the masked parts. Always masks.
+     */
+    public static function mask_url_text( string $url ): string {
+        $decoded = $url;
+        for ( $i = 0; $i < 3 && str_contains( $decoded, '%' ); $i++ ) {   // up to 3 layers (%2540)
+            $next = rawurldecode( $decoded );
+            if ( $next === $decoded ) {
+                break;
+            }
+            $decoded = $next;
+        }
+        if ( 1 !== preg_match( '//u', $decoded ) ) {
+            // A stray byte (Latin-1 Jos%E9) next to an encoded address: drop the byte, keep the decoded address.
+            $decoded = function_exists( 'mb_scrub' ) ? mb_scrub( $decoded, 'UTF-8' ) : wp_check_invalid_utf8( $decoded, true );
+        }
+        $masked = self::mask_text( $decoded );
+        return $masked === $decoded ? self::mask_text( $url ) : $masked;
     }
 
     /**
@@ -633,6 +655,7 @@ class Cowboy_MCP_Privacy {
             'phone'              => self::mask_phone( $text ),
             'name'               => self::mask_name( $text ),
             'free_text', 'other' => self::mask_text( $text ),
+            'url'                => self::mask_url_text( $text ),
             default              => self::HIDDEN,
         };
     }

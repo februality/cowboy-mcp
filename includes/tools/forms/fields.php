@@ -288,7 +288,7 @@ function cowboy_mcp_forms_entry_shape( string $provider, string $form_id, string
     }
 
     $who = [];
-    foreach ( [ 'ip' => 'ip', 'user_agent' => 'user_agent', 'user_id' => null, 'page_url' => 'free_text', 'location' => 'location' ] as $key => $kind ) {
+    foreach ( [ 'ip' => 'ip', 'user_agent' => 'user_agent', 'user_id' => null, 'page_url' => 'url', 'location' => 'location' ] as $key => $kind ) {
         $raw = $submitter[ $key ] ?? null;
         if ( null === $kind ) {
             $who[ $key ] = is_numeric( $raw ) && (int) $raw > 0 ? (int) $raw : null;

@@ -1455,10 +1455,12 @@ class Cowboy_MCP_Tools {
 
     /**
      * Abilities skipped while "Mask personal details" is on: they hand stored form entries out raw
-     * (or mail one to any address, or show its notes). An entry starting with # is a pattern (WPForms 2.x names unverified).
+     * (or mail one to any address, or show its notes). ninjaforms/remove-field answers its first call
+     * with five stored values of the field and a CSV of all of them. An entry starting with # is a
+     * pattern (WPForms 2.x names unverified).
      */
     private const MASKED_MODE_ABILITIES = [
-        'ninjaforms/export-submissions', 'ninjaforms/process-submission',
+        'ninjaforms/export-submissions', 'ninjaforms/process-submission', 'ninjaforms/remove-field',
         'gravityforms/notifications-send', 'gravityforms/notes-list',
         'wpforms/get-entry-summaries', 'wpforms/get-entry', 'wpforms/search-entries',
         '#^wpforms/.*entr#',

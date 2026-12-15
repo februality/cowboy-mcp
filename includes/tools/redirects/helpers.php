@@ -261,14 +261,16 @@ function cowboy_mcp_redirects_404s( array $args, int $scan_cap = 50000 ): array|
         }
     }
 
-    $tz  = wp_timezone();
-    $out = [];
+    // Visitors' URLs and referrers can carry an email address or phone number (?email=…).
+    $tz   = wp_timezone();
+    $out  = [];
+    $mask = static fn( string $url ): string => Cowboy_MCP_Privacy::mask( $url, 'url' );
     foreach ( $rows as $row ) {
         $out[] = [
-            'url'           => (string) $row['url'],
+            'url'           => $mask( (string) $row['url'] ),
             'count'         => (int) $row['hits'],
             'last_seen'     => ( new DateTimeImmutable( (string) $row['last_seen'], $tz ) )->format( 'c' ),
-            'top_referrers' => $referrers[ $row['url'] ] ?? [],
+            'top_referrers' => array_map( $mask, $referrers[ $row['url'] ] ?? [] ),
             'covered_by'    => $row['covered_by'],
         ];
     }
