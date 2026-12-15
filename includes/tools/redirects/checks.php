@@ -264,6 +264,71 @@ function cowboy_mcp_redirects_literal_prefix( string $pattern ): string {
 }
 
 /**
+ * The literal start of one regex alternative (after its ^), escaped punctuation unescaped: what
+ * every URL it matches begins with. Stops at the first class, group or other metacharacter; a
+ * character made optional by ?, * or {n,m} is left out. For patterns in the safe subset.
+ */
+function cowboy_mcp_redirects_literal_start( string $branch ): string {
+    $p   = str_starts_with( $branch, '^' ) ? substr( $branch, 1 ) : $branch;
+    $len = strlen( $p );
+    $out = '';
+    for ( $i = 0; $i < $len; ) {
+        if ( $p[ $i ] === '\\' ) {
+            $char = $p[ $i + 1 ] ?? '';
+            if ( $char === '' || ! ctype_punct( $char ) ) {
+                break; // \d, \w, \s…: a class, not a literal
+            }
+            $step = 2;
+        } elseif ( strpbrk( $p[ $i ], '.*+?()[]{}|$^' ) !== false ) {
+            break;
+        } else {
+            $char = $p[ $i ];
+            $step = 1;
+        }
+        $next = $p[ $i + $step ] ?? '';
+        if ( $next === '?' || $next === '*' || $next === '{' ) {
+            break;
+        }
+        $out .= $char;
+        if ( $next === '+' ) {
+            break;
+        }
+        $i += $step;
+    }
+    return $out;
+}
+
+/**
+ * Whether a regex source catches a protected path: [what it catches, the protected path] or null.
+ * Two tests: the probe list (protected paths with the queries WordPress sends), and the literal
+ * start of every alternative: a pattern whose fixed start is already a protected path (such as
+ * ^/wp-login\.php\?login=) can only match URLs there, whatever shape of query it needs.
+ *
+ * @return array{0: string, 1: string}|null
+ */
+function cowboy_mcp_redirects_regex_protected_hit( string $url, Red_Source_Flags $flags ): ?array {
+    $source = new Red_Url( $url );
+    $home   = cowboy_mcp_redirects_home_path();
+    foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
+        if ( $source->is_match( $probe, $flags ) ) {
+            return [ $probe, cowboy_mcp_redirects_protected( $probe ) ?? $home . '/' ];
+        }
+    }
+    if ( cowboy_mcp_redirects_regex_unsafe( $url ) !== null ) {
+        return null;
+    }
+    foreach ( cowboy_mcp_redirects_regex_branches( $url ) as $branch ) {
+        $start = cowboy_mcp_redirects_literal_start( $branch );
+        $hit   = $start === '' ? null : cowboy_mcp_redirects_protected( $start );
+        // A start of / alone (or the home path) is any page, not the home page itself.
+        if ( $hit !== null && $hit !== $home . '/' ) {
+            return [ $start . '…', $hit ];
+        }
+    }
+    return null;
+}
+
+/**
  * A target as Redirection's URL matcher stores it (URL_Match::save() → Red_Match::sanitize_url(),
  * after the sanitizer's trim): cut at the first CR/LF/TAB, Unicode control and format characters
  * (U+00AD, U+200B, U+FEFF…) removed. Null when it is not valid UTF-8 (Redirection would store '').
@@ -975,12 +1040,10 @@ function cowboy_mcp_redirects_check_item( array $item, array $rows, int $k, stri
         }
         // 1. Protected sources.
         if ( $regex ) {
-            $form = $as_stored === '' ? $source : new Red_Url( $url );
-            foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
-                if ( $form->is_match( $probe, $red->source_flags ) ) {
-                    $hit = cowboy_mcp_redirects_protected( $probe ) ?? cowboy_mcp_redirects_home_path() . '/';
-                    return "Refused: the source `{$shown}`{$as_stored} would also catch {$probe}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '.' . ( $fix !== '' ? $fix : ' Narrow the pattern, e.g. `^/blog/(.*)$`.' );
-                }
+            $caught = cowboy_mcp_redirects_regex_protected_hit( $url, $red->source_flags );
+            if ( $caught !== null ) {
+                [ $probe, $hit ] = $caught;
+                return "Refused: the source `{$shown}`{$as_stored} would also catch {$probe}, " . cowboy_mcp_redirects_protected_reason( $hit ) . '.' . ( $fix !== '' ? $fix : ' Narrow the pattern, e.g. `^/blog/(.*)$`.' );
             }
         } else {
             $hit = cowboy_mcp_redirects_protected( $url );
@@ -1241,12 +1304,9 @@ function cowboy_mcp_redirects_stored_warnings( Red_Item|array $row ): array {
         if ( cowboy_mcp_redirects_regex_error( $url, ! $flags->is_ignore_case() ) !== null ) {
             $warnings[] = 'invalid regex: never matches';
         } else {
-            $source = new Red_Url( $url );
-            foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
-                if ( $source->is_match( $probe, $flags ) ) {
-                    $warnings[] = 'catches a protected path: ' . ( cowboy_mcp_redirects_protected( $probe ) ?? cowboy_mcp_redirects_home_path() . '/' );
-                    break;
-                }
+            $caught = cowboy_mcp_redirects_regex_protected_hit( $url, $flags );
+            if ( $caught !== null ) {
+                $warnings[] = 'catches a protected path: ' . $caught[1];
             }
         }
     } else {

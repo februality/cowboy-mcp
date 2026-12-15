@@ -239,6 +239,11 @@ function cowboy_mcp_redirects_probe_paths(): array {
         $bases[] = $prefix . '/cowboy-mcp/v1/endpoint';
     }
     $bases = array_merge( $bases, cowboy_mcp_redirects_rest_prefixes() );
+    // Real REST routes (a pattern can require a route below the prefix), by path and by query.
+    foreach ( array_merge( cowboy_mcp_redirects_rest_prefixes(), [ '/?rest_route=', '/index.php?rest_route=' ] ) as $prefix ) {
+        $bases[] = $prefix . '/wp/v2/posts';
+        $bases[] = $prefix . '/wp/v2/users/me?_locale=user';
+    }
     if ( $home === '' ) {
         // RFC 9728 / RFC 8414 path-insertion forms, served only at the domain root.
         $endpoint = untrailingslashit( (string) wp_parse_url( rest_url( 'cowboy-mcp/v1/endpoint' ), PHP_URL_PATH ) );
@@ -254,6 +259,17 @@ function cowboy_mcp_redirects_probe_paths(): array {
 
     $fulls = array_map( static fn( string $base ): string => $home . $base, $bases );
     $site  = cowboy_mcp_redirects_site_path();
+    // Screens below /wp-admin (a pattern can require a file name or a query there).
+    $admin_pages = [
+        '/wp-admin/admin-ajax.php', '/wp-admin/admin-post.php', '/wp-admin/index.php', '/wp-admin/profile.php',
+        '/wp-admin/plugins.php', '/wp-admin/options-general.php', '/wp-admin/post.php?post=1&action=edit',
+        '/wp-admin/admin.php?page=cowboy-mcp',
+    ];
+    foreach ( array_unique( [ $home, $site ] ) as $base ) {
+        foreach ( $admin_pages as $page ) {
+            $fulls[] = $base . $page;
+        }
+    }
     if ( $site !== $home ) {
         foreach ( array_merge( [ '/wp-admin' ], cowboy_mcp_redirects_core_files() ) as $core ) {
             $fulls[] = $site . $core;
@@ -274,19 +290,30 @@ function cowboy_mcp_redirects_probe_paths(): array {
         $out[] = strtoupper( $full );
     }
 
-    // wp_login_url() and auth_redirect() send redirect_to as a full URL, encoded or not.
+    // wp_login_url() and auth_redirect() send redirect_to as a full URL, encoded or not. The rest are
+    // the queries core really sends, in its parameter order: the password-reset link
+    // (retrieve_password()), the logout link (wp_logout_url()), the language switcher, the
+    // privacy-request confirmation (wp_send_user_request()) and spawn_cron()'s %.22F timestamp.
+    // Each also comes with one more parameter after it, so a pattern needing a longer query is caught.
     $admin   = admin_url();
+    $key     = 'AbCdEf0123456789GhIj';
     $queries = [
         '?redirect_to=%2Fwp-admin%2F&reauth=1', '?redirect_to=/wp-admin/&reauth=1', '?action=logout',
         '?action=lostpassword', '?action=rp', '?loggedout=true', '?interim-login=1', '?cmcp_probe=1',
         '?redirect_to=' . rawurlencode( $admin ) . '&reauth=1', '?redirect_to=' . $admin . '&reauth=1',
         '?action=resetpass', '?action=register', '?action=postpass', '?action=confirmaction',
         '?checkemail=confirm', '?checkemail=registered', '?doing_wp_cron=1765432100.1234567890', '?rsd',
+        "?login=admin&key={$key}&action=rp", "?login=admin&key={$key}&action=rp&wp_lang=en_US",
+        "?action=rp&key={$key}&login=admin", '?action=lostpassword&error=expiredkey',
+        '?action=logout&_wpnonce=0a1b2c3d4e', '?action=logout&redirect_to=%2F&_wpnonce=0a1b2c3d4e',
+        '?wp_lang=en_US', "?action=confirmaction&request_id=1&confirm_key={$key}",
+        '?doing_wp_cron=1765432100.1234567890123456789012', '?redirect_to=%2F&interim-login=1&wp_lang=en_US',
     ];
     foreach ( array_unique( [ $home, $site ] ) as $base ) {
         foreach ( array_merge( [ '/wp-admin', '/wp-admin/' ], cowboy_mcp_redirects_core_files() ) as $core ) {
             foreach ( $queries as $q ) {
                 $out[] = $base . $core . $q;
+                $out[] = $base . $core . $q . '&x=1';
             }
         }
     }
