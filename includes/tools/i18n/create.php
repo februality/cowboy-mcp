@@ -549,6 +549,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
         if ( Cowboy_MCP_Polylang::language( 'post', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'post', $source->ID )[ $lang ] ?? 0 ) !== $new ) {
             throw new RuntimeException( 'Polylang did not link it to the source.' );
         }
+        PLL()->model->clean_languages_cache(); // It holds each language's front page, which may be this one now.
         cowboy_mcp_i18n_fill_post( $source, $new, $args );
         if ( 'draft' !== $status ) {
             // Without page_template: WordPress refuses one the theme no longer has.
