@@ -39,8 +39,9 @@ function cowboy_mcp_elementor_check_page( array $args ): array|WP_Error {
 function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
     $id       = (int) $args['post_id'];
     $document = cowboy_mcp_elementor_page_document( $id );
-    if ( is_wp_error( $document ) ) {
-        return $document;
+    $blocked = is_wp_error( $document ) ? $document : cowboy_mcp_elementor_editor_error( $id );
+    if ( $blocked ) {
+        return $blocked;
     }
     if ( isset( $args['updates'] ) === isset( $args['elements'] ) ) {
         return new WP_Error( 'invalid_params', 'Pass exactly one of updates (settings of single elements) and elements (the whole new layout).' );
@@ -289,7 +290,7 @@ function cowboy_mcp_elementor_predict( \Elementor\Core\Base\Document $document, 
         $convert = static function ( array $elements ) use ( $document ): array {
             $document->set_is_saving( true );
             $data = apply_filters( 'elementor/document/save/data', [ 'elements' => $elements ], $document ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Elementor's own hook.
-            $data = current_user_can( 'unfiltered_html' ) ? $data : \Elementor\Utils::kses_post_deep( $data );
+            $data = current_user_can( 'unfiltered_html' ) ? $data : map_deep( $data, static fn( $value ) => is_string( $value ) ? wp_kses_post( $value ) : $value );
             return json_decode( (string) wp_json_encode( $document->get_elements_raw_data( $data['elements'] ) ), true );
         };
         try {
@@ -418,13 +419,58 @@ function cowboy_mcp_elementor_save_page( array $plan ): array|WP_Error {
         if ( is_wp_error( $stored ) || cowboy_mcp_elementor_comparable( $stored ) !== cowboy_mcp_elementor_comparable( $plan['stored'] ) ) {
             return new WP_Error( 'elementor_error', 'Elementor did not store the layout as sent: another plugin probably changed it during the save. The page was put back as it was.' );
         }
-        return $plan['report'];
+        cowboy_mcp_elementor_mark_change( $id );
+        $open = cowboy_mcp_elementor_editor_open( $id ) ? [ 'open_editor' => 'This page seems to be open in an editor right now. Tell the person to reload that editor before they change anything there: it still shows the page without this change.' ] : [];
+        return $plan['report'] + $open;
     } );
 }
 
-/** A stored layout without the ids Elementor makes up for new interactions, which are others every time. */
+/* ================================================================
+ *  A page that is open in Elementor's editor
+ * ================================================================ */
+
+/**
+ * Refuses a change while somebody has unsaved changes to the page in Elementor's editor. Elementor (read in 4.4.4) knows
+ * from the editor's heartbeat and tells through the filter its own MCP tools ask; the signal ends by itself after five
+ * minutes. Without that part of Elementor nobody answers, and the change goes ahead.
+ */
+function cowboy_mcp_elementor_editor_error( int $post_id ): ?WP_Error {
+    $error = apply_filters( 'elementor/mcp/pre_execute_guard', null, [ 'post_id' => $post_id ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Elementor's own hook.
+    if ( ! is_wp_error( $error ) ) {
+        return null;
+    }
+    $who = [
+        'elementor_editor_unsaved_changes'     => 'Another user has',
+        'elementor_own_editor_unsaved_changes' => 'The user this connection works as has',
+    ][ $error->get_error_code() ] ?? null;
+    return new WP_Error( 'editor_unsaved_changes', $who
+        ? "{$who} post #{$post_id} open in the Elementor editor, with unsaved changes. Nothing was changed. Ask them to save or discard those changes in the Elementor editor, then read the page again and repeat the call."
+        : "Elementor does not allow a change to post #{$post_id} at the moment: " . $error->get_error_message() . ' Nothing was changed.' );
+}
+
+/**
+ * Tells Elementor that a page changed outside its editor, as its own MCP tools do: an editor opened earlier asks to be
+ * reloaded, and its next save is refused instead of bringing the old version back. Also after an undo.
+ */
+function cowboy_mcp_elementor_mark_change( int $post_id ): void {
+    if ( method_exists( '\Elementor\Modules\Mcp\Utils\Editor_Sync_State', 'set_mcp_mutation' ) ) {
+        \Elementor\Modules\Mcp\Utils\Editor_Sync_State::set_mcp_mutation( $post_id );
+    }
+}
+
+/** Whether anybody has the page open in an editor, by the lock WordPress keeps (wp_check_post_lock() leaves out one's own). */
+function cowboy_mcp_elementor_editor_open( int $post_id ): bool {
+    $lock = explode( ':', (string) get_post_meta( $post_id, '_edit_lock', true ) );
+    return (int) $lock[0] > time() - (int) apply_filters( 'wp_check_post_lock_window', 150 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hook.
+}
+
+/**
+ * A stored layout without the ids Elementor makes up for new interactions, which are others every time. Numbers become
+ * text: older versions store them so for a user without unfiltered_html.
+ */
 function cowboy_mcp_elementor_comparable( array $elements ): array {
-    return array_map( static fn( $el ) => [ 'interactions' => cowboy_mcp_elementor_interactions( $el ), 'elements' => cowboy_mcp_elementor_comparable( $el['elements'] ?? [] ) ] + $el, $elements );
+    $text = static fn( $value ) => is_int( $value ) || is_float( $value ) ? (string) $value : $value;
+    return array_map( static fn( $el ) => [ 'interactions' => map_deep( cowboy_mcp_elementor_interactions( $el ), $text ), 'elements' => cowboy_mcp_elementor_comparable( $el['elements'] ?? [] ) ] + map_deep( array_diff_key( $el, [ 'elements' => 1 ] ), $text ), $elements );
 }
 
 /**

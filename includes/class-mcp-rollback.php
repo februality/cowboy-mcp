@@ -1519,12 +1519,16 @@ class Cowboy_MCP_Rollback {
 	 * delete_all_asset_cache() on a non-BB post only globs and unlinks nothing.
 	 * Elementor's stylesheet of the post goes for the same reason, and what Elementor 4 keeps separately: the styles of
 	 * the post's atomic elements, and the global classes each page uses (also a page that shows this post as a template).
+	 * An editor of Elementor's that is open on the post would save the undone version again, so it is told.
 	 */
 	private static function refresh_builder_cache( string $type, string $id ): void {
-		if ( $type === 'post' && class_exists( '\Elementor\Core\Files\CSS\Post' ) && get_post_meta( (int) $id, '_elementor_data', true ) ) {
+		if ( $type === 'post' && class_exists( '\Elementor\Core\Files\CSS\Post' ) && ( get_post_meta( (int) $id, '_elementor_data', true ) || get_post_meta( (int) $id, '_elementor_edit_mode', true ) ) ) {
 			\Elementor\Core\Files\CSS\Post::create( (int) $id )->delete();
 			foreach ( [ [ 'local', (int) $id ], [ 'global' ] ] as $path ) {
 				do_action( 'elementor/atomic-widgets/styles/clear', $path ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Elementor's own hook.
+			}
+			if ( function_exists( 'cowboy_mcp_elementor_mark_change' ) ) {
+				cowboy_mcp_elementor_mark_change( (int) $id );
 			}
 		}
 		if ( ! class_exists( 'FLBuilderModel' ) ) {
