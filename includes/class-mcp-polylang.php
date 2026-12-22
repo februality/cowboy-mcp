@@ -278,7 +278,7 @@ class Cowboy_MCP_Polylang {
 	 */
 	public static function unavailable_error( string $kind, array $ids, array $groups = [], array $wanted = [] ): ?WP_Error {
 		$model = PLL()->model->$kind;
-		$off   = static fn( string $lang ) => '' !== $lang && ! in_array( $lang, pll_languages_list(), true ) && get_term_by( 'slug', $lang, 'language' );
+		$off   = static fn( string $lang ) => '' !== $lang && ! in_array( $lang, pll_languages_list(), true ) && ( get_term_by( 'slug', $lang, 'language' )->slug ?? '' ) === $lang; // It finds "en" for "EN" too.
 		$error = static fn( string $what, string $lang ) => new WP_Error( 'language_unavailable', "{$what}, but \"{$lang}\" exists but is not active in Polylang. Nothing was changed. The language has to be active in Polylang for this: ask the owner to activate it, then try again." );
 		foreach ( $ids as $id ) {
 			$lang = (string) ( $model->get_object_term( $id, $model->get_tax_language() )->slug ?? '' );
