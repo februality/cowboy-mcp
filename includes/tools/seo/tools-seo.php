@@ -231,6 +231,16 @@ function cowboy_mcp_seo_read_fields( int $post_id ): array {
     return $adapter ? ( $adapter['read'] )( $post_id ) : [];
 }
 
+/**
+ * An SEO text as it is stored. sanitize_text_field() would strip the %xx octets inside
+ * Yoast/Rank Math template variables (%%category%%, %date%); this keeps its other
+ * guarantees and skips the octet stripping.
+ */
+function cowboy_mcp_seo_clean_text( string $value ): string {
+    $clean = wp_strip_all_tags( wp_check_invalid_utf8( $value ) );
+    return trim( preg_replace( '/[\r\n\t ]+/', ' ', $clean ) );
+}
+
 /** Provider-computed scores via the active adapter. */
 function cowboy_mcp_seo_read_scores( int $post_id ): array {
     $adapter = cowboy_mcp_seo_adapter();
@@ -439,12 +449,7 @@ return [
                     }
                     $writes[ $field ] = $value;
                 } else {
-                    // sanitize_text_field() would strip the %xx octets inside
-                    // Yoast/Rank Math template variables (%%category%%, %date%);
-                    // keep its other guarantees, skip the octet stripping.
-                    $clean = wp_check_invalid_utf8( (string) $value );
-                    $clean = wp_strip_all_tags( $clean );
-                    $writes[ $field ] = trim( preg_replace( '/[\r\n\t ]+/', ' ', $clean ) );
+                    $writes[ $field ] = cowboy_mcp_seo_clean_text( (string) $value );
                 }
             }
 

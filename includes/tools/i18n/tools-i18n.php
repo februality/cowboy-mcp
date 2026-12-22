@@ -10,6 +10,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 }
 
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/create.php';
 
 $cowboy_mcp_i18n_ro = [
     'readOnlyHint'    => true,
@@ -52,6 +53,30 @@ return [
                 'offset'      => [ 'type' => 'integer', 'description' => 'Items to skip per language (default 0)', 'minimum' => 0 ],
             ],
             [ 'title' => 'Untranslated Content' ] + $cowboy_mcp_i18n_ro
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_create_translation',
+            '[Multilingual] Create the translation of a post, page or other translated content: a new post in the given language, linked to the source, that starts as a copy of it. Carried over: custom fields, page template, featured image, post format, password, the layout of Elementor, Beaver Builder and SiteOrigin pages, SEO fields except the canonical URL and the cornerstone flag, and the categories and tags that have a translation in that language (the others are listed in untranslated_terms). The content, fields, terms and status of the source do not change. Pass title, content, excerpt and seo to write the translated text at once; what you leave out is copied from the source, to be translated afterwards (see next_steps in the result). Create drafts and let the owner review them. Undoable with wp_undo_change.',
+            [
+                'object_type'           => [ 'type' => 'string', 'description' => 'post (any post type, pages too)', 'enum' => [ 'post' ], 'required' => true ],
+                'source_id'             => [ 'type' => 'integer', 'description' => 'ID of the post to translate', 'required' => true ],
+                'language'              => [ 'type' => 'string', 'description' => 'Slug of the language to translate into, from wp_i18n_list_languages', 'required' => true ],
+                'title'                 => [ 'type' => 'string', 'description' => 'Translated title' ],
+                'content'               => [ 'type' => 'string', 'description' => 'Translated content (block markup or HTML)' ],
+                'excerpt'               => [ 'type' => 'string', 'description' => 'Translated excerpt' ],
+                'slug'                  => [ 'type' => 'string', 'description' => 'URL slug (default: made from the title when the post is published)' ],
+                'seo'                   => [ 'type' => 'object', 'description' => 'Translated SEO title and description, when a supported SEO plugin is active', 'properties' => [ 'title' => [ 'type' => 'string' ], 'description' => [ 'type' => 'string' ] ] ],
+                'status'                => [ 'type' => 'string', 'description' => 'Default draft. publish needs a published source and a connection with full access, and confirm: true while safe mode is on.', 'enum' => [ 'draft', 'pending', 'publish' ] ],
+                'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Allow script-capable markup in content (default false)' ],
+                'confirm'               => [ 'type' => 'boolean', 'description' => 'Only for status publish while safe mode is on: true to put the translation live' ],
+            ],
+            [
+                'title'           => 'Create Translation',
+                'readOnlyHint'    => false,
+                'destructiveHint' => false,
+                'idempotentHint'  => false,
+                'openWorldHint'   => false,
+            ]
         ),
     ],
 
@@ -168,5 +193,7 @@ return [
                 + [ 'default_language' => $default, 'limit' => $limit, 'offset' => $offset ]
                 + $found;
         },
+
+        'wp_i18n_create_translation' => 'cowboy_mcp_i18n_create',
     ],
 ];

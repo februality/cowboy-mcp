@@ -68,10 +68,10 @@ function cowboy_mcp_i18n_types( string $kind ): array {
  *
  * @return array{id: int, kind: string, type: string, lang: ?string}|WP_Error
  */
-function cowboy_mcp_i18n_resolve( string $kind, mixed $id ): array|WP_Error {
+function cowboy_mcp_i18n_resolve( string $kind, mixed $id, string $argument = 'id' ): array|WP_Error {
     // Strict: a loose cast would act on post 812 for "812abc", and get_post( 0 ) is the global post.
     if ( ! ( is_int( $id ) && $id > 0 ) && ! ( is_string( $id ) && preg_match( '/\A[1-9][0-9]*\z/', $id ) ) ) {
-        return new WP_Error( 'invalid_params', 'id must be a positive integer.' );
+        return new WP_Error( 'invalid_params', "{$argument} must be a positive integer." );
     }
     $id     = (int) $id;
     $object = 'term' === $kind ? get_term( $id ) : get_post( $id );

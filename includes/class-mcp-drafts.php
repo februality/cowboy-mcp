@@ -761,7 +761,8 @@ class Cowboy_MCP_Drafts {
         return false;
     }
 
-    private static function skip_meta( string $key ): bool {
+    /** Whether a meta key belongs to one post alone and is never copied to another. */
+    public static function skip_meta( string $key ): bool {
         if ( in_array( $key, self::SKIP_META, true ) ) {
             return true;
         }

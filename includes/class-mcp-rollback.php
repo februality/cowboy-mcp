@@ -188,6 +188,8 @@ class Cowboy_MCP_Rollback {
 		// Redirection rules (wp_redirects_create journals from its handler: HANDLER_JOURNALED).
 		'wp_redirects_update' => [ 'type' => 'redirect_row', 'action' => 'update', 'id_arg' => 'redirect_id' ],
 		'wp_redirects_delete' => [ 'type' => 'redirect_row', 'action' => 'delete', 'id_arg' => 'redirect_id' ],
+
+		'wp_i18n_create_translation' => [ 'action' => 'create', 'result_id' => 'id', 'i18n_kind' => true ], // type resolved below
 	];
 
 	/**
@@ -331,6 +333,13 @@ class Cowboy_MCP_Rollback {
 				if ( function_exists( 'cowboy_mcp_seo_get_provider' ) && ( cowboy_mcp_seo_get_provider()['provider'] ?? '' ) === 'aioseo' ) {
 					$strategy['type'] = 'seo_row';
 				}
+			}
+
+			// A translation is an ordinary post or term create; a term's taxonomy is that of its source.
+			if ( ! empty( $strategy['i18n_kind'] ) ) {
+				$strategy['type'] = 'term' === ( $args['object_type'] ?? '' ) ? 'term' : 'post';
+				$source           = 'term' === $strategy['type'] ? get_term( (int) ( $args['source_id'] ?? 0 ) ) : null;
+				$args['taxonomy'] = $source instanceof WP_Term ? $source->taxonomy : '';
 			}
 
 			// Gutenberg targets may not exist yet (template override /
