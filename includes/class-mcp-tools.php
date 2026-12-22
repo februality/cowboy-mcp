@@ -13,7 +13,7 @@ class Cowboy_MCP_Tools {
     /** Tool name prefixes, ordered from most-specific to least-specific. */
     private const TOOL_PREFIXES = [
         'wp_woo_', 'wp_acf_', 'wp_seo_',
-        'wp_forms_', 'wp_cache_', 'wp_elementor_', 'wp_beaver_', 'wp_siteorigin_', 'wp_wordfence_', 'wp_events_', 'wp_redirects_', 'wp_sitekit_', 'cowboy_mcp_', 'wp_',
+        'wp_forms_', 'wp_cache_', 'wp_elementor_', 'wp_beaver_', 'wp_siteorigin_', 'wp_wordfence_', 'wp_events_', 'wp_redirects_', 'wp_sitekit_', 'wp_i18n_', 'cowboy_mcp_', 'wp_',
     ];
 
     /** Domain files to load from includes/tools/. */
@@ -55,6 +55,7 @@ class Cowboy_MCP_Tools {
         'events/tools-events.php',
         'redirects/tools-redirects.php',
         'sitekit/tools-sitekit.php',
+        'i18n/tools-i18n.php',
     ];
 
     /**
@@ -81,6 +82,7 @@ class Cowboy_MCP_Tools {
         'events/tools-events.php',
         'redirects/tools-redirects.php',
         'sitekit/tools-sitekit.php',
+        'i18n/tools-i18n.php',
     ];
 
     /**
@@ -154,6 +156,7 @@ class Cowboy_MCP_Tools {
         'events/tools-events.php'           => 'events',
         'redirects/tools-redirects.php'     => 'redirects',
         'sitekit/tools-sitekit.php'         => 'analytics',
+        'i18n/tools-i18n.php'               => 'multilingual',
         'abilities/tools-abilities.php'     => 'abilities',   // loaded in phase 2, not in DOMAIN_FILES
     ];
 
@@ -189,6 +192,7 @@ class Cowboy_MCP_Tools {
         'events'         => 'The Events Calendar: events, venues, organizers; recurring series and occurrences with Events Calendar Pro',
         'redirects'      => 'redirects and 404 log (Redirection plugin)',
         'analytics'      => 'Google Analytics, Search Console and PageSpeed through Site Kit (read-only)',
+        'multilingual'   => 'languages, translations and untranslated content (Polylang)',
         'abilities'      => 'abilities registered by other plugins through the WordPress Abilities API (WooCommerce, the AI plugin\'s core abilities, core...) - each runs its own permission check; not undoable',
     ];
 
@@ -1424,6 +1428,7 @@ class Cowboy_MCP_Tools {
             'events/tools-events.php'       => class_exists( 'Tribe__Events__Main' ) && function_exists( 'tribe_events' ),
             'redirects/tools-redirects.php' => self::redirection_ready(),
             'sitekit/tools-sitekit.php'     => defined( 'GOOGLESITEKIT_VERSION' ),
+            'i18n/tools-i18n.php'           => function_exists( 'pll_insert_post' ),
             default                         => true,
         };
     }

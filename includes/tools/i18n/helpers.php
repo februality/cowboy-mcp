@@ -1,0 +1,281 @@
+<?php
+/**
+ * Shared lookups of the multilingual (Polylang) tools. Nothing here writes.
+ *
+ * $kind is 'post' or 'term' throughout.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const COWBOY_MCP_I18N_NO_LANGUAGES = 'Polylang is active but no languages are set up yet. The owner adds them in wp-admin under Languages.';
+
+/** Polylang's sync options in plain words. */
+const COWBOY_MCP_I18N_SYNC_WORDS = [
+    'taxonomies'        => 'categories, tags and other taxonomies',
+    'post_meta'         => 'custom fields',
+    'comment_status'    => 'comment status',
+    'ping_status'       => 'ping status',
+    'sticky_posts'      => 'sticky flag',
+    'post_date'         => 'publish date',
+    'post_format'       => 'post format',
+    'post_parent'       => 'page parent',
+    '_wp_page_template' => 'page template',
+    'menu_order'        => 'page order',
+    '_thumbnail_id'     => 'featured image',
+];
+
+/** The language slugs, in Polylang's order. Empty when none are set up. */
+function cowboy_mcp_i18n_languages(): array {
+    return Cowboy_MCP_Polylang::active() ? pll_languages_list() : [];
+}
+
+function cowboy_mcp_i18n_language_error( mixed $slug ): ?WP_Error {
+    $languages = cowboy_mcp_i18n_languages();
+    if ( ! $languages ) {
+        return new WP_Error( 'no_languages', COWBOY_MCP_I18N_NO_LANGUAGES );
+    }
+    if ( ! is_string( $slug ) || ! in_array( $slug, $languages, true ) ) {
+        return new WP_Error( 'invalid_language', 'Unknown language. Use one of these slugs: ' . implode( ', ', $languages ) . '.' );
+    }
+    return null;
+}
+
+/** Whether these tools handle a post type or taxonomy. Media translation is left alone. */
+function cowboy_mcp_i18n_translates( string $kind, string $type ): bool {
+    return 'attachment' !== $type && Cowboy_MCP_Polylang::translates( $kind, $type );
+}
+
+function cowboy_mcp_i18n_type_error( string $kind, string $type ): ?WP_Error {
+    if ( cowboy_mcp_i18n_translates( $kind, $type ) ) {
+        return null;
+    }
+    $what = 'term' === $kind ? 'taxonomy' : 'post type';
+    return new WP_Error( 'untranslatable', "The {$what} \"{$type}\" is not translated on this site. wp_i18n_list_languages lists the translated ones." );
+}
+
+/** The public post types or taxonomies Polylang translates. */
+function cowboy_mcp_i18n_public_types( string $kind ): array {
+    $public = 'term' === $kind ? get_taxonomies( [ 'public' => true ] ) : get_post_types( [ 'public' => true ] );
+    return array_values( array_filter( $public, static fn( $type ) => cowboy_mcp_i18n_translates( $kind, $type ) ) );
+}
+
+/**
+ * The object an i18n tool was asked about: it exists, may be read, is of a translated type
+ * and is not the draft copy of a drafts-only connection.
+ *
+ * @return array{id: int, kind: string, type: string, lang: ?string}|WP_Error
+ */
+function cowboy_mcp_i18n_resolve( string $kind, mixed $id ): array|WP_Error {
+    // Strict: a loose cast would act on post 812 for "812abc", and get_post( 0 ) is the global post.
+    if ( ! ( is_int( $id ) && $id > 0 ) && ! ( is_string( $id ) && preg_match( '/\A[1-9][0-9]*\z/', $id ) ) ) {
+        return new WP_Error( 'invalid_params', 'id must be a positive integer.' );
+    }
+    $id     = (int) $id;
+    $object = 'term' === $kind ? get_term( $id ) : get_post( $id );
+    if ( ! $object instanceof WP_Term && ! $object instanceof WP_Post ) {
+        return new WP_Error( 'not_found', ucfirst( $kind ) . " {$id} not found." );
+    }
+    if ( 'post' === $kind ) {
+        $refused = Cowboy_MCP_Privacy::refuse_post( $object );
+        if ( $refused ) {
+            return $refused;
+        }
+    }
+    $type  = 'term' === $kind ? $object->taxonomy : $object->post_type;
+    $error = cowboy_mcp_i18n_type_error( $kind, $type );
+    if ( $error ) {
+        return $error;
+    }
+    $original = 'post' === $kind ? Cowboy_MCP_Drafts::original_of( $id ) : 0;
+    if ( $original > 0 ) {
+        return new WP_Error( 'draft_copy', "Post {$id} is a draft copy of post {$original}, waiting for the owner's review. Use post {$original}." );
+    }
+    return [ 'id' => $id, 'kind' => $kind, 'type' => $type, 'lang' => Cowboy_MCP_Polylang::language( $kind, $id ) ];
+}
+
+/** One member of a translation group as agents see it; null when it no longer exists. */
+function cowboy_mcp_i18n_member( string $kind, int $id ): ?array {
+    if ( 'term' === $kind ) {
+        $term = get_term( $id );
+        if ( ! $term instanceof WP_Term ) {
+            return null;
+        }
+        $link = get_term_link( $term );
+        return [
+            'id'        => $id,
+            'name'      => $term->name,
+            'slug'      => $term->slug,
+            'link'      => is_wp_error( $link ) ? null : $link,
+            'edit_link' => get_edit_term_link( $term, $term->taxonomy ),
+        ];
+    }
+    $post = get_post( $id );
+    if ( ! $post ) {
+        return null;
+    }
+    if ( Cowboy_MCP_Privacy::refuse_post( $post ) ) {
+        return [ 'id' => $id, 'hidden' => Cowboy_MCP_Privacy::hidden_text( $post->post_type ) ];
+    }
+    return [
+        'id'        => $id,
+        'title'     => $post->post_title,
+        'status'    => $post->post_status,
+        'link'      => get_permalink( $post ),
+        'edit_link' => get_edit_post_link( $post, 'raw' ),
+    ];
+}
+
+/** An object's translation group: every language => the member, or null when there is none. */
+function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
+    $group = Cowboy_MCP_Polylang::group( $kind, $id );
+    $out   = [];
+    foreach ( cowboy_mcp_i18n_languages() as $slug ) {
+        $out[ $slug ] = isset( $group[ $slug ] ) ? cowboy_mcp_i18n_member( $kind, (int) $group[ $slug ] ) : null;
+    }
+    return $out;
+}
+
+/**
+ * Every object of these types with its language and translation group, read in bulk: asking
+ * Polylang object by object is too slow on a large site. Draft copies are left out.
+ *
+ * @return array{0: array<int,string>, 1: array<int,string>, 2: array<int,int>, 3: array<int,array>}
+ *         id => status ('' for a term), by ascending id; id => language; id => group row; group row => language => id.
+ */
+function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
+    global $wpdb;
+    $in = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+    if ( 'term' === $kind ) {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT term_id, '' FROM {$wpdb->term_taxonomy} WHERE taxonomy IN ($in) ORDER BY term_id", $types ), ARRAY_N );
+    } else {
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_status FROM {$wpdb->posts} WHERE post_type IN ($in) ORDER BY ID", $types ), ARRAY_N );
+    }
+    $objects = [];
+    foreach ( $rows as [ $id, $status ] ) {
+        $objects[ (int) $id ] = $status;
+    }
+    if ( 'post' === $kind ) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $copies = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value + 0 > 0 AND meta_value + 0 <> post_id", Cowboy_MCP_Drafts::META_COPY_OF ) );
+        foreach ( $copies as $id ) {
+            unset( $objects[ (int) $id ] );
+        }
+    }
+
+    $slugs = [];
+    foreach ( PLL()->model->languages->get_list() as $language ) {
+        $slugs[ (int) $language->get_tax_prop( 'term' === $kind ? 'term_language' : 'language', 'term_taxonomy_id' ) ] = $language->slug;
+    }
+    $in = implode( ',', array_fill( 0, count( $slugs ), '%d' ) );
+    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+    $rows      = $wpdb->get_results( $wpdb->prepare( "SELECT object_id, term_taxonomy_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id IN ($in)", array_keys( $slugs ) ), ARRAY_N );
+    $languages = [];
+    foreach ( $rows as [ $id, $row ] ) {
+        $languages[ (int) $id ] = $slugs[ (int) $row ];
+    }
+
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+    $rows   = $wpdb->get_results( $wpdb->prepare( "SELECT r.object_id, tt.term_taxonomy_id, tt.description FROM {$wpdb->term_relationships} r INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = r.term_taxonomy_id WHERE tt.taxonomy = %s", "{$kind}_translations" ), ARRAY_N );
+    $member = $groups = [];
+    foreach ( $rows as [ $id, $row, $description ] ) {
+        $member[ (int) $id ] = (int) $row;
+        if ( ! isset( $groups[ (int) $row ] ) ) {
+            $stored                = is_serialized( $description ) ? unserialize( $description, [ 'allowed_classes' => false ] ) : [];
+            $groups[ (int) $row ] = array_map( 'intval', array_filter( (array) $stored, 'is_numeric' ) );
+        }
+    }
+    return [ $objects, $languages, $member, $groups ];
+}
+
+/**
+ * What is missing per language. Each translation group counts once, listed by its member in
+ * the default language when that one has a wanted status, else by its oldest (lowest id).
+ *
+ * @param string[] $targets  Language slugs to report.
+ * @param string[] $statuses Post statuses a source may have; empty for terms.
+ */
+function cowboy_mcp_i18n_find_untranslated( string $kind, array $types, array $targets, array $statuses, int $limit, int $offset ): array {
+    [ $objects, $languages, $member, $groups ] = cowboy_mcp_i18n_scan( $kind, $types );
+    $default = (string) pll_default_language();
+
+    $sources = $no_language = [];
+    foreach ( $objects as $id => $status ) {
+        if ( $statuses && ! in_array( $status, $statuses, true ) ) {
+            continue;
+        }
+        $own = $languages[ $id ] ?? null;
+        if ( null === $own ) {
+            $no_language[] = $id;
+            continue;
+        }
+        $row     = $member[ $id ] ?? 0;
+        $listed  = $groups[ $row ] ?? [];
+        $grouped = ( $listed[ $own ] ?? 0 ) === $id;
+        $key     = $grouped ? "g$row" : $id;
+        if ( ! isset( $sources[ $key ] ) || $own === $default ) {
+            $sources[ $key ] = [ $id, $grouped ? $row : 0 ];
+        }
+    }
+    usort( $sources, static fn( $a, $b ) => $a[0] <=> $b[0] );
+
+    $missing = $unpublished = array_fill_keys( $targets, [] );
+    $without_default = 0;
+    foreach ( $sources as [ $id, $row ] ) {
+        $own = $languages[ $id ];
+        // A post whose group does not name it still has what Polylang reports: the group's members and itself.
+        $translations = [ $own => $id ] + ( $groups[ $row ?: ( $member[ $id ] ?? 0 ) ] ?? [] );
+        if ( ! isset( $objects[ $translations[ $default ] ?? 0 ] ) ) {
+            ++$without_default;
+        }
+        foreach ( $targets as $slug ) {
+            $other = $translations[ $slug ] ?? 0;
+            if ( ! isset( $objects[ $other ] ) ) {
+                $missing[ $slug ][] = [ $id, 0 ];
+            } elseif ( in_array( $objects[ $other ], [ 'trash', 'auto-draft' ], true ) ) {
+                $missing[ $slug ][] = [ $id, $other ];
+            } elseif ( in_array( $objects[ $other ], [ 'draft', 'pending', 'future' ], true ) && in_array( $objects[ $id ], [ 'publish', 'private' ], true ) ) {
+                $unpublished[ $slug ][] = $id;
+            }
+        }
+    }
+
+    $pages = array_map( static fn( $list ) => array_slice( $list, $offset, $limit ), $missing );
+    $plain = array_slice( $no_language, $offset, $limit );
+    $shown = $plain;
+    foreach ( $pages as $page ) {
+        $shown = array_merge( $shown, array_column( $page, 0 ) );
+    }
+    $shown = array_values( array_unique( $shown ) );
+    'term' === $kind ? _prime_term_caches( $shown, false ) : _prime_post_caches( $shown, true, false );
+
+    $item = static function ( int $id ) use ( $kind, $languages, $objects ): array {
+        $object = 'term' === $kind ? get_term( $id ) : get_post( $id );
+        $link   = 'term' === $kind ? get_term_link( $object ) : get_permalink( $object );
+        return [ 'id' => $id ]
+            + ( 'term' === $kind ? [ 'name' => $object->name, 'type' => $object->taxonomy ] : [ 'title' => $object->post_title, 'type' => $object->post_type, 'status' => $objects[ $id ] ] )
+            + ( isset( $languages[ $id ] ) ? [ 'language' => $languages[ $id ] ] : [] )
+            + [ 'link' => is_wp_error( $link ) ? null : $link ];
+    };
+
+    $report = [];
+    foreach ( $targets as $slug ) {
+        $items = [];
+        foreach ( $pages[ $slug ] as [ $id, $existing ] ) {
+            $items[] = $item( $id ) + ( $existing ? [ 'existing' => [ 'id' => $existing, 'status' => $objects[ $existing ] ] ] : [] );
+        }
+        $report[ $slug ] = [ 'missing' => count( $missing[ $slug ] ) ]
+            + ( 'post' === $kind ? [ 'translation_not_published' => count( $unpublished[ $slug ] ) ] : [] )
+            + [ 'has_more' => $offset + $limit < count( $missing[ $slug ] ), 'items' => $items ];
+    }
+    return [
+        'languages'                => $report,
+        'without_default_language' => $without_default,
+        'no_language'              => [
+            'count'    => count( $no_language ),
+            'has_more' => $offset + $limit < count( $no_language ),
+            'items'    => array_map( $item, $plain ),
+        ],
+    ];
+}

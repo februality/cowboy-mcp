@@ -1,0 +1,172 @@
+<?php
+/**
+ * Multilingual tools (Polylang 3.7+).
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
+    return [ 'tools' => [], 'handlers' => [] ];
+}
+
+require_once __DIR__ . '/helpers.php';
+
+$cowboy_mcp_i18n_ro = [
+    'readOnlyHint'    => true,
+    'destructiveHint' => false,
+    'idempotentHint'  => true,
+    'openWorldHint'   => false,
+];
+
+$cowboy_mcp_i18n_kind_error = static function ( mixed $kind ): ?WP_Error {
+    return 'post' === $kind || 'term' === $kind ? null : new WP_Error( 'invalid_params', 'object_type must be "post" or "term".' );
+};
+
+return [
+    'tools'    => [
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_list_languages',
+            '[Multilingual] The languages of this Polylang site (slug, locale, name, default, published posts and pages), which post types and taxonomies are translated, and what Polylang keeps the same between translations. Call it before changing translated content: synced fields change on every translation when one is edited. Read-only.',
+            [],
+            [ 'title' => 'List Languages' ] + $cowboy_mcp_i18n_ro
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_get_translations',
+            '[Multilingual] The language of a post, page or term and its translation group: for every language of the site the translation (id, title or name, status, view and edit links), or null when there is none. A translation in the trash has status "trash". Read-only.',
+            [
+                'object_type' => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
+                'id'          => [ 'type' => 'integer', 'description' => 'Post ID or term ID', 'required' => true ],
+            ],
+            [ 'title' => 'Get Translations' ] + $cowboy_mcp_i18n_ro
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_untranslated',
+            '[Multilingual] What still needs translating, per language: for posts and pages or for terms, the number missing and a page of them (id, title or name, language, link). Each translation group is listed once, by its default-language version when it has one, else by its oldest. A translation that exists as a draft is not missing: translation_not_published counts them. A missing item with `existing` has a translation in the trash; restore that one instead of creating another. Content that has no language is counted apart in no_language and is not in the missing counts. without_default_language counts listed groups that lack a default-language version (ask for that language to see them). Items are ordered by id. Once you translate items they leave the list, so start again at offset 0 instead of moving on. Read-only.',
+            [
+                'object_type' => [ 'type' => 'string', 'description' => 'post (posts, pages and custom post types) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
+                'post_type'   => [ 'type' => 'string', 'description' => 'Only this post type (default: every translated public one)' ],
+                'taxonomy'    => [ 'type' => 'string', 'description' => 'Only this taxonomy, with object_type term (default: every translated public one)' ],
+                'language'    => [ 'type' => 'string', 'description' => 'Language slug to report (default: every language except the default one)' ],
+                'status'      => [ 'type' => 'string', 'description' => 'Posts only: the status of the content to translate (default publish)', 'enum' => [ 'publish', 'draft', 'pending', 'private', 'future', 'any' ] ],
+                'limit'       => [ 'type' => 'integer', 'description' => 'Items per language (default 50)', 'minimum' => 1, 'maximum' => 500 ],
+                'offset'      => [ 'type' => 'integer', 'description' => 'Items to skip per language (default 0)', 'minimum' => 0 ],
+            ],
+            [ 'title' => 'Untranslated Content' ] + $cowboy_mcp_i18n_ro
+        ),
+    ],
+
+    'handlers' => [
+        'wp_i18n_list_languages' => static function (): array {
+            if ( ! cowboy_mcp_i18n_languages() ) {
+                return [ 'languages' => [], 'default_language' => null, 'note' => COWBOY_MCP_I18N_NO_LANGUAGES ];
+            }
+            $types     = cowboy_mcp_i18n_public_types( 'post' );
+            $languages = [];
+            foreach ( PLL()->model->languages->get_list() as $language ) {
+                $languages[] = [
+                    'slug'            => $language->slug,
+                    'locale'          => $language->locale,
+                    'name'            => $language->name,
+                    'default'         => (bool) $language->is_default,
+                    'rtl'             => (bool) $language->is_rtl,
+                    'flag_url'        => $language->get_display_flag_url(),
+                    'published_count' => (int) pll_count_posts( $language->slug, [ 'post_type' => $types ] ),
+                ];
+            }
+            $synced = array_map( static fn( $key ) => COWBOY_MCP_I18N_SYNC_WORDS[ $key ] ?? $key, array_values( (array) PLL()->options['sync'] ) );
+            return [
+                'languages'                   => $languages,
+                'default_language'            => (string) pll_default_language(),
+                'translated_post_types'       => $types,
+                'translated_taxonomies'       => cowboy_mcp_i18n_public_types( 'term' ),
+                'synced_between_translations' => $synced,
+                'sync_note'                   => ( $synced ? 'Editing one translation copies these to the others.' : 'No sync option is on in Polylang.' )
+                    . ' Fields that other plugins mark to be copied (some SEO fields, for example) are still copied to the translations.',
+            ];
+        },
+
+        'wp_i18n_get_translations' => static function ( array $args ) use ( $cowboy_mcp_i18n_kind_error ): array|WP_Error {
+            $error = $cowboy_mcp_i18n_kind_error( $args['object_type'] );
+            if ( $error ) {
+                return $error;
+            }
+            $object = cowboy_mcp_i18n_resolve( $args['object_type'], $args['id'] );
+            if ( is_wp_error( $object ) ) {
+                return $object;
+            }
+            [ 'id' => $id, 'kind' => $kind, 'type' => $type, 'lang' => $lang ] = $object;
+            $group  = cowboy_mcp_i18n_describe_group( $kind, $id );
+            $result = [ 'object_type' => $kind, 'id' => $id, 'type' => $type ]
+                + ( 'term' === $kind ? [ 'name' => get_term( $id )->name ] : [ 'title' => get_post( $id )->post_title ] )
+                + [ 'language' => $lang, 'translations' => $group ?: (object) [] ];
+            if ( ! $group ) {
+                $result['note'] = COWBOY_MCP_I18N_NO_LANGUAGES;
+            } elseif ( null === $lang ) {
+                $result['note'] = 'It has no language, so it cannot have translations. Set one with wp_i18n_set_language.';
+            }
+            return $result;
+        },
+
+        'wp_i18n_untranslated' => static function ( array $args ) use ( $cowboy_mcp_i18n_kind_error ): array|WP_Error {
+            $kind  = $args['object_type'];
+            $error = $cowboy_mcp_i18n_kind_error( $kind );
+            if ( $error ) {
+                return $error;
+            }
+            $all = cowboy_mcp_i18n_languages();
+            if ( ! $all ) {
+                return [ 'object_type' => $kind, 'languages' => (object) [], 'note' => COWBOY_MCP_I18N_NO_LANGUAGES ];
+            }
+
+            [ $type_arg, $other_arg ] = 'term' === $kind ? [ 'taxonomy', 'post_type' ] : [ 'post_type', 'taxonomy' ];
+            if ( isset( $args[ $other_arg ] ) ) {
+                return new WP_Error( 'invalid_params', "{$other_arg} does not apply to object_type {$kind}; use {$type_arg}." );
+            }
+            if ( isset( $args[ $type_arg ] ) ) {
+                $type  = is_string( $args[ $type_arg ] ) ? sanitize_key( $args[ $type_arg ] ) : '';
+                $error = cowboy_mcp_i18n_type_error( $kind, $type );
+                if ( $error ) {
+                    return $error;
+                }
+                $types = [ $type ];
+            } else {
+                $types = cowboy_mcp_i18n_public_types( $kind );
+                if ( 'post' === $kind ) {
+                    $types = Cowboy_MCP_Privacy::listable_post_types( $types );
+                }
+            }
+
+            $default = (string) pll_default_language();
+            if ( isset( $args['language'] ) ) {
+                $error = cowboy_mcp_i18n_language_error( $args['language'] );
+                if ( $error ) {
+                    return $error;
+                }
+                $targets = [ $args['language'] ];
+            } else {
+                $targets = array_values( array_diff( $all, [ $default ] ) );
+            }
+
+            $status   = 'post' === $kind ? ( $args['status'] ?? 'publish' ) : null;
+            $allowed  = [ 'publish', 'draft', 'pending', 'private', 'future' ];
+            $statuses = 'any' === $status ? $allowed : ( in_array( $status, $allowed, true ) ? [ $status ] : [] );
+            if ( 'post' === $kind && ! $statuses ) {
+                return new WP_Error( 'invalid_params', 'status must be publish, draft, pending, private, future or any.' );
+            }
+
+            $limit  = min( max( (int) ( $args['limit'] ?? 50 ), 1 ), 500 );
+            $offset = max( (int) ( $args['offset'] ?? 0 ), 0 );
+            $found  = $types
+                ? cowboy_mcp_i18n_find_untranslated( $kind, $types, $targets, $statuses, $limit, $offset )
+                : [ 'languages' => (object) [], 'note' => 'Nothing of this kind is translated on this site.' ];
+            if ( ! $targets ) {
+                $found['languages'] = (object) [];
+                $found['note']      = 'This site has only its default language, so nothing is missing a translation.';
+            }
+            return [ 'object_type' => $kind, 'types' => $types ]
+                + ( null === $status ? [] : [ 'status' => $status ] )
+                + [ 'default_language' => $default, 'limit' => $limit, 'offset' => $offset ]
+                + $found;
+        },
+    ],
+];
