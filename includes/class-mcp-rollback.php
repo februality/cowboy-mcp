@@ -69,6 +69,13 @@ class Cowboy_MCP_Rollback {
 	 */
 	private const LINK_META = [ '_cowboy_mcp_draft_copy', '_dp_has_rewrite_republish_copy' ];
 
+	/** Meta that WordPress itself writes on a menu item. Any other key belongs to a plugin (or to the owner). */
+	private const MENU_ITEM_META = [
+		'_menu_item_type', '_menu_item_menu_item_parent', '_menu_item_object_id', '_menu_item_object', '_menu_item_target',
+		'_menu_item_classes', '_menu_item_xfn', '_menu_item_url', '_menu_item_orphaned',
+		'_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date',
+	];
+
 	/**
 	 * Post meta Elementor (read in 4.4.4) generates when a page is viewed. Not post data: snapshots leave it out, and a
 	 * restore deletes it so that Elementor makes it anew. GENERATED_META is its cache, emptied when content is saved;
@@ -866,7 +873,7 @@ class Cowboy_MCP_Rollback {
 						'description' => $item->description,
 						'attr_title'  => $item->attr_title,
 						'xfn'         => $item->xfn,
-					];
+					] + array_filter( [ 'meta' => self::menu_item_meta( (int) $item->db_id ) ] ); // Only when there is any: other menus keep their hash.
 				}
 				$locations = [];
 				foreach ( get_nav_menu_locations() as $location => $held_by ) {
@@ -879,6 +886,7 @@ class Cowboy_MCP_Rollback {
 					'menu'      => [ 'name' => $menu->name, 'slug' => $menu->slug, 'description' => $menu->description ],
 					'locations' => $locations,
 					'items'     => $items,
+					'_volatile' => [ 'item_meta' => true ], // Rows of 1.7.11 and earlier don't know that meta: see menu_meta_unknown().
 				];
 			}
 
@@ -2113,6 +2121,31 @@ class Cowboy_MCP_Rollback {
 		return true;
 	}
 
+	/** What plugins store on a menu item: every value as it is in the database, by key. */
+	private static function menu_item_meta( int $item_id ): array {
+		return array_diff_key( get_post_meta( $item_id ) ?: [], array_flip( self::MENU_ITEM_META ) );
+	}
+
+	/** Whether a menu's state is from a release that did not capture what plugins store on its items. */
+	private static function menu_meta_unknown( string $type, ?array $state ): bool {
+		return 'menu' === $type && ! empty( $state['items'] ) && empty( $state['_volatile']['item_meta'] );
+	}
+
+	/** Give a new menu item exactly this meta, instead of what plugins stored on it while it was saved. */
+	private static function restore_menu_item_meta( int $item_id, array $meta ): void {
+		global $wpdb;
+		foreach ( array_keys( self::menu_item_meta( $item_id ) ) as $key ) {
+			delete_post_meta( $item_id, wp_slash( (string) $key ) );
+		}
+		foreach ( $meta as $key => $values ) {
+			foreach ( $values as $value ) { // Past add_post_meta(), whose filters may change a value.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				$wpdb->insert( $wpdb->postmeta, [ 'post_id' => $item_id, 'meta_key' => (string) $key, 'meta_value' => $value ] );
+			}
+		}
+		wp_cache_delete( $item_id, 'post_meta' );
+	}
+
 	/**
 	 * Restore a classic nav menu. Null state deletes it (undo of a create).
 	 * A missing menu is re-created, which yields a NEW term_id — the same
@@ -2175,6 +2208,9 @@ class Cowboy_MCP_Rollback {
 				);
 				if ( ! is_wp_error( $new_id ) ) {
 					$id_map[ (int) $row['db_id'] ] = (int) $new_id;
+					if ( ! self::menu_meta_unknown( 'menu', $state ) ) {
+						self::restore_menu_item_meta( (int) $new_id, $row['meta'] ?? [] );
+					}
 				}
 			}
 			if ( count( $deferred ) === count( $pending ) ) {
@@ -2491,6 +2527,9 @@ class Cowboy_MCP_Rollback {
 		}
 		if ( $type === 'menu' && $row['action'] === 'delete' ) {
 			$note = 'Menu re-created with a NEW id (the original term_id could not be preserved). Items and theme location assignments were restored; check any hard-coded menu ids.';
+		}
+		if ( self::menu_meta_unknown( $type, $row['before_state'] ) ) {
+			$note = trim( $note . ' This change was recorded by an older version of Cowboy MCP, which did not capture what plugins store on menu items (an icon or a visibility rule, for example). If the items had such data, it is not back: check them.' );
 		}
 		if ( in_array( $type, [ 'plugin_files', 'theme_files' ], true ) && $row['action'] === 'update' ) {
 			$note = 'Files restored to the previous version. Database changes made by the update (migrations) are NOT reverted — restore the pre-update checkpoint if the update ran migrations.';
@@ -2970,7 +3009,7 @@ class Cowboy_MCP_Rollback {
 	/**
 	 * After an undo, compare the live state with the before-state it restored.
 	 * Returns [ 'verified' => bool|null, 'differences' => string[] ]; null means the
-	 * type has no comparable snapshot (raw db rows). Fields WordPress rewrites on
+	 * type has no comparable snapshot (raw db rows), or an old one that leaves something out (menu_meta_unknown()). Fields WordPress rewrites on
 	 * every save (post_modified*) and `_volatile` blobs are ignored. Advisory only:
 	 * a false never fails the undo, it is surfaced in the tool result.
 	 */
@@ -2994,7 +3033,7 @@ class Cowboy_MCP_Rollback {
 		$exp = self::canonical( self::verifiable( $expected ) );
 		$act = self::canonical( self::verifiable( $actual ) );
 		if ( wp_json_encode( $exp ) === wp_json_encode( $act ) ) {
-			return [ 'verified' => true, 'differences' => [] ];
+			return [ 'verified' => self::menu_meta_unknown( $type, $expected ) ? null : true, 'differences' => [] ];
 		}
 		$diff = [];
 		foreach ( array_unique( array_merge( array_keys( $exp ), array_keys( $act ) ) ) as $k ) {
@@ -3032,7 +3071,7 @@ class Cowboy_MCP_Rollback {
 		if ( isset( $state['post']['post'] ) ) { // An event holds the state of its post.
 			$state['post'] = self::verifiable( $state['post'] );
 		}
-		// The items of a menu come back under new ids: compare where they are instead.
+		// The items of a menu come back under new ids: compare where they are, and what plugins store on them.
 		if ( isset( $state['menu'], $state['items'] ) ) {
 			$place = array_flip( array_column( $state['items'], 'db_id' ) );
 			foreach ( $state['items'] as &$item ) {

@@ -300,6 +300,7 @@ class Cowboy_MCP_Privacy {
                 foreach ( $state['items'] as $i => $item ) {
                     if ( is_array( $item ) && self::menu_item_is_submission( $item ) ) {
                         $row['before_state']['items'][ $i ]['title'] = self::menu_item_hidden_text( $item );
+                        unset( $row['before_state']['items'][ $i ]['meta'] );
                     }
                 }
             } elseif ( 'db_rows' === $type && is_array( $state['rows'] ?? null ) ) {
