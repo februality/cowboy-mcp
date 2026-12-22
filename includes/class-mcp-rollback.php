@@ -1040,7 +1040,9 @@ class Cowboy_MCP_Rollback {
 		}
 		$apply = static function () use ( $type, $id, $state, $siblings ) {
 			$restored = self::restore_object( $type, $id, $state );
-			if ( is_wp_error( $restored ) ) {
+			// Only its row could not be written back: everything else went through, so the translations follow.
+			$row_only = is_wp_error( $restored ) && ! empty( $restored->get_error_data()['row_only'] );
+			if ( is_wp_error( $restored ) && ! $row_only ) {
 				return $restored;
 			}
 			$failed = [];
@@ -1054,9 +1056,11 @@ class Cowboy_MCP_Rollback {
 					$failed[] = "#{$sibling} (" . $r->get_error_message() . ')';
 				}
 			}
-			return $failed
-				? new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was restored, but these translations were not: " . implode( ', ', $failed ) )
-				: $restored;
+			if ( ! $failed ) {
+				return $restored;
+			}
+			$what = $row_only ? 'was not fully restored (its row could not be written), and' : 'was restored, but';
+			return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} {$what} these translations were not: " . implode( ', ', $failed ) );
 		};
 		// Each language gets its own values back, so Polylang must not copy them across. An existing event is the
 		// exception: its row does not hold its translations, and Polylang's copying is what brings them back.
@@ -1445,6 +1449,11 @@ class Cowboy_MCP_Rollback {
 		return $written;
 	}
 
+	/** The edited object's save went through, but not the write that puts back what the save changed. */
+	private static function row_not_written( string $type, int $id ): WP_Error {
+		return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was not fully restored, its row could not be written.", [ 'row_only' => true ] );
+	}
+
 	/** $translation: see restore_translated_row(). Meta and terms are restored the same way for both. */
 	private static function restore_post( int $post_id, ?array $state, bool $translation = false ): bool|WP_Error {
 		if ( $state === null ) {
@@ -1515,7 +1524,7 @@ class Cowboy_MCP_Rollback {
 		}
 		clean_post_cache( $live_id );
 		// Meta and terms are restored either way: a re-created post has none yet.
-		return $written ? true : new WP_Error( 'undo_failed', 'its row could not be written' );
+		return $written ? true : self::row_not_written( 'post', $post_id );
 	}
 
 	/**
@@ -1787,7 +1796,7 @@ class Cowboy_MCP_Rollback {
 					'parent'      => wp_check_term_hierarchy_for_loops( (int) $state['tt']['parent'], $tid, $tax ),
 				] );
 			clean_term_cache( $tid, $tax );
-			if ( ! $written ) {
+			if ( ! $written && $translation ) {
 				return new WP_Error( 'undo_failed', 'its row could not be written' );
 			}
 		}
@@ -1803,7 +1812,7 @@ class Cowboy_MCP_Rollback {
 			wp_set_object_terms( (int) $object_id, [ $tid ], $tax, true );
 		}
 		clean_term_cache( $tid, $tax );
-		return true;
+		return ( $written ?? true ) ? true : self::row_not_written( 'term', $tid );
 	}
 
 	/** Restore (or recreate with the original ID) a comment row + meta. Null state = delete. */
