@@ -271,10 +271,10 @@ function cowboy_mcp_i18n_home_lists_posts( string $slug ): bool {
  * What visitors see from now on where a published translation of the static front page or posts page is taken away.
  *
  * @param array<int,array<string,int>> $groups The groups to be, by member.
- * @return string[] One sentence per page.
+ * @return array{works: string[], fails: string[]} One sentence per page; `fails` where they get an error.
  */
 function cowboy_mcp_i18n_left_home( array $groups ): array {
-    $sentences = [];
+    $sentences = [ 'works' => [], 'fails' => [] ];
     foreach ( 'page' === get_option( 'show_on_front' ) ? [ 'page_on_front', 'page_for_posts' ] : [] as $option ) {
         $page = (int) get_option( $option );
         foreach ( isset( $groups[ $page ] ) ? Cowboy_MCP_Polylang::members( 'post', $page ) : [] as $lang => $old ) {
@@ -289,7 +289,7 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
             }
             if ( 'page_for_posts' === $option ) {
                 if ( ! in_array( $old, $groups[ $page ], true ) ) {
-                    $sentences[] = "Post {$old} stops listing the posts in \"{$lang}\": visitors see its own text there instead.";
+                    $sentences['works'][] = "Post {$old} stops listing the posts in \"{$lang}\": visitors see its own text there instead.";
                 }
                 continue;
             }
@@ -298,16 +298,27 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
             $main       = (string) pll_default_language();
             $hidden     = (bool) PLL()->options['hide_default'];
             $falls_back = 3 === cowboy_mcp_i18n_hosts() || ( $hidden && $main === $lang );
-            $url        = PLL()->links_model->home_url( $lang );
             if ( $next || ( $falls_back && $page === $old ) ) {
                 continue;
             }
-            $sentences[] = "Post {$old} leaves the home page in \"{$lang}\": " . match ( true ) {
-                $falls_back                                     => "visitors see post {$page} there instead, at {$url}.",
-                2 !== cowboy_mcp_i18n_hosts()                   => "visitors see the latest posts there instead, at {$url}.",
-                $hidden || ! empty( $groups[ $page ][ $main ] ) => "visitors of {$url} are sent to the home page in \"{$main}\" instead, at " . PLL()->links_model->home_url( $main ) . '.',
-                default                                         => "visitors of {$url} get an error, because the address redirects without end: \"{$main}\", the default language, has no home page then.",
-            };
+            $url   = PLL()->links_model->home_url( $lang );
+            $leave = "Post {$old} leaves the home page in \"{$lang}\": ";
+            if ( ! $falls_back && 2 !== cowboy_mcp_i18n_hosts() ) {
+                $sentences['works'][] = "{$leave}visitors see the latest posts there instead, at {$url}.";
+                continue;
+            }
+            $next = $groups[ $page ][ $main ] ?? 0;
+            $dead = static fn( int $id ) => ' is not published (status ' . get_post_status( $id ) . ').';
+            if ( ! is_post_publicly_viewable( $page ) ) { // Then the subdomain does not redirect either.
+                $sentences['fails'][] = "{$leave}visitors get \"not found\" at {$url}, because post {$page}, which Polylang takes instead," . $dead( $page );
+            } elseif ( $falls_back ) {
+                $sentences['works'][] = "{$leave}visitors see post {$page} there instead, at {$url}.";
+            } elseif ( ! $next && ! $hidden ) {
+                $sentences['fails'][] = "{$leave}visitors of {$url} get an error, because the address redirects without end: \"{$main}\", the default language, has no home page then.";
+            } else {
+                $fails = $next && ! is_post_publicly_viewable( $next );
+                $sentences[ $fails ? 'fails' : 'works' ][] = "{$leave}visitors of {$url} are sent to the home page in \"{$main}\" instead, at " . PLL()->links_model->home_url( $main ) . ( $fails ? ", and get \"not found\", because post {$next}" . $dead( $next ) : '.' );
+            }
         }
     }
     return $sentences;

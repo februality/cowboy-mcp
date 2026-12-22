@@ -36,9 +36,9 @@ function cowboy_mcp_i18n_check_link( array $args ): array|WP_Error {
 /**
  * What a call would do, or why it is refused. `languages` and `groups` are in the form Cowboy_MCP_Polylang::links()
  * returns. `ids` are the ones the call names, then everyone linked to them. `strays` are leftover entries it clears
- * away (Cowboy_MCP_Polylang::strays()), `offline` what visitors lose (cowboy_mcp_i18n_offline()), `left_home` what they
- * see instead of a page that is taken away (cowboy_mcp_i18n_left_home()). `detached` are duplicates to unlink from an
- * object that is on its own: duplicate => that object.
+ * away (Cowboy_MCP_Polylang::strays()), `offline` where visitors get an error from now on (cowboy_mcp_i18n_offline() and
+ * cowboy_mcp_i18n_left_home()), `left_home` what they see instead of a page that is taken away (the latter). `detached`
+ * are duplicates to unlink from an object that is on its own: duplicate => that object.
  *
  * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array, detached: array<int,int>, offline: string[], left_home: string[]}|WP_Error
  */
@@ -70,10 +70,12 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
         foreach ( $after['groups'] as $id => $group ) {
             $after['groups'][ $id ] = $group ?: array_filter( [ (string) $after['languages'][ $id ] => $id ], 'strlen', ARRAY_FILTER_USE_KEY );
         }
-        $plan['offline']   = cowboy_mcp_i18n_offline( $after['groups'] );
-        $plan['left_home'] = cowboy_mcp_i18n_left_home( $after['groups'] );
+        $drafts            = cowboy_mcp_i18n_offline( $after['groups'] );
+        $left              = cowboy_mcp_i18n_left_home( $after['groups'] );
+        $plan['offline']   = array_merge( $drafts, $left['fails'] );
+        $plan['left_home'] = $left['works'];
     }
-    return cowboy_mcp_i18n_offline_error( $plan['offline'], $args, 'Publish it first, or resend' ) ?? $plan;
+    return cowboy_mcp_i18n_offline_error( $plan['offline'], $args, empty( $drafts ) ? 'Resend' : 'Publish it first, or resend' ) ?? $plan;
 }
 
 function cowboy_mcp_i18n_plan_language( string $kind, array $args ): array|WP_Error {

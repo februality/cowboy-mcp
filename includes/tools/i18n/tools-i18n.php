@@ -20,7 +20,7 @@ $cowboy_mcp_i18n_ro = [
     'idempotentHint'  => true,
     'openWorldHint'   => false,
 ];
-$cowboy_mcp_i18n_confirm = [ 'type' => 'boolean', 'description' => 'Posts only, while safe mode is on: true to let a post that is not published take over the home page or posts page of its language. The refusal says what visitors would see.' ];
+$cowboy_mcp_i18n_confirm = [ 'type' => 'boolean', 'description' => 'Posts only, while safe mode is on: true to go on although the home page or posts page of a language would stop working for visitors, for example because a post that is not published takes it over. The refusal says what visitors would see.' ];
 $cowboy_mcp_i18n_links = [ 'readOnlyHint' => false ] + $cowboy_mcp_i18n_ro;
 
 return [
