@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 class Cowboy_MCP_Admin {
 
     const SLUG = 'cowboy-mcp';
+    const SUPPORT_URL = 'https://wordpress.org/support/plugin/cowboy-mcp/';
 
     public static function init(): void {
         add_action( 'admin_menu',            [ __CLASS__, 'add_menu' ] );
@@ -29,6 +30,11 @@ class Cowboy_MCP_Admin {
         add_action( 'wp_ajax_cowboy_mcp_signin_browser_check', [ __CLASS__, 'ajax_signin_browser_check' ] );
         add_action( 'wp_ajax_cowboy_mcp_signin_override', [ __CLASS__, 'ajax_signin_override' ] );
         add_action( 'wp_ajax_cowboy_mcp_auth_header_check', [ __CLASS__, 'ajax_auth_header_check' ] );
+
+        // Derived from the file so the links survive a renamed plugin folder.
+        $basename = plugin_basename( COWBOY_MCP_PATH . 'cowboy-mcp.php' );
+        add_filter( 'plugin_action_links_' . $basename, [ __CLASS__, 'plugin_action_links' ] );
+        add_filter( 'network_admin_plugin_action_links_' . $basename, [ __CLASS__, 'plugin_action_links' ] );
     }
 
     public static function add_menu(): void {
@@ -39,6 +45,32 @@ class Cowboy_MCP_Admin {
             self::SLUG,
             [ __CLASS__, 'render_page' ]
         );
+    }
+
+    /**
+     * Adds "Settings" and "Support" under the plugin name on the Plugins page.
+     *
+     * Settings is left out for users who cannot open that page (on multisite,
+     * anyone but a super admin).
+     *
+     * @param string[] $links
+     * @return string[]
+     */
+    public static function plugin_action_links( array $links ): array {
+        $ours = [];
+        if ( Cowboy_MCP_Security::user_is_plugin_admin( get_current_user_id() ) ) {
+            $ours['settings'] = sprintf(
+                '<a href="%s">%s</a>',
+                esc_url( admin_url( 'options-general.php?page=' . self::SLUG ) ),
+                esc_html__( 'Settings', 'cowboy-mcp' )
+            );
+        }
+        $ours['support'] = sprintf(
+            '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+            esc_url( self::SUPPORT_URL ),
+            esc_html__( 'Support', 'cowboy-mcp' )
+        );
+        return array_merge( $ours, $links );
     }
 
     /* ── One-time redirect to the connection page after activation ── */
@@ -874,7 +906,7 @@ class Cowboy_MCP_Admin {
         $links = [
             [ 'https://cowboymcp.com', __( 'Website', 'cowboy-mcp' ), __( 'Project home, guides, and news.', 'cowboy-mcp' ) ],
             [ 'https://github.com/februality/cowboy-mcp', __( 'GitHub', 'cowboy-mcp' ), __( 'Source, issues & releases.', 'cowboy-mcp' ) ],
-            [ 'https://wordpress.org/support/plugin/cowboy-mcp/', __( 'Get help', 'cowboy-mcp' ), __( 'Ask in the WordPress.org support forum. Paste your Connection Doctor report for a fast answer.', 'cowboy-mcp' ) ],
+            [ self::SUPPORT_URL, __( 'Get help', 'cowboy-mcp' ), __( 'Ask in the WordPress.org support forum. Paste your Connection Doctor report for a fast answer.', 'cowboy-mcp' ) ],
             [ 'https://wordpress.org/support/plugin/cowboy-mcp/reviews/#new-post', __( 'Leave a review', 'cowboy-mcp' ), __( 'Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find it.', 'cowboy-mcp' ) ],
         ];
         ?>
