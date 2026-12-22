@@ -67,12 +67,15 @@ function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
                 // Which keys it translates and which texts it listed are private. Unknown keys count as the whole option.
                 [ $keys, $listed ] = ( fn() => [ $this->keys ?? true, $this->hashes ?? [] ] )->call( $translator );
                 $now               = [];
-                foreach ( $values as $value ) {
+                $outdated          = false;
+                foreach ( $values as $i => $value ) {
                     $shown = $sensitive ? null : Cowboy_MCP_Security::redact_option_value( $value );
                     foreach ( cowboy_mcp_i18n_option_texts( $value, $shown, $keys, $option ) as [ $name, $text, $secret ] ) {
                         $now[ "{$text}|{$name}" ] = true;
                         if ( $secret ) {
                             $hidden[ md5( $text ) ] = true;
+                        } elseif ( 0 === $i && $text && ! isset( $entries[ md5( $text ) ] ) ) { // New: Polylang has not listed it.
+                            $outdated = $changed;
                         }
                     }
                 }
@@ -83,9 +86,11 @@ function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
                     }
                     if ( $sensitive ) { // Whatever became of the option since.
                         $hidden[ md5( (string) $entry['string'] ) ] = true;
-                    } elseif ( ! isset( $now[ $text ] ) ) {
-                        return new WP_Error( 'strings_outdated', "The option \"{$option}\" has changed while this batch was running, and Polylang lists its new text only from the next request on. Call this tool after the batch, not in the same batch." );
                     }
+                    $outdated = $outdated || ! isset( $now[ $text ] );
+                }
+                if ( $outdated && ! $sensitive ) {
+                    return new WP_Error( 'strings_outdated', "The option \"{$option}\" has changed while this batch was running, and Polylang lists its new text only from the next request on. Call this tool after the batch, not in the same batch." );
                 }
             }
         }
