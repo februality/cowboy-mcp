@@ -552,7 +552,8 @@ class Cowboy_MCP_Tools {
         try {
             ++self::$handler_depth;
             try {
-                $result = call_user_func( $handler, $args );
+                $run    = static fn() => call_user_func( $handler, $args );
+                $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( $run ) : $run();
             } finally {
                 --self::$handler_depth;
             }

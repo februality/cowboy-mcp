@@ -26,7 +26,9 @@ function cowboy_mcp_elementor_check_page( array $args ): array|WP_Error {
         return new WP_Error( 'invalid_params', 'post_id must be the ID of a post or page.' );
     }
     $args['post_id'] = (int) $id;
-    $plan            = cowboy_mcp_elementor_page_plan( $args );
+    // A drafts-only connection changes the draft copy of a live page, once there is one.
+    $copy = Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::find_copy( (int) $id ) : null;
+    $plan = cowboy_mcp_elementor_page_plan( ( $copy ? [ 'post_id' => $copy->ID ] : [] ) + $args );
     return is_wp_error( $plan ) ? $plan : $args;
 }
 

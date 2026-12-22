@@ -339,12 +339,124 @@ function cowboy_mcp_i18n_led_there( string $lang, int $page, array $pages ): str
     return $others ? ' The same happens where a language has no home page of its own and leads there: ' . implode( ', ', array_map( static fn( $other ) => PLL()->links_model->home_url( $other ), $others ) ) . '.' : '';
 }
 
-/** Like publishing directly, that needs confirm: true under safe mode. */
+/** Like publishing directly, that needs confirm: true under safe mode. A drafts-only connection cannot do it at all. */
 function cowboy_mcp_i18n_offline_error( array $offline, array $args, string $how ): ?WP_Error {
+    if ( $offline && Cowboy_MCP_Drafts::active() ) {
+        return cowboy_mcp_i18n_drafts_home_error( 0, $offline );
+    }
     if ( ! $offline || ! empty( $args['confirm'] ) || empty( Cowboy_MCP_Tools::get_settings()['safe_mode'] ) ) {
         return null;
     }
     return new WP_Error( 'confirmation_required', 'Safe mode is on. ' . implode( ' ', $offline ) . " {$how} with confirm: true if that is intended." );
+}
+
+/* ================================================================
+ *  Drafts-only connections
+ * ================================================================ */
+
+/**
+ * What a drafts-only connection may do with Cowboy_MCP_Drafts::I18N_TOOLS: only what leaves every post that is not a
+ * draft in its language, and linked with the same others that are not. Judged before a preview and a call, and again
+ * under the lock, because a draft can go live meanwhile. The arguments passed the tool's own check.
+ *
+ * @return array|WP_Error The arguments.
+ */
+function cowboy_mcp_i18n_drafts_gate( string $name, array $args ): array|WP_Error {
+    if ( ! Cowboy_MCP_Drafts::active() ) {
+        return $args;
+    }
+    if ( 'post' !== $args['object_type'] ) {
+        return new WP_Error( 'drafts_terms', 'This credential is drafts-only: a category, tag or other term has no draft state, so its translations and its language are live at once. Use object_type post, and ask the owner for the terms.' );
+    }
+    if ( 'wp_i18n_create_translation' === $name ) {
+        $error = Cowboy_MCP_Drafts::post_type_error( get_post( $args['source_id'] ) )
+            ?? Cowboy_MCP_Drafts::slug_error( $args )
+            ?? cowboy_mcp_i18n_drafts_join_error( $args['source_id'] );
+    } else {
+        $error = cowboy_mcp_i18n_drafts_links_error( $name, $args );
+    }
+    return $error ?? $args;
+}
+
+/** Whether a post counts as live here: whatever is not a draft or pending, in the trash too. */
+function cowboy_mcp_i18n_is_live( int $id ): bool {
+    $post = $id > 0 ? get_post( $id ) : null;
+    return $post && ! in_array( $post->post_status, Cowboy_MCP_Drafts::SETTABLE, true );
+}
+
+/** The live ones among a post's translations. @param array<string,int> $group */
+function cowboy_mcp_i18n_live_links( int $id, array $group ): array {
+    return array_filter( $group, static fn( $other ) => $other !== $id && cowboy_mcp_i18n_is_live( $other ) );
+}
+
+/** The static front page and the posts page, as far as the site has them. @return int[] */
+function cowboy_mcp_i18n_home_pages(): array {
+    return 'page' === get_option( 'show_on_front' ) ? array_filter( [ (int) get_option( 'page_on_front' ), (int) get_option( 'page_for_posts' ) ] ) : [];
+}
+
+/** @param string[] $offline What visitors would lose, when that is known. */
+function cowboy_mcp_i18n_drafts_home_error( int $page, array $offline = [] ): WP_Error {
+    $why = implode( ' ', $offline ) ?: "Post {$page} is the front page or the posts page of this site, and its translations are that page in their languages at once, also while they are drafts.";
+    return new WP_Error( 'drafts_home', "{$why} This credential is drafts-only, so the owner has to do this step, and confirm: true does not change that. You can prepare the text as a draft that is not linked (wp_create_post, then wp_i18n_set_language), and ask the owner to link it once it is published." );
+}
+
+/** @param int[] $ids The live posts something would change for. */
+function cowboy_mcp_i18n_drafts_live_error( array $ids ): WP_Error {
+    $posts = implode( ', ', array_map( static fn( $id ) => "post {$id} (status " . get_post( $id )->post_status . ')', array_unique( $ids ) ) );
+    return new WP_Error( 'drafts_live_links', "This credential is drafts-only, and this would change the language or the translations of {$posts}. It can set the language of drafts, link them and take them out of a group, as long as posts that are not drafts keep their language and stay linked with each other as they are. Ask the owner to make this change." );
+}
+
+/** Why a draft cannot join the translations of this post, null when nothing changes for a live one. */
+function cowboy_mcp_i18n_drafts_join_error( int $id ): ?WP_Error {
+    $group = Cowboy_MCP_Polylang::members( 'post', $id );
+    $home  = array_intersect( cowboy_mcp_i18n_home_pages(), [ $id, ...array_values( $group ) ] );
+    if ( $home ) {
+        return cowboy_mcp_i18n_drafts_home_error( reset( $home ) );
+    }
+    // The first link takes leftovers out of a group, and detaches duplicates from a post that is on its own.
+    $changed = count( $group ) > 1 ? [] : array_filter( Cowboy_MCP_Polylang::duplicates( 'post', $id ), 'cowboy_mcp_i18n_is_live' );
+    foreach ( array_filter( [ $id, ...array_values( $group ) ], 'cowboy_mcp_i18n_is_live' ) as $live ) {
+        if ( cowboy_mcp_i18n_live_links( $live, Cowboy_MCP_Polylang::group( 'post', $live ) ) !== cowboy_mcp_i18n_live_links( $live, $group ) ) {
+            $changed[] = $live;
+        }
+    }
+    return $changed ? cowboy_mcp_i18n_drafts_live_error( $changed ) : null;
+}
+
+/** The same for wp_i18n_set_language and wp_i18n_link_translations, going by their plan. */
+function cowboy_mcp_i18n_drafts_links_error( string $name, array $args ): ?WP_Error {
+    $plan = cowboy_mcp_i18n_links_plan( $name, $args );
+    if ( is_wp_error( $plan ) ) {
+        return $plan;
+    }
+    $unlink = array_map( 'intval', $args['unlink'] ?? [] );
+    foreach ( array_map( 'intval', [ ...( $args['ids'] ?? [] ), ...array_values( $args['translations'] ?? [] ), ...$unlink ] ) as $id ) {
+        $error = Cowboy_MCP_Drafts::post_type_error( get_post( $id ) );
+        if ( $error ) {
+            return $error;
+        }
+    }
+    [ 'ids' => $ids, 'before' => $before, 'after' => $after ] = $plan;
+    $touched = array_filter( $ids, static fn( $id ) => $before['languages'][ $id ] !== $after['languages'][ $id ] || $before['groups'][ $id ] !== $after['groups'][ $id ]
+        || isset( $plan['strays'][ $id ] ) || isset( $plan['detached'][ $id ] ) );
+    if ( ! $touched ) {
+        return null;
+    }
+    $home = array_intersect( cowboy_mcp_i18n_home_pages(), $touched );
+    if ( $home ) {
+        return cowboy_mcp_i18n_drafts_home_error( reset( $home ) );
+    }
+    $changed = [];
+    foreach ( array_filter( $ids, 'cowboy_mcp_i18n_is_live' ) as $id ) {
+        if ( $before['languages'][ $id ] !== $after['languages'][ $id ] || in_array( $id, $unlink, true )
+            || cowboy_mcp_i18n_live_links( $id, Cowboy_MCP_Polylang::group( 'post', $id ) ) !== cowboy_mcp_i18n_live_links( $id, $after['groups'][ $id ] ) ) {
+            $changed[] = $id;
+        }
+    }
+    foreach ( $touched as $id ) { // Duplicates follow the group they are attached to.
+        $changed = array_merge( $changed, array_filter( array_diff( Cowboy_MCP_Polylang::duplicates( 'post', $id ), $ids ), 'cowboy_mcp_i18n_is_live' ) );
+    }
+    return $changed ? cowboy_mcp_i18n_drafts_live_error( $changed ) : null;
 }
 
 /**

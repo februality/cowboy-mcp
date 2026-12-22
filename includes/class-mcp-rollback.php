@@ -1015,7 +1015,8 @@ class Cowboy_MCP_Rollback {
 	 * @return int[]
 	 */
 	private static function sibling_ids( string $type, string $id ): array {
-		if ( ! in_array( $type, [ 'post', 'media', 'term' ], true ) ) {
+		// What a drafts-only connection writes reaches no translation (Cowboy_MCP_Drafts::isolated()).
+		if ( ! in_array( $type, [ 'post', 'media', 'term' ], true ) || Cowboy_MCP_Drafts::active() ) {
 			return [];
 		}
 		$object = (int) ( 'term' === $type ? substr( (string) strrchr( $id, ':' ), 1 ) : $id );

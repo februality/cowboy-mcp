@@ -25,6 +25,16 @@ class Cowboy_MCP_Drafts {
     /** Other non-read-only tools a drafts credential may call. */
     const OTHER_ALLOWED = [ 'wp_upload_media', 'wp_batch_execute', 'wp_undo_change' ];
 
+    /** Multilingual tools that may work on drafts, as long as nothing changes for a live post. */
+    const I18N_TOOLS = [ 'wp_i18n_create_translation', 'wp_i18n_set_language', 'wp_i18n_link_translations' ];
+
+    /** What their descriptions add for a drafts credential. */
+    const I18N_NOTES = [
+        'wp_i18n_create_translation' => 'This connection is drafts-only: it creates translations of posts and pages, live ones too, as draft or pending, without a slug. Not of terms, and not of the front page or the posts page. It can undo a translation it created while that is not published.',
+        'wp_i18n_set_language'       => 'This connection is drafts-only: it can set the language of drafts, not of live posts or of terms, and it cannot undo that with wp_undo_change: set the old language again instead.',
+        'wp_i18n_link_translations'  => 'This connection is drafts-only: it can link drafts with live posts and with each other and take drafts out of a group. Posts that are live must stay linked with each other as they are, so name all of them in translations. Not for terms, the front page or the posts page. It cannot undo a link with wp_undo_change: link or unlink the draft again instead.',
+    ];
+
     /** Write tools that edit an existing post: tool => argument naming the target. */
     const WRITE_TARGETS = [
         'wp_update_post'                      => 'post_id',
@@ -38,6 +48,7 @@ class Cowboy_MCP_Drafts {
         'wp_siteorigin_update_layout'         => 'post_id',
         'wp_siteorigin_edit_layout'           => 'post_id',
         'wp_siteorigin_apply_prebuilt_layout' => 'post_id',
+        'wp_elementor_update_page'            => 'post_id',
     ];
 
     /** Read tools that take a target post: tool => argument. */
@@ -100,6 +111,7 @@ class Cowboy_MCP_Drafts {
     /** Bootstrap: keep the copy link consistent when a copy is deleted or republished. */
     public static function init(): void {
         add_action( 'before_delete_post', [ __CLASS__, 'on_delete_post' ] );
+        add_action( 'duplicate_post_before_republish', [ __CLASS__, 'before_republish' ], 10, 2 );
         add_action( 'duplicate_post_after_republish', [ __CLASS__, 'on_republish' ], 10, 2 );
     }
 
@@ -116,6 +128,33 @@ class Cowboy_MCP_Drafts {
         if ( (int) get_post_meta( $original, '_dp_has_rewrite_republish_copy', true ) === $post_id ) {
             delete_post_meta( $original, '_dp_has_rewrite_republish_copy' );
         }
+    }
+
+    /** Run $fn so that what it writes stays with the post it writes to: Polylang changes no translation and makes no term. */
+    public static function isolated( callable $fn ): mixed {
+        return Cowboy_MCP_Polylang::without_sync( static fn() => Cowboy_MCP_Polylang::with_exact_terms( $fn ) );
+    }
+
+    /**
+     * Yoast's Republish gives the original every taxonomy term of the copy, also Polylang's: a copy in no translation
+     * group would take the original out of its own, and one made before a change would bring back the old language or
+     * group. Its exclusion list is not used there. So the copy gets what the original has now.
+     */
+    public static function before_republish( $copy, $original ): void {
+        if ( ! $copy instanceof WP_Post || ! $original instanceof WP_Post || self::original_of( $copy->ID ) !== $original->ID
+            || ! Cowboy_MCP_Polylang::translates( 'post', $original->post_type ) ) {
+            return;
+        }
+        self::isolated( static function () use ( $copy, $original ): void {
+            foreach ( [ 'language', 'post_translations' ] as $tax ) {
+                self::copy_terms( $original->ID, $copy->ID, $tax );
+            }
+        } );
+    }
+
+    private static function copy_terms( int $from, int $to, string $tax ): void {
+        $ids = wp_get_object_terms( $from, $tax, [ 'fields' => 'ids', 'lang' => '' ] );
+        wp_set_object_terms( $to, is_wp_error( $ids ) ? [] : array_map( 'intval', $ids ), $tax );
     }
 
     /**
@@ -135,6 +174,9 @@ class Cowboy_MCP_Drafts {
         delete_post_meta( $original->ID, self::META_COPY_AT );
         if ( (int) get_post_meta( $original->ID, self::META_COPY, true ) === (int) $copy->ID ) {
             delete_post_meta( $original->ID, self::META_COPY );
+        }
+        if ( Cowboy_MCP_Polylang::active() ) {
+            wp_set_object_terms( $copy->ID, [], 'post_translations' ); // See before_republish().
         }
     }
 
@@ -157,7 +199,20 @@ class Cowboy_MCP_Drafts {
         }
         return isset( self::WRITE_TARGETS[ $name ] )
             || in_array( $name, self::CREATE_TOOLS, true )
+            || in_array( $name, self::I18N_TOOLS, true )
             || in_array( $name, self::OTHER_ALLOWED, true );
+    }
+
+    /** Tool definitions as a drafts credential gets them: with what it can do. Others get them as they are. */
+    public static function describe_tools( array $tools ): array {
+        if ( ! self::active() ) {
+            return $tools;
+        }
+        return array_map( static function ( array $tool ): array {
+            $note = self::I18N_NOTES[ $tool['name'] ?? '' ] ?? '';
+            $tool['description'] .= $note ? " {$note}" : '';
+            return $tool;
+        }, $tools );
     }
 
     /**
@@ -191,6 +246,15 @@ class Cowboy_MCP_Drafts {
 
         if ( in_array( $name, self::CREATE_TOOLS, true ) ) {
             $checked = self::gate_create( $args );
+            if ( is_wp_error( $checked ) ) {
+                return $checked;
+            }
+            $out['args'] = $checked;
+            return $out;
+        }
+
+        if ( in_array( $name, self::I18N_TOOLS, true ) ) {
+            $checked = cowboy_mcp_i18n_drafts_gate( $name, $args );
             if ( is_wp_error( $checked ) ) {
                 return $checked;
             }
@@ -280,7 +344,7 @@ class Cowboy_MCP_Drafts {
      * Drafts need no slug: WordPress makes one when the owner publishes. Judged as the
      * handler reads it: isset(), then sanitize_title().
      */
-    private static function slug_error( array $args ): ?WP_Error {
+    public static function slug_error( array $args ): ?WP_Error {
         if ( ! isset( $args['slug'] ) ) {
             return null;
         }
@@ -431,6 +495,18 @@ class Cowboy_MCP_Drafts {
             return new WP_Error( 'drafts_post_type', "This credential is drafts-only: post type {$type} is not available. It is site-wide configuration, not content." );
         }
         return null;
+    }
+
+    /** Why a post may not be translated, linked or given a language, going by its type. */
+    public static function post_type_error( WP_Post $post ): ?WP_Error {
+        $err = self::type_error( $post->post_type );
+        if ( ! $err && empty( get_post_type_object( $post->post_type )->show_ui ) ) {
+            $err = new WP_Error( 'drafts_post_type', "This credential is drafts-only: post type {$post->post_type} is not editable content." );
+        }
+        if ( ! $err && in_array( $post->post_type, self::LIVE_UNSAFE_TYPES, true ) && ! in_array( $post->post_status, self::SETTABLE, true ) ) {
+            $err = new WP_Error( 'drafts_live_type', "Post {$post->ID} is a live {$post->post_type}, whose data lives in custom tables. A drafts-only connection can only work on unpublished ones; ask the owner to do this." );
+        }
+        return $err;
     }
 
     private static function gate_create( array $args ): array|WP_Error {
@@ -637,7 +713,7 @@ class Cowboy_MCP_Drafts {
             ];
         }
 
-        $got = self::copy_for( $post );
+        $got = self::isolated( static fn() => self::copy_for( $post ) );
         if ( is_wp_error( $got ) ) {
             return $got;
         }
@@ -820,11 +896,17 @@ class Cowboy_MCP_Drafts {
         return $copy ? $copy : new WP_Error( 'drafts_copy_failed', "Could not create a draft copy of post {$o->ID}." );
     }
 
-    /** Terms, meta, link and Yoast markers of a freshly inserted copy. */
+    /**
+     * Terms, meta, link and Yoast markers of a freshly inserted copy. Polylang judges terms by the post's language, so
+     * that comes first. Its translation group is not copied: the copy is no translation (before_republish()).
+     */
     private static function fill_copy( WP_Post $o, int $copy_id ): void {
-        foreach ( get_object_taxonomies( $o->post_type ) as $tax ) {
-            $ids = wp_get_object_terms( $o->ID, $tax, [ 'fields' => 'ids' ] );
-            wp_set_object_terms( $copy_id, is_wp_error( $ids ) ? [] : array_map( 'intval', $ids ), $tax );
+        $taxonomies = get_object_taxonomies( $o->post_type );
+        if ( Cowboy_MCP_Polylang::active() ) {
+            $taxonomies = array_diff( array_unique( array_merge( array_intersect( [ 'language' ], $taxonomies ), $taxonomies ) ), [ 'post_translations' ] );
+        }
+        foreach ( $taxonomies as $tax ) {
+            self::copy_terms( $o->ID, $copy_id, $tax );
         }
 
         foreach ( get_post_meta( $o->ID ) as $key => $values ) {
@@ -1020,6 +1102,6 @@ class Cowboy_MCP_Drafts {
         if ( null === $ctx || empty( $ctx['created'] ) || empty( $ctx['copy_id'] ) ) {
             return;
         }
-        wp_delete_post( (int) $ctx['copy_id'], true );
+        self::isolated( static fn() => wp_delete_post( (int) $ctx['copy_id'], true ) );
     }
 }

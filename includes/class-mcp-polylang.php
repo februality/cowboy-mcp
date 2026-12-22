@@ -234,16 +234,20 @@ class Cowboy_MCP_Polylang {
 		$detached = [];
 		foreach ( $ids as $id ) {
 			if ( self::has_own_group( $kind, $id ) && ! self::links( $kind, [ $id ] )['groups'][ $id ] ) {
-				$row = self::row( $kind, $id );
-				foreach ( array_map( 'intval', (array) get_objects_in_term( $row, PLL()->model->$kind->get_tax_translations() ) ) as $other ) {
-					if ( self::row( $kind, $other ) === $row && self::attached_to( $kind, $other ) ) {
-						self::leave( $kind, $other );
-						$detached[] = $other;
-					}
+				foreach ( self::duplicates( $kind, $id ) as $other ) {
+					self::leave( $kind, $other );
+					$detached[] = $other;
 				}
 			}
 		}
 		return $detached;
+	}
+
+	/** Who is attached to the group of an object without being named in it. @return int[] */
+	public static function duplicates( string $kind, int $id ): array {
+		$row = self::row( $kind, $id );
+		$all = $row ? array_map( 'intval', (array) get_objects_in_term( $row, PLL()->model->$kind->get_tax_translations() ) ) : [];
+		return array_values( array_filter( $all, static fn( $other ) => self::row( $kind, $other ) === $row && self::attached_to( $kind, $other ) ) );
 	}
 
 	/** An object of the group this one is attached to without being named in it, in any language (a duplicate). 0 for all others. */

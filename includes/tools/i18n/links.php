@@ -346,7 +346,7 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
         $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. The next save of one of the newly linked posts copies its own to its translations, published ones too, so check first that it has the right ones.';
     }
     if ( $saves ) {
-        $steps[] = 'Polylang adjusts parents when something is saved. Saving these as they are (with a tool, or in wp-admin) changes where content is: ' . implode( '; ', $saves ) . '.';
+        $steps[] = 'Polylang adjusts parents when something is saved. Saving these as they are (' . ( Cowboy_MCP_Drafts::active() ? '' : 'with a tool, or ' ) . 'in wp-admin) changes where content is: ' . implode( '; ', $saves ) . '.';
     }
     return $steps;
 }
@@ -368,7 +368,8 @@ function cowboy_mcp_i18n_old_address( string $kind, int $id, string $lang ): ?st
 function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Error {
     $ids = array_map( 'intval', array_merge( $args['ids'] ?? [], array_values( $args['translations'] ?? [] ), $args['unlink'] ?? [] ) );
     return cowboy_mcp_i18n_locked( $args['object_type'], $ids, static function () use ( $tool, $args ): array|WP_Error {
-        $plan = cowboy_mcp_i18n_links_plan( $tool, $args );
+        $args = cowboy_mcp_i18n_drafts_gate( $tool, $args );
+        $plan = is_wp_error( $args ) ? $args : cowboy_mcp_i18n_links_plan( $tool, $args );
         if ( is_wp_error( $plan ) ) {
             return $plan;
         }

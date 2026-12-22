@@ -475,9 +475,15 @@ function cowboy_mcp_i18n_create_plan( array $args ): array {
 function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
     $kind = 'term' === $args['object_type'] ? 'term' : 'post';
     return cowboy_mcp_i18n_locked( $kind, [ (int) $args['source_id'] ], static function () use ( $args, $kind ): array|WP_Error {
-        $args = cowboy_mcp_i18n_check_create( $args );
+        $args = cowboy_mcp_i18n_recheck_create( $args );
         return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => 'term' === $kind ? cowboy_mcp_i18n_create_term( $args ) : cowboy_mcp_i18n_create_post( $args ) );
     } );
+}
+
+/** The checks before the call, once more under the lock. */
+function cowboy_mcp_i18n_recheck_create( array $args ): array|WP_Error {
+    $args = cowboy_mcp_i18n_check_create( $args );
+    return is_wp_error( $args ) ? $args : cowboy_mcp_i18n_drafts_gate( 'wp_i18n_create_translation', $args );
 }
 
 /**
@@ -528,9 +534,10 @@ function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn, string 
     }
 }
 
-/** Drop what is cached about a post's or term's group, so that the next look reads what other requests saved. */
+/** Drop what is cached about a post's or term's group, and whether a post is live, so that the next look reads what other requests saved. */
 function cowboy_mcp_i18n_forget_group( string $kind, int $id ): void {
     wp_cache_set( 'last_changed', microtime(), 'terms' );
+    'post' === $kind && wp_cache_delete( $id, 'posts' );
     // Polylang keeps a term's language and group as relationships of an object of type "term".
     clean_object_term_cache( $id, 'term' === $kind ? 'term' : (string) get_post_type( $id ) );
     // Which terms have children is an option, read once per request. Another request may have added the first child.
@@ -581,7 +588,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
 
         // Someone may have linked another translation in wp-admin since the check.
         cowboy_mcp_i18n_forget_group( 'post', $source->ID );
-        $changed = cowboy_mcp_i18n_check_create( $args );
+        $changed = cowboy_mcp_i18n_recheck_create( $args );
         if ( is_wp_error( $changed ) ) {
             return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang ) );
         }
@@ -838,10 +845,11 @@ function cowboy_mcp_i18n_term_row_left( int $id ): bool {
 
 /** What is left to do, in plain sentences. */
 function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, array $copied, array $open ): array {
-    $steps = [];
-    $moves = cowboy_mcp_i18n_moves( 'post', $new );
+    $steps  = [];
+    $drafts = Cowboy_MCP_Drafts::active(); // Its own edits stay in the translation, the owner's are synced.
+    $moves  = cowboy_mcp_i18n_moves( 'post', $new );
     if ( $moves ) {
-        $steps[] = 'Polylang gives translations the same parent on this site: saving this translation as it is (with a tool, or in wp-admin) would move ' . implode( ', ', $moves ) . '.';
+        $steps[] = 'Polylang gives translations the same parent on this site: saving this translation as it is (' . ( $drafts ? '' : 'with a tool, or ' ) . 'in wp-admin) would move ' . implode( ', ', $moves ) . '.';
     }
     $builder = COWBOY_MCP_I18N_BUILDERS[ $copied['builder'] ?? '' ] ?? null;
     $text    = array_values( array_diff( array_intersect( $copied['fields'], [ 'title', 'content', 'excerpt' ] ), $builder ? [ 'content' ] : [] ) );
@@ -859,7 +867,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
         $steps[] = 'The terms in untranslated_terms have no translation in this language and were left off.';
     }
     if ( isset( $open['untranslated_patterns'] ) ) {
-        $steps[] = 'The synced patterns in untranslated_patterns have no published translation, so the page shows them in their own language. Translate each with this tool (source_id is the pattern), and once that is published point the page at it with wp_edit_blocks.';
+        $steps[] = 'The synced patterns in untranslated_patterns have no published translation, so the page shows them in their own language. ' . ( $drafts ? 'The owner has to translate the patterns.' : 'Translate each with this tool (source_id is the pattern), and once that is published point the page at it with wp_edit_blocks.' );
     }
     if ( isset( $open['patterns_to_replace'] ) ) {
         $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id with wp_edit_blocks.';
@@ -872,10 +880,12 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     $synced   = cowboy_mcp_i18n_synced();
     if ( $stand_in ) {
         $steps[] = 'No term of the source has a translation in ' . implode( ', ', $stand_in ) . ', so the translation has the default term there.'
-            . ( in_array( COWBOY_MCP_I18N_SYNC_WORDS['taxonomies'], $synced, true ) ? ' Editing the translation adds the default term to the source as well.' : '' );
+            . ( in_array( COWBOY_MCP_I18N_SYNC_WORDS['taxonomies'], $synced, true ) ? ( $drafts ? ' When the owner saves the translation, Polylang adds the default term to the source as well.' : ' Editing the translation adds the default term to the source as well.' ) : '' );
     }
     if ( $synced ) {
-        $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. Editing this translation changes them on the source and its other translations too, even on published ones.';
+        $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. ' . ( $drafts
+            ? 'Your edits of this translation stay in it. When the owner saves it in wp-admin, Polylang copies its values to the source and its other translations, published ones too, so change these only when they should change everywhere.'
+            : 'Editing this translation changes them on the source and its other translations too, even on published ones.' );
     }
     if ( cowboy_mcp_i18n_has_date( $source ) && strtotime( cowboy_mcp_i18n_date_gmt( $source ) . ' UTC' ) > time() ) {
         $steps[] = "The source's publish date, {$source->post_date} (site time), is in the future, and the translation has the same one: when the owner publishes it, WordPress schedules it for that moment.";

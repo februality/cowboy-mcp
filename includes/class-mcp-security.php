@@ -324,10 +324,11 @@ class Cowboy_MCP_Security {
 
     /** Filter tool definition arrays down to the active credential's scope. */
     public static function filter_tools_to_scope( array $tools ): array {
-        return array_values( array_filter(
+        $tools = array_values( array_filter(
             $tools,
             fn( $t ) => self::tool_in_scope( $t['name'] ?? '', $t['annotations'] ?? [] )
         ) );
+        return class_exists( 'Cowboy_MCP_Drafts' ) ? Cowboy_MCP_Drafts::describe_tools( $tools ) : $tools;
     }
 
     /**
@@ -343,7 +344,7 @@ class Cowboy_MCP_Security {
             return 'This credential is READ-ONLY: only read-only tools are available. Write tools are not listed and will be refused.';
         }
         if ( 'drafts' === $scope['mode'] ) {
-            return 'This credential is DRAFTS-ONLY: it may read everything, create posts and pages only as draft or pending, edit unpublished content, and upload media. Edits to live (published, scheduled or private) posts are saved to a linked draft copy for the owner to review and publish; results say so in draft_copy. It cannot publish, delete, or change anything else on the site.';
+            return 'This credential is DRAFTS-ONLY: it may read everything, create posts and pages only as draft or pending, edit unpublished content, and upload media. Edits to live (published, scheduled or private) posts are saved to a linked draft copy for the owner to review and publish; results say so in draft_copy.' . ( Cowboy_MCP_Polylang::active() ? ' It may also create translations as drafts, set the language of drafts and link them, as long as posts that are live keep their language and links; categories, tags and site texts are translated by the owner.' : '' ) . ' It cannot publish, delete, or change anything else on the site.';
         }
         $count = count( (array) ( $scope['allowed_tools'] ?? [] ) );
         return "This credential is scoped to {$count} of the site's tools; the tool catalog reflects only what it may call.";
