@@ -1104,7 +1104,12 @@ class Cowboy_MCP_Rollback {
 			$who = array_intersect_key( (array) $row['before_state'], [ 'kind' => 1, 'ids' => 1 ] );
 			return $who + Cowboy_MCP_Polylang::links( $who['kind'], $who['ids'] );
 		}
-		$state = self::snapshot( $row['object_type'], $row['object_id'] );
+		return self::with_live_siblings( $row, self::snapshot( $row['object_type'], $row['object_id'] ) );
+	}
+
+	/** A state of the row's object, with the translations the change also wrote to as they are now. */
+	private static function with_live_siblings( array $row, ?array $state ): ?array {
+		unset( $state['siblings'] );
 		if ( isset( $row['before_state']['siblings'] ) ) {
 			$state['siblings'] = self::sibling_states( $row['object_type'], $row['object_id'], array_keys( $row['before_state']['siblings'] ) );
 		}
@@ -2402,7 +2407,7 @@ class Cowboy_MCP_Rollback {
 			? $row['object_label']
 			: ( Cowboy_MCP_Privacy::journal_rows( [ $row ] )[0]['object_label'] ?? $row['object_label'] );
 		if ( ! $force && $row['after_hash'] !== null && $row['after_hash'] !== '' && $current_hash !== $row['after_hash']
-			&& ! self::legacy_hash_matches( $row, $pre_undo, $copy_of > 0 ) ) {
+			&& ! self::legacy_hash_matches( $row, $pre_undo, $copy_of > 0 ) && ! self::left_by_own_undo( $row ) ) {
 			return new WP_Error(
 				'undo_conflict',
 				"Conflict: '{$label}' ({$type} {$id}) has been modified since change #{$change_id} was made. "
@@ -2784,12 +2789,11 @@ class Cowboy_MCP_Rollback {
 	 * A post as 1.7.11 and earlier captured it: with its language and group, which are terms to WordPress, and with the
 	 * data Elementor generates. The group and that data come from the row's before-state when it is given (no tool edits
 	 * them), else from the live post; the language always does, because a later change of it is an edit. $generated: 'all', 'state' (the change emptied Elementor's cache) or 'none' (first viewed since).
+	 *
+	 * @param array $state The post as snapshot() returns it.
 	 */
-	private static function legacy_snapshot( string $type, string $id, ?array $before = null, string $generated = 'all' ): ?array {
-		$state = in_array( $type, [ 'post', 'media', 'tec_event' ], true ) ? self::snapshot( $type, $id ) : null;
-		if ( null === $state ) {
-			return null;
-		}
+	private static function legacy_snapshot( string $type, string $id, array $state, ?array $before, string $generated ): array {
+		unset( $state['siblings'] );
 		$event = 'tec_event' === $type;
 		$post  = $event ? $state['post'] : $state;
 		$old   = $event ? ( $before['post'] ?? null ) : $before;
@@ -2808,21 +2812,124 @@ class Cowboy_MCP_Rollback {
 
 	/** Whether the object is as the change left it, going by the hashes older releases made. */
 	private static function legacy_hash_matches( array $row, ?array $live, bool $draft_copy ): bool {
+		if ( null === $live ) {
+			return false;
+		}
 		$type   = (string) $row['object_type'];
 		$hash   = (string) $row['after_hash'];
 		$states = [ $live ];
-		foreach ( [ null, $row['before_state'] ] as $before ) {
-			foreach ( [ 'all', 'state', 'none' ] as $generated ) {
-				$states[] = self::legacy_snapshot( $type, (string) $row['object_id'], $before, $generated );
+		if ( in_array( $type, [ 'post', 'media', 'tec_event' ], true ) ) {
+			foreach ( [ null, $row['before_state'] ] as $before ) {
+				foreach ( [ 'all', 'state', 'none' ] as $generated ) {
+					$states[] = self::legacy_snapshot( $type, (string) $row['object_id'], $live, $before, $generated );
+				}
 			}
 		}
-		foreach ( array_filter( $states ) as $state ) {
+		foreach ( $states as $state ) {
 			if ( hash_equals( $hash, self::state_hash( $state ) ) || self::legacy_ping_hash_matches( $type, $state, $hash )
 				|| ( $draft_copy && hash_equals( $hash, self::draft_copy_hash( $state ) ) ) ) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether only our own undos of later changes came after this one. An undo stamps a new modified time (a menu gets new
+	 * item ids), so the object no longer has the hash the older change left. It stands for that state all the same when it
+	 * is exactly as an undo left it, and what that undo put back is what this row's change left. That state can in turn be
+	 * one an earlier undo left (undo, redo, undo). Any other edit, before or after, breaks the chain.
+	 */
+	private static function left_by_own_undo( array $row ): bool {
+		global $wpdb;
+		[ $types, $ids ] = self::journaled_as( (string) $row['object_type'], (string) $row['object_id'] );
+		$states          = []; // By object type, where the chain has got to.
+		$time            = '';
+		$state_of        = static function ( array $r ) use ( &$states, &$time ): ?array {
+			return array_key_exists( $r['object_type'], $states )
+				? $states[ $r['object_type'] ]
+				: self::without_stamp( $r, self::snapshot( $r['object_type'], $r['object_id'] ), $time );
+		};
+		$in  = static fn( array $values ): string => implode( ', ', array_fill( 0, count( $values ), '%s' ) );
+		$sql = "SELECT id FROM %i WHERE object_type IN ( {$in( $types )} ) AND object_id IN ( {$in( $ids )} ) AND undo_of IS NOT NULL AND id > %d ORDER BY id DESC LIMIT 50";
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- only placeholders are put in
+		$undos = $wpdb->get_col( $wpdb->prepare( $sql, self::table(), ...$types, ...array_merge( $ids, [ (int) $row['id'] ] ) ) );
+		foreach ( $undos as $id ) {
+			$undo   = self::get_row( (int) $id );
+			$undone = $undo && self::is_as_left( $undo, $state_of( $undo ) ) ? self::get_row( (int) $undo['undo_of'] ) : null;
+			// What an undo could not put back may be someone else's.
+			if ( ! $undone || ! self::verify_restore( $undone['object_type'], $undone['before_state'], self::with_live_siblings( $undone, $state_of( $undone ) ), (string) $undone['action'] )['verified'] ) {
+				continue;
+			}
+			$time   = self::modified_time( $undone['object_type'], $undone['before_state'] );
+			$states = [ $undone['object_type'] => $undone['before_state'] ];
+			if ( 'tec_event' === $undone['object_type'] && $undone['before_state'] ) { // It holds the post, too.
+				$states['post']          = $undone['before_state']['post'];
+				$states['post']['meta'] += $undone['before_state']['_volatile']['meta'] ?? [];
+			}
+			if ( self::is_as_left( $row, $state_of( $row ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The object types and ids the journal can hold an object under: a product or an event is a post to some tools.
+	 *
+	 * @return array{0:string[],1:string[]}
+	 */
+	private static function journaled_as( string $type, string $id ): array {
+		if ( ! preg_match( '/^(?:post|tec_event):(\d+)$|^wc_object:(?:product|coupon):(\d+)$/', "$type:$id", $match ) ) {
+			return [ [ $type ], [ $id ] ];
+		}
+		$post = end( $match );
+		return [ [ 'post', 'tec_event', 'wc_object' ], [ $post, "product:$post", "coupon:$post" ] ];
+	}
+
+	/** The modified time (GMT) in a snapshot of a post, an event or a WooCommerce object; '' when it has none. */
+	private static function modified_time( string $type, ?array $state ): string {
+		return match ( $type ) {
+			'post'      => (string) ( $state['post']['post_modified_gmt'] ?? '' ),
+			'tec_event' => (string) ( $state['post']['post']['post_modified_gmt'] ?? '' ),
+			'wc_object' => empty( $state['data']['date_modified'] ) ? '' : gmdate( 'Y-m-d H:i:s', (int) strtotime( $state['data']['date_modified'] ) ),
+			default     => '',
+		};
+	}
+
+	/**
+	 * The live object as the row's change would have left it, had the undo of a later change (journaled as another type)
+	 * not saved it again: with the modified time from before that change. An undo also writes meta rows anew, so a product
+	 * gets the meta ids it had before the row's change.
+	 */
+	private static function without_stamp( array $row, ?array $live, string $gmt ): ?array {
+		if ( null === $live || '' === $gmt ) {
+			return $live;
+		}
+		$times = [ 'post_modified' => get_date_from_gmt( $gmt ), 'post_modified_gmt' => $gmt ];
+		if ( 'post' === $row['object_type'] ) {
+			$live['post'] = $times + $live['post'];
+		} elseif ( 'tec_event' === $row['object_type'] ) {
+			$live['post']['post'] = $times + $live['post']['post'];
+		} elseif ( 'wc_object' === $row['object_type'] ) {
+			$live['data']['date_modified'] = wp_date( DATE_ATOM, (int) strtotime( "$gmt UTC" ) );
+			$ids                           = [];
+			foreach ( $row['before_state']['data']['meta_data'] ?? [] as $meta ) {
+				$ids[ $meta['key'] ][] = $meta['id'];
+			}
+			foreach ( $live['data']['meta_data'] ?? [] as $i => $meta ) {
+				if ( ! empty( $ids[ $meta['key'] ] ) ) {
+					$live['data']['meta_data'][ $i ]['id'] = array_shift( $ids[ $meta['key'] ] );
+				}
+			}
+		}
+		return $live;
+	}
+
+	/** Whether a state is the one a row's change left. */
+	private static function is_as_left( array $row, ?array $state ): bool {
+		$state = self::with_live_siblings( $row, $state );
+		return self::state_hash( $state ) === $row['after_hash'] || self::legacy_hash_matches( $row, $state, false );
 	}
 
 	/** sha256 of canonical JSON; null (absent object) → ABSENT_HASH sentinel. */
@@ -2918,12 +3025,30 @@ class Cowboy_MCP_Rollback {
 		// WooCommerce stamps date_modified on every save, the undo's own included.
 		if ( isset( $state['class'], $state['data'] ) && is_array( $state['data'] ) ) {
 			unset( $state['data']['date_modified'] );
+			foreach ( $state['data']['meta_data'] ?? [] as $i => $meta ) { // A meta row that is written anew gets a new id.
+				unset( $state['data']['meta_data'][ $i ]['id'] );
+			}
+		}
+		if ( isset( $state['post']['post'] ) ) { // An event holds the state of its post.
+			$state['post'] = self::verifiable( $state['post'] );
+		}
+		// The items of a menu come back under new ids: compare where they are instead.
+		if ( isset( $state['menu'], $state['items'] ) ) {
+			$place = array_flip( array_column( $state['items'], 'db_id' ) );
+			foreach ( $state['items'] as &$item ) {
+				$item['parent'] = $place[ $item['parent'] ] ?? null;
+				if ( $item['object_id'] === $item['db_id'] ) { // A custom link is its own object.
+					unset( $item['object_id'] );
+				}
+				unset( $item['db_id'] );
+			}
+			unset( $item );
 		}
 		if ( isset( $state['post'] ) && is_array( $state['post'] ) ) {
 			unset( $state['post']['post_modified'], $state['post']['post_modified_gmt'] );
 			// Before-states journaled by 1.7.4 and earlier still include the ping queue.
 			if ( isset( $state['meta'] ) && is_array( $state['meta'] ) ) {
-				$state['meta'] = array_diff_key( $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ), self::generated_meta( $state['meta'] ) );
+				$state['meta'] = array_diff_key( $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ), array_flip( self::TEC_VOLATILE_META ), self::generated_meta( $state['meta'] ) );
 			}
 			// Those of 1.7.11 and earlier hold a post's language and group as terms.
 			if ( isset( $state['terms'] ) && is_array( $state['terms'] ) ) {
