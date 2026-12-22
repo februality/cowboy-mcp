@@ -421,9 +421,13 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 		'truncated'    => $truncated,
 	];
 	if ( ! $rows ) {
-		$result['note'] = $scanned
-			? "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$scanned} rows Search Console returned."
-			: 'No Search Console data for these dates and filters. Google publishes it two to three days late, so try an earlier or longer range.';
+		// Site Kit lowercases the page filter (Core/Util/Google_URL_Normalizer), and Google matches it exactly.
+		$address = isset( $a['_url'] ) ? wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY ) : '';
+		$result['note'] = match ( true ) {
+			$scanned > 0                            => "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$scanned} rows Search Console returned.",
+			1 === preg_match( '/[A-Z]/', $address ) => 'Site Kit looks pages up in lowercase, so an address with capital letters can come back empty even when it has data. To find it, leave out url/post_id and add "page" to dimensions.',
+			default                                 => 'No Search Console data for these dates and filters. Google publishes it two to three days late, so try an earlier or longer range.',
+		};
 	}
 	return $result;
 }
