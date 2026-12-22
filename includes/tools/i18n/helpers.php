@@ -155,6 +155,16 @@ function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
  * @return array{0: array<int,string>, 1: array<int,string>, 2: array<int,int>, 3: array<int,array>}
  *         id => status ('' for a term), by ascending id; id => language; id => group row; group row => language => id.
  */
+/**
+ * The id of a post's or term's translation, 0 when there is none. A group can still name one that was deleted while
+ * Polylang was off, or from the database: that counts as none.
+ */
+function cowboy_mcp_i18n_translation( string $kind, int $id, string $lang ): int {
+    $other  = (int) ( Cowboy_MCP_Polylang::group( $kind, $id )[ $lang ] ?? 0 );
+    $object = $other ? ( 'term' === $kind ? get_term( $other ) : get_post( $other ) ) : null;
+    return $object instanceof WP_Term || $object instanceof WP_Post ? $other : 0;
+}
+
 function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
     global $wpdb;
     $in = implode( ',', array_fill( 0, count( $types ), '%s' ) );

@@ -206,7 +206,11 @@ function cowboy_mcp_i18n_parent_error( WP_Post $source, string $lang ): ?WP_Erro
     if ( ! $parent ) {
         return null;
     }
-    return new WP_Error( 'parent_not_translated', "Post {$source->ID} is under {$parent->post_type} {$parent->ID} \"{$parent->post_title}\", which has no \"{$lang}\" translation, and Polylang keeps the page parent the same in all translations: saving a translation at the top level would move the source there too. Translate the parent first with this tool (source_id {$parent->ID})." );
+    $trashed = 'trash' === $parent->post_status;
+    $way     = $trashed
+        ? 'The parent is in the trash: the owner restores it, or gives the page another parent, first.'
+        : "Translate the parent first with this tool (source_id {$parent->ID}).";
+    return new WP_Error( 'parent_not_translated', "Post {$source->ID} is under {$parent->post_type} {$parent->ID} \"{$parent->post_title}\", which has no \"{$lang}\" translation, and Polylang keeps the page parent the same in all translations: saving a translation at the top level would move the source there too. {$way}" );
 }
 
 /** The agent's content may not carry script unless it says so; block attributes may keep what the source has in its own. */
@@ -405,7 +409,7 @@ function cowboy_mcp_i18n_parent_for( WP_Post $source, string $lang ): int {
         return 0;
     }
     return Cowboy_MCP_Polylang::translates( 'post', $parent->post_type )
-        ? (int) ( Cowboy_MCP_Polylang::group( 'post', $parent->ID )[ $lang ] ?? 0 )
+        ? cowboy_mcp_i18n_translation( 'post', $parent->ID, $lang )
         : $parent->ID;
 }
 
@@ -451,20 +455,28 @@ function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
 }
 
 /**
- * Run $fn while no other request changes the group of this post or term, reading the group as the database has it by then.
- * Agents ask for several languages at once, and each call rewrites the whole group: the last one would drop the
- * translations the others had just added. Where the database has no such locks, $fn runs without one.
+ * Run $fn while no other request of ours creates a translation that could get in its way, reading the database as it is
+ * by then. Agents send calls side by side. Each rewrites the whole group, so for posts they take turns per group. Terms
+ * take turns per taxonomy, which covers the group too: two sources can ask for one name, and WordPress would give both
+ * the same term. One lock per call (MySQL before 5.7.5 drops the first when a session takes another). Where the
+ * database has no such locks, $fn runs without one.
  */
 function cowboy_mcp_i18n_locked( string $kind, int $id, callable $fn ): mixed {
     global $wpdb;
-    $members = Cowboy_MCP_Polylang::group( $kind, $id );
-    $name    = '|' . ( 'term' === $kind ? $wpdb->term_taxonomy : $wpdb->posts ) . '|cowboy_mcp_i18n|' . ( $members ? min( $members ) : $id );
-    $quiet   = $wpdb->suppress_errors( true );
+    if ( 'term' === $kind ) {
+        $term = get_term( $id );
+        $key  = $term instanceof WP_Term ? $term->taxonomy : $id;
+    } else {
+        $members = Cowboy_MCP_Polylang::group( $kind, $id );
+        $key     = $members ? min( $members ) : $id;
+    }
+    $name  = '|' . ( 'term' === $kind ? $wpdb->term_taxonomy : $wpdb->posts ) . '|cowboy_mcp_i18n|' . $key;
+    $quiet = $wpdb->suppress_errors( true );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- an advisory lock, not data
     $got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( SHA1( CONCAT( DATABASE(), %s ) ), %d )', $name, 20 ) );
     $wpdb->suppress_errors( $quiet );
     if ( '0' === (string) $got ) {
-        return new WP_Error( 'busy', "Another request is creating a translation of {$kind} {$id}. Try again in a moment." );
+        return new WP_Error( 'busy', 'Another request is creating a translation right now. Try again in a moment.' );
     }
     try {
         cowboy_mcp_i18n_forget_group( $kind, $id );
@@ -482,6 +494,13 @@ function cowboy_mcp_i18n_forget_group( string $kind, int $id ): void {
     wp_cache_set( 'last_changed', microtime(), 'terms' );
     // Polylang keeps a term's language and group as relationships of an object of type "term".
     clean_object_term_cache( $id, 'term' === $kind ? 'term' : (string) get_post_type( $id ) );
+    // Which terms have children is an option, read once per request. Another request may have added the first child.
+    $term = 'term' === $kind ? get_term( $id ) : null;
+    if ( $term instanceof WP_Term ) {
+        wp_cache_delete( 'alloptions', 'options' );
+        wp_cache_delete( "{$term->taxonomy}_children", 'options' );
+        wp_cache_delete( 'notoptions', 'options' );
+    }
     $groups = wp_get_object_terms( $id, "{$kind}_translations", [ 'fields' => 'ids' ] );
     if ( $groups && ! is_wp_error( $groups ) ) {
         clean_term_cache( $groups, "{$kind}_translations", false );
@@ -739,15 +758,39 @@ function cowboy_mcp_i18n_take_back( string $kind, int $source_id, int $new, stri
                 wp_update_term( $term->term_id, $groups, [ 'description' => maybe_serialize( $members ) ] );
             }
         }
-        'term' === $kind ? wp_delete_term( $new, get_term( $source_id )->taxonomy ) : wp_delete_post( $new, true );
+        if ( 'term' === $kind ) {
+            wp_delete_term( $new, get_term( $source_id )->taxonomy );
+            cowboy_mcp_i18n_delete_bare_term( $new );
+        } else {
+            wp_delete_post( $new, true );
+        }
     } catch ( \Throwable $e ) {
         $problem = ' ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES );
     }
     if ( ! $new ) {
         return $problem . ( 'term' === $kind ? ' An unfinished term may be left: check the newest terms.' : ' An unfinished draft may be left: check the newest drafts.' );
     }
-    $left = 'term' === $kind ? get_term( $new ) instanceof WP_Term : get_post( $new );
+    $left = 'term' === $kind ? cowboy_mcp_i18n_term_row_left( $new ) : get_post( $new );
     return $left ? "{$problem} The unfinished {$kind} {$new} could not be removed: delete it." : '';
+}
+
+/**
+ * A term whose second row (wp_term_taxonomy) was never written is invisible to WordPress, which therefore does not
+ * delete it. Only for a row that is ours.
+ */
+function cowboy_mcp_i18n_delete_bare_term( int $id ): void {
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+    if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE term_id = %d LIMIT 1", $id ) ) && cowboy_mcp_i18n_term_row_left( $id ) ) {
+        $wpdb->delete( $wpdb->terms, [ 'term_id' => $id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        wp_cache_delete( $id, 'terms' );
+    }
+}
+
+function cowboy_mcp_i18n_term_row_left( int $id ): bool {
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+    return null !== $wpdb->get_var( $wpdb->prepare( "SELECT term_id FROM {$wpdb->terms} WHERE term_id = %d", $id ) );
 }
 
 /** What is left to do, in plain sentences. */
