@@ -24,6 +24,11 @@ const COWBOY_MCP_I18N_SYNC_WORDS = [
     '_thumbnail_id'     => 'featured image',
 ];
 
+/** What Polylang keeps the same between translations, in plain words. */
+function cowboy_mcp_i18n_synced(): array {
+    return array_map( static fn( $key ) => COWBOY_MCP_I18N_SYNC_WORDS[ $key ] ?? $key, array_values( (array) PLL()->options['sync'] ) );
+}
+
 /** The language slugs, in Polylang's order. Empty when none are set up. */
 function cowboy_mcp_i18n_languages(): array {
     return Cowboy_MCP_Polylang::active() ? pll_languages_list() : [];

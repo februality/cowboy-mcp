@@ -1429,10 +1429,11 @@ class Cowboy_MCP_Rollback {
 	/**
 	 * Write captured values straight to an object's own row, only the columns that differ, as Polylang does when it
 	 * syncs. A save through WordPress filters every column: it strips HTML the current user may not write, and Polylang
-	 * drops a parent of another language. Only for values from a journal row, which were in the database before.
+	 * drops a parent of another language. Only for values that were in the database before: from a journal row, or the
+	 * source of a translation. Never for what an agent sends.
 	 * The caller cleans the cache.
 	 */
-	private static function write_columns( string $table, string $key, int $id, array $columns ): bool {
+	public static function write_columns( string $table, string $key, int $id, array $columns ): bool {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$live    = (array) $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE %i = %d', $table, $key, $id ), ARRAY_A );

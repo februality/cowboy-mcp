@@ -40,15 +40,21 @@ const COWBOY_MCP_I18N_OWN_ELEMENTOR_META = '/^_elementor_(controls_usage|screens
 /** SEO fields that stay with the source. */
 const COWBOY_MCP_I18N_OWN_SEO = [ 'canonical_url', 'cornerstone' ];
 
+/** Hidden fields the answer accounts for elsewhere, or that WordPress makes itself: SEO, page builders, image, template, embeds. */
+const COWBOY_MCP_I18N_KNOWN_HIDDEN = '/^_(yoast_wpseo_|seopress_|aioseo_|elementor|fl_builder|oembed_|thumbnail_id$|wp_page_template$)/';
+
 function cowboy_mcp_i18n_is_own_meta( string $key ): bool {
     return Cowboy_MCP_Drafts::skip_meta( $key )
         || in_array( $key, COWBOY_MCP_I18N_OWN_META, true )
         || preg_match( COWBOY_MCP_I18N_OWN_ELEMENTOR_META, $key );
 }
 
-/** Whether the source's publish date can be copied: a draft may have none, and a future one would schedule the translation. */
-function cowboy_mcp_i18n_has_past_date( WP_Post $source ): bool {
-    return '0000-00-00 00:00:00' !== $source->post_date_gmt && strtotime( $source->post_date_gmt . ' UTC' ) <= time();
+/**
+ * Whether the source has a fixed publish date (a draft may have none). It is copied, a future one too: with Polylang's
+ * date sync on, the next edit of a translation without it would take the source's schedule away.
+ */
+function cowboy_mcp_i18n_has_date( WP_Post $source ): bool {
+    return '0000-00-00 00:00:00' !== $source->post_date_gmt;
 }
 
 /* ================================================================
@@ -96,10 +102,22 @@ function cowboy_mcp_i18n_check_create( array $args ): array|WP_Error {
             return new WP_Error( 'invalid_params', "{$field} must be a string." );
         }
     }
-    return cowboy_mcp_i18n_status_error( $args, $source )
+    return cowboy_mcp_i18n_empty_error( $args, $source )
+        ?? cowboy_mcp_i18n_status_error( $args, $source )
         ?? cowboy_mcp_i18n_content_error( $args, $source )
         ?? cowboy_mcp_i18n_seo_error( $args )
         ?? $args;
+}
+
+/** WordPress saves no post without title, content and excerpt when its type supports all three. */
+function cowboy_mcp_i18n_empty_error( array $args, WP_Post $source ): ?WP_Error {
+    $type = $source->post_type;
+    $data = cowboy_mcp_i18n_text( $source, $args );
+    if ( $data['post_title'] || $data['post_content'] || $data['post_excerpt']
+        || ! post_type_supports( $type, 'title' ) || ! post_type_supports( $type, 'editor' ) || ! post_type_supports( $type, 'excerpt' ) ) {
+        return null;
+    }
+    return new WP_Error( 'empty_content', "The translation would have no title, content or excerpt, and WordPress does not save such a post. Post {$source->ID} has none to copy: pass at least a title." );
 }
 
 function cowboy_mcp_i18n_status_error( array $args, WP_Post $source ): ?WP_Error {
@@ -176,10 +194,11 @@ function cowboy_mcp_i18n_builder( int $id ): ?string {
  * The terms a translation gets, and those that have no translation. A translated taxonomy left empty gets its default
  * term in that language: WordPress would add the one in the source's language.
  *
- * @return array{0: array<string,int[]>, 1: array[]} Taxonomy => term ids; [ taxonomy, id, name ] each.
+ * @return array{0: array<string,int[]>, 1: array[], 2: string[]} Taxonomy => term ids; [ taxonomy, id, name ] each; the
+ *         taxonomies where the default term stands in for terms of the source.
  */
 function cowboy_mcp_i18n_terms_for( WP_Post $source, string $lang ): array {
-    $set = $untranslated = [];
+    $set = $untranslated = $stand_in = [];
     foreach ( array_diff( get_object_taxonomies( $source->post_type ), Cowboy_MCP_Polylang::TAXONOMIES ) as $taxonomy ) {
         $terms = wp_get_object_terms( $source->ID, $taxonomy, [ 'lang' => '' ] );
         $terms = is_wp_error( $terms ) ? [] : $terms;
@@ -199,9 +218,12 @@ function cowboy_mcp_i18n_terms_for( WP_Post $source, string $lang ): array {
         if ( ! $set[ $taxonomy ] && is_taxonomy_hierarchical( $taxonomy ) && ( $terms || 'category' !== $taxonomy || 'post' === $source->post_type ) ) {
             $default          = (int) get_option( 'category' === $taxonomy ? 'default_category' : "default_term_{$taxonomy}" );
             $set[ $taxonomy ] = array_filter( [ $default ? (int) pll_get_term( $default, $lang ) : 0 ] );
+            if ( $terms && $set[ $taxonomy ] ) {
+                $stand_in[] = $taxonomy;
+            }
         }
     }
-    return [ $set, $untranslated ];
+    return [ $set, $untranslated, $stand_in ];
 }
 
 /**
@@ -270,7 +292,7 @@ function cowboy_mcp_i18n_copied( WP_Post $source, array $args, int $new = 0 ): a
         'title'          => ! isset( $args['title'] ) && '' !== $source->post_title,
         'content'        => ! isset( $args['content'] ) && '' !== $source->post_content,
         'excerpt'        => ! isset( $args['excerpt'] ) && '' !== $source->post_excerpt,
-        'date'           => cowboy_mcp_i18n_has_past_date( $source ),
+        'date'           => cowboy_mcp_i18n_has_date( $source ),
         'password'       => '' !== $source->post_password,
         'parent'         => cowboy_mcp_i18n_parent_for( $source, $args['language'] ) > 0,
         'page_template'  => $template && 'default' !== $template,
@@ -289,6 +311,22 @@ function cowboy_mcp_i18n_copied( WP_Post $source, array $args, int $new = 0 ): a
         'builder'       => cowboy_mcp_i18n_builder( $source->ID ),
         'seo'           => array_keys( array_diff_key( cowboy_mcp_i18n_seo_fields( $new ?: $source->ID ), $args['seo'] ?? [] ) ),
     ];
+}
+
+/** ACF finds a value's field through a hidden "_name" => "field_…" beside it. */
+function cowboy_mcp_i18n_is_field_reference( int $id, string $key ): bool {
+    return str_starts_with( $key, '_' ) && metadata_exists( 'post', $id, substr( $key, 1 ) )
+        && str_starts_with( (string) maybe_serialize( get_post_meta( $id, $key, true ) ), 'field_' );
+}
+
+/** Names of the source's hidden custom fields that $new does not have. Without $new: that nobody is known to copy. */
+function cowboy_mcp_i18n_hidden_fields( WP_Post $source, int $new = 0 ): array {
+    return array_values( array_filter(
+        array_map( 'strval', array_keys( get_post_meta( $source->ID ) ) ),
+        static fn( $key ) => is_protected_meta( $key, 'post' ) && ! cowboy_mcp_i18n_is_own_meta( $key )
+            && ! preg_match( COWBOY_MCP_I18N_KNOWN_HIDDEN, $key ) && ! cowboy_mcp_i18n_is_field_reference( $source->ID, $key )
+            && ! ( $new && metadata_exists( 'post', $new, $key ) )
+    ) );
 }
 
 /** The parent page in the target language, 0 when it has none. */
@@ -317,12 +355,14 @@ function cowboy_mcp_i18n_open_items( WP_Post $source, array $args ): array {
 /** The dry-run plan. The arguments passed cowboy_mcp_i18n_check_create(). */
 function cowboy_mcp_i18n_create_plan( array $args ): array {
     $source = get_post( $args['source_id'] );
+    $hidden = cowboy_mcp_i18n_hidden_fields( $source );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
         'status'     => $args['status'] ?? 'draft',
         'would_copy' => cowboy_mcp_i18n_copied( $source, $args ),
-    ] + cowboy_mcp_i18n_open_items( $source, $args );
+    ] + cowboy_mcp_i18n_open_items( $source, $args )
+        + ( $hidden ? [ 'hidden_fields_to_check' => $hidden ] : [] );
 }
 
 /* ================================================================
@@ -354,18 +394,23 @@ function cowboy_mcp_i18n_locked( int $id, callable $fn ): mixed {
         return new WP_Error( 'busy', "Another request is creating a translation of post {$id}. Try again in a moment." );
     }
     try {
-        wp_cache_set( 'last_changed', microtime(), 'terms' );
-        clean_object_term_cache( $id, (string) get_post_type( $id ) );
-        $groups = wp_get_object_terms( $id, 'post_translations', [ 'fields' => 'ids' ] );
-        if ( $groups && ! is_wp_error( $groups ) ) {
-            clean_term_cache( $groups, 'post_translations', false );
-        }
+        cowboy_mcp_i18n_forget_group( $id );
         return $fn();
     } finally {
         if ( '1' === (string) $got ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- an advisory lock, not data
             $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( SHA1( CONCAT( DATABASE(), %s ) ) )', $name ) );
         }
+    }
+}
+
+/** Drop what is cached about a post's group, so that the next look reads what other requests saved. */
+function cowboy_mcp_i18n_forget_group( int $id ): void {
+    wp_cache_set( 'last_changed', microtime(), 'terms' );
+    clean_object_term_cache( $id, (string) get_post_type( $id ) );
+    $groups = wp_get_object_terms( $id, 'post_translations', [ 'fields' => 'ids' ] );
+    if ( $groups && ! is_wp_error( $groups ) ) {
+        clean_term_cache( $groups, 'post_translations', false );
     }
 }
 
@@ -380,31 +425,42 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
     $status = $args['status'] ?? 'draft';
     $open   = cowboy_mcp_i18n_open_items( $source, $args );
 
-    // Text copied from the source is not filtered again on a site where nobody may post unfiltered HTML.
-    $exact = ! isset( $args['content'] ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
-    if ( $exact ) {
-        kses_remove_filters();
-    }
-    // An exception inside wp_insert_post() would not tell us the id of the row it leaves behind.
+    // When a save fails halfway, WordPress does not say which row it wrote. The last filter before ours is written gives
+    // it a guid nothing else has, which tells it from posts other plugins save meanwhile; an ordinary one replaces it
+    // right after. $saves counts: a plugin that saves a post from a copy of our data makes a second one.
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-    $last = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
-    $new  = 0;
-    $note = static function ( $id ) use ( $last, $source, &$new ): void {
-        if ( ! $new && (int) $id > $last && get_post_type( (int) $id ) === $source->post_type ) {
-            $new = (int) $id;
-        }
+    $last  = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts}" );
+    $mark  = 'urn:uuid:' . wp_generate_uuid4();
+    $ours  = static fn( $postarr ) => ( $postarr['cowboy_mcp_i18n'] ?? '' ) === $mark;
+    $saves = 0;
+    $count = static function ( $data, $postarr ) use ( $ours, &$saves ) {
+        $saves += (int) $ours( $postarr );
+        return $data;
     };
-    add_action( 'add_term_relationship', $note, PHP_INT_MIN );
-    add_action( 'clean_post_cache', $note, PHP_INT_MIN );
+    $sign  = static fn( $data, $postarr ) => $ours( $postarr ) ? [ 'guid' => $mark ] + $data : $data;
+    $new   = 0;
+    add_filter( 'wp_insert_post_data', $count, PHP_INT_MIN, 2 );
+    add_filter( 'wp_insert_post_data', $sign, PHP_INT_MAX, 2 );
     try {
-        $new = cowboy_mcp_i18n_must( pll_insert_post( wp_slash( cowboy_mcp_i18n_post_data( $source, $args ) ), $lang ) );
+        $new = cowboy_mcp_i18n_must( pll_insert_post( wp_slash( [ 'cowboy_mcp_i18n' => $mark ] + cowboy_mcp_i18n_post_data( $source, $args ) ), $lang ) );
+        cowboy_mcp_i18n_unmark( $mark, $last );
+        cowboy_mcp_i18n_copy_text( $source, $new, $args );
+
+        // Someone may have linked another translation in wp-admin since the check.
+        cowboy_mcp_i18n_forget_group( $source->ID );
+        $changed = cowboy_mcp_i18n_check_create( $args );
+        if ( is_wp_error( $changed ) ) {
+            return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( $source->ID, $new, $lang ) );
+        }
+        pll_save_post_translations( [ $lang => $new ] + Cowboy_MCP_Polylang::group( 'post', $source->ID ) );
         if ( Cowboy_MCP_Polylang::language( 'post', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'post', $source->ID )[ $lang ] ?? 0 ) !== $new ) {
             throw new RuntimeException( 'Polylang did not link it to the source.' );
         }
         cowboy_mcp_i18n_fill_post( $source, $new, $args );
         if ( 'draft' !== $status ) {
             // Without page_template: WordPress refuses one the theme no longer has.
-            cowboy_mcp_i18n_must( wp_update_post( [ 'ID' => $new, 'post_status' => $status, 'page_template' => '' ], true ) );
+            cowboy_mcp_i18n_must( wp_update_post( [ 'ID' => $new, 'post_status' => $status, 'page_template' => '', 'tax_input' => cowboy_mcp_i18n_default_terms( $source->post_type, cowboy_mcp_i18n_terms_for( $source, $lang )[0] ) ], true ) );
+            cowboy_mcp_i18n_copy_text( $source, $new, $args );
         }
         $adapter = cowboy_mcp_i18n_seo_adapter();
         if ( $adapter ) {
@@ -412,20 +468,33 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
         }
         $member = cowboy_mcp_i18n_member( 'post', $new );
         $copied = cowboy_mcp_i18n_copied( $source, $args, $new );
+        $hidden = cowboy_mcp_i18n_hidden_fields( $source, $new );
+        $open  += $hidden ? [ 'hidden_fields_left_out' => $hidden ] : [];
         return $member + [
             'language'     => $lang,
             'translations' => cowboy_mcp_i18n_describe_group( 'post', $new ),
             'copied'       => $copied,
         ] + $open + [ 'next_steps' => cowboy_mcp_i18n_next_steps( $source, $args, $copied, $open ) ];
     } catch ( \Throwable $e ) {
-        return cowboy_mcp_i18n_remove_failed( $source->ID, $new, $lang, wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ) );
+        $left = cowboy_mcp_i18n_take_back( $source->ID, $new, $lang, static fn() => [ cowboy_mcp_i18n_unmark( $mark, $last ), $saves ] );
+        return new WP_Error( 'create_failed', 'The translation was not created: ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ) . ( $left ?: ' Nothing was left behind.' ) );
     } finally {
-        remove_action( 'add_term_relationship', $note, PHP_INT_MIN );
-        remove_action( 'clean_post_cache', $note, PHP_INT_MIN );
-        if ( $exact ) {
-            kses_init_filters();
-        }
+        remove_filter( 'wp_insert_post_data', $count, PHP_INT_MIN );
+        remove_filter( 'wp_insert_post_data', $sign, PHP_INT_MAX );
     }
+}
+
+/** The rows written with our marker as guid. They get the guid WordPress would have given them. */
+function cowboy_mcp_i18n_unmark( string $mark, int $last ): array {
+    global $wpdb;
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+    $ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE ID > %d AND guid = %s', $wpdb->posts, $last, $mark ) ) );
+    foreach ( $ids as $id ) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $wpdb->update( $wpdb->posts, [ 'guid' => get_permalink( $id ) ], [ 'ID' => $id ] );
+        clean_post_cache( $id );
+    }
+    return $ids;
 }
 
 /** A WordPress result that must not be an error. */
@@ -442,31 +511,71 @@ function cowboy_mcp_i18n_post_data( WP_Post $source, array $args ): array {
     $data = [
         'post_type'      => $source->post_type,
         'post_status'    => 'draft',
-        'post_title'     => $source->post_title,
-        'post_excerpt'   => $source->post_excerpt,
         'post_password'  => $source->post_password,
         'comment_status' => $source->comment_status,
         'ping_status'    => $source->ping_status,
         'menu_order'     => $source->menu_order,
         'post_parent'    => cowboy_mcp_i18n_parent_for( $source, $lang ),
-        'translations'   => array_diff_key( Cowboy_MCP_Polylang::group( 'post', $source->ID ), [ $lang => 0 ] ),
+        'tax_input'      => cowboy_mcp_i18n_default_terms( $source->post_type ),
     ];
     if ( get_userdata( (int) $source->post_author ) ) {
         $data['post_author'] = (int) $source->post_author;
     }
-    if ( cowboy_mcp_i18n_has_past_date( $source ) ) {
+    if ( cowboy_mcp_i18n_has_date( $source ) ) {
         $data['post_date']     = $source->post_date;
         $data['post_date_gmt'] = $source->post_date_gmt;
     }
-    if ( ! isset( $args['content'] ) ) {
-        $data['post_content']          = cowboy_mcp_i18n_swap_patterns( $source->post_content, cowboy_mcp_i18n_patterns( $source->post_content, $lang )[0] );
-        $data['post_content_filtered'] = $source->post_content_filtered;
-    }
+    return $data + cowboy_mcp_i18n_text( $source, $args );
+}
+
+/** The text columns of the translation: the agent's text, cleaned, and the source's where there is none. */
+function cowboy_mcp_i18n_text( WP_Post $source, array $args ): array {
+    $data = cowboy_mcp_i18n_source_text( $source, $args );
     cowboy_mcp_set_post_fields( $data, array_intersect_key( $args, [ 'title' => 1, 'content' => 1, 'excerpt' => 1, 'slug' => 1 ] ) );
     if ( isset( $args['content'] ) && ! empty( $args['allow_unfiltered_html'] ) ) {
         $data['post_content'] = $args['content'];
     }
     return $data;
+}
+
+/** The text columns that come from the source: those the agent supplied nothing for. */
+function cowboy_mcp_i18n_source_text( WP_Post $source, array $args ): array {
+    $data = [];
+    if ( ! isset( $args['title'] ) ) {
+        $data['post_title'] = $source->post_title;
+    }
+    if ( ! isset( $args['excerpt'] ) ) {
+        $data['post_excerpt'] = $source->post_excerpt;
+    }
+    if ( ! isset( $args['content'] ) ) {
+        $data['post_content']          = cowboy_mcp_i18n_swap_patterns( $source->post_content, cowboy_mcp_i18n_patterns( $source->post_content, $args['language'] )[0] );
+        $data['post_content_filtered'] = $source->post_content_filtered;
+    }
+    return $data;
+}
+
+/** A save filters every text, also what was copied. Put the source's text back as it is stored there. */
+function cowboy_mcp_i18n_copy_text( WP_Post $source, int $new, array $args ): void {
+    global $wpdb;
+    $written = Cowboy_MCP_Rollback::write_columns( $wpdb->posts, 'ID', $new, cowboy_mcp_i18n_source_text( $source, $args ) );
+    clean_post_cache( $new );
+    if ( ! $written ) {
+        throw new RuntimeException( 'The text of the source could not be written.' );
+    }
+}
+
+/**
+ * Terms for the taxonomies that have a default one. For an empty list WordPress would add the default term, in the
+ * source's language, and Polylang would create a translation of it. It skips an id that does not exist.
+ */
+function cowboy_mcp_i18n_default_terms( string $post_type, array $terms = [] ): array {
+    $input = [];
+    foreach ( get_object_taxonomies( $post_type, 'objects' ) as $taxonomy => $object ) {
+        if ( ! empty( $object->default_term ) ) {
+            $input[ $taxonomy ] = ( $terms[ $taxonomy ] ?? [] ) ?: [ -1 ];
+        }
+    }
+    return $input;
 }
 
 /** Custom fields, layout, terms, SEO and sticky flag of a new translation. */
@@ -489,10 +598,9 @@ function cowboy_mcp_i18n_fill_post( WP_Post $source, int $new, array $args ): vo
         Cowboy_MCP_Polylang::redetach();
     }
 
-    // ACF finds a value's field through a hidden "_name" => "field_…" beside it.
     $references = array_filter(
-        array_keys( get_post_meta( $source->ID ) ),
-        static fn( $key ) => str_starts_with( (string) $key, '_' ) && metadata_exists( 'post', $new, substr( $key, 1 ) ) && str_starts_with( (string) maybe_serialize( get_post_meta( $source->ID, $key, true ) ), 'field_' )
+        array_map( 'strval', array_keys( get_post_meta( $source->ID ) ) ),
+        static fn( $key ) => cowboy_mcp_i18n_is_field_reference( $source->ID, $key ) && metadata_exists( 'post', $new, substr( $key, 1 ) )
     );
     // Elementor trusts a layout by who saved it last, and has just noted the current user.
     cowboy_mcp_i18n_copy_meta( $source->ID, $new, array_merge( $references, $layout, [ '_elementor_data_last_editor' ] ) );
@@ -530,26 +638,40 @@ function cowboy_mcp_i18n_copy_meta( int $from, int $to, array $keys ): void {
     }
 }
 
-/** Take back a translation that could not be finished, and its place in the group. */
-function cowboy_mcp_i18n_remove_failed( int $source_id, int $new, string $lang, string $reason ): WP_Error {
-    $left = '';
-    if ( $new ) {
-        try {
-            // Polylang's own clean-up misses a post that is named in the group but not attached to it yet.
-            foreach ( cowboy_mcp_i18n_must( wp_get_object_terms( $source_id, 'post_translations' ) ) as $term ) {
-                $members = is_serialized( $term->description ) ? unserialize( $term->description, [ 'allowed_classes' => false ] ) : []; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Polylang's own format
-                if ( is_array( $members ) && (int) ( $members[ $lang ] ?? 0 ) === $new ) {
-                    unset( $members[ $lang ] );
-                    wp_update_term( $term->term_id, 'post_translations', [ 'description' => maybe_serialize( $members ) ] );
-                }
-            }
-            wp_delete_post( $new, true );
-        } catch ( \Throwable $e ) {
-            $reason .= ' ' . $e->getMessage();
+/**
+ * Take back a translation that could not be finished, and its place in the group. $new is 0 when the save itself
+ * failed; then only a row that is ours beyond doubt is deleted.
+ *
+ * @param ?callable $marked Returns the ids of the marked rows and how many saves carried our data.
+ * @return string What may be left, as a sentence for the error. Empty when nothing is.
+ */
+function cowboy_mcp_i18n_take_back( int $source_id, int $new, string $lang, ?callable $marked = null ): string {
+    $problem = '';
+    try {
+        [ $ids, $saves ] = $marked ? $marked() : [ [], 0 ];
+        if ( ! $new && $ids && ( $saves > 1 || count( $ids ) > 1 ) ) {
+            return ' Another plugin saved a copy of the new post, and it is not certain which one is the unfinished translation, so nothing was deleted. Check post ' . implode( ', ', $ids ) . '.';
         }
-        $left = get_post( $new ) ? " The unfinished post {$new} could not be removed: delete it." : ' Nothing was left behind.';
+        $new = $new ?: ( $ids[0] ?? 0 );
+        if ( ! $new ) {
+            return '';
+        }
+        // Polylang's own clean-up misses a post that is named in the group but not attached to it yet.
+        foreach ( cowboy_mcp_i18n_must( wp_get_object_terms( $source_id, 'post_translations' ) ) as $term ) {
+            $members = is_serialized( $term->description ) ? unserialize( $term->description, [ 'allowed_classes' => false ] ) : []; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Polylang's own format
+            if ( is_array( $members ) && (int) ( $members[ $lang ] ?? 0 ) === $new ) {
+                unset( $members[ $lang ] );
+                wp_update_term( $term->term_id, 'post_translations', [ 'description' => maybe_serialize( $members ) ] );
+            }
+        }
+        wp_delete_post( $new, true );
+    } catch ( \Throwable $e ) {
+        $problem = ' ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES );
     }
-    return new WP_Error( 'create_failed', "The translation was not created: {$reason}{$left}" );
+    if ( ! $new ) {
+        return "{$problem} An unfinished draft may be left: check the newest drafts.";
+    }
+    return get_post( $new ) ? "{$problem} The unfinished post {$new} could not be removed: delete it." : '';
 }
 
 /** What is left to do, in plain sentences. */
@@ -576,8 +698,20 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, array $args, array $copied
     if ( isset( $open['patterns_to_replace'] ) ) {
         $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id with wp_edit_blocks.';
     }
-    if ( 'future' === $source->post_status ) {
-        $steps[] = "The source is scheduled for {$source->post_date}. The translation has no publish date yet.";
+    if ( isset( $open['hidden_fields_left_out'] ) ) {
+        $steps[] = 'The hidden custom fields in hidden_fields_left_out were not copied. The owner should check them before the translation is published: a plugin may use one to restrict who can see the page.';
+    }
+    $stand_in = cowboy_mcp_i18n_terms_for( $source, $args['language'] )[2];
+    $synced   = cowboy_mcp_i18n_synced();
+    if ( $stand_in ) {
+        $steps[] = 'No term of the source has a translation in ' . implode( ', ', $stand_in ) . ', so the translation has the default term there.'
+            . ( in_array( COWBOY_MCP_I18N_SYNC_WORDS['taxonomies'], $synced, true ) ? ' Editing the translation adds the default term to the source as well.' : '' );
+    }
+    if ( $synced ) {
+        $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. Editing this translation changes them on the source and its other translations too, even on published ones.';
+    }
+    if ( cowboy_mcp_i18n_has_date( $source ) && strtotime( $source->post_date_gmt . ' UTC' ) > time() ) {
+        $steps[] = "The source's publish date, {$source->post_date} (site time), is in the future, and the translation has the same one: when the owner publishes it, WordPress schedules it for that moment.";
     }
     if ( 'private' === $source->post_status ) {
         $steps[] = 'The source is private: publishing this translation would make its text public.';

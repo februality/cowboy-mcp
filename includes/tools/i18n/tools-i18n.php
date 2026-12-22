@@ -56,7 +56,7 @@ return [
         ),
         Cowboy_MCP_Tools::tool(
             'wp_i18n_create_translation',
-            '[Multilingual] Create the translation of a post, page or other translated content: a new post in the given language, linked to the source, that starts as a copy of it. Carried over: custom fields, page template, featured image, post format, password, the layout of Elementor, Beaver Builder and SiteOrigin pages, SEO fields except the canonical URL and the cornerstone flag, and the categories and tags that have a translation in that language (the others are listed in untranslated_terms). The content, fields, terms and status of the source do not change. Pass title, content, excerpt and seo to write the translated text at once; what you leave out is copied from the source, to be translated afterwards (see next_steps in the result). Create drafts and let the owner review them. Undoable with wp_undo_change.',
+            '[Multilingual] Create the translation of a post, page or other translated content: a new post in the given language, linked to the source, that starts as a copy of it. Carried over: publish date (a scheduled one too), page template, featured image, post format, password, custom fields (hidden ones only where Polylang or a plugin asks for it, the others are listed in hidden_fields_left_out), the layout of Elementor, Beaver Builder and SiteOrigin pages, SEO fields except the canonical URL and the cornerstone flag, and the categories and tags that have a translation in that language (the others are listed in untranslated_terms). The content, fields, terms and status of the source do not change. Pass title, content, excerpt and seo to write the translated text at once; what you leave out is copied from the source, to be translated afterwards (see next_steps in the result). Create drafts and let the owner review them. Undoable with wp_undo_change.',
             [
                 'object_type'           => [ 'type' => 'string', 'description' => 'post (any post type, pages too)', 'enum' => [ 'post' ], 'required' => true ],
                 'source_id'             => [ 'type' => 'integer', 'description' => 'ID of the post to translate', 'required' => true ],
@@ -98,7 +98,7 @@ return [
                     'published_count' => (int) pll_count_posts( $language->slug, [ 'post_type' => $types ] ),
                 ];
             }
-            $synced = array_map( static fn( $key ) => COWBOY_MCP_I18N_SYNC_WORDS[ $key ] ?? $key, array_values( (array) PLL()->options['sync'] ) );
+            $synced = cowboy_mcp_i18n_synced();
             return [
                 'languages'                   => $languages,
                 'default_language'            => (string) pll_default_language(),
