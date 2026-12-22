@@ -110,6 +110,7 @@ class Cowboy_MCP_Tools {
         'wp_redirects_update'    => 'cowboy_mcp_redirects_check_update',
         'wp_redirects_delete'    => 'cowboy_mcp_redirects_check_delete',
         'wp_cache_flush'         => 'cowboy_mcp_cache_check_flush_args',
+        'wp_sitekit_search_performance' => 'cowboy_mcp_sitekit_check_search',
     ];
 
     /** Map from domain file path to category name. */

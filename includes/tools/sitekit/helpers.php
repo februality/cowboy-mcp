@@ -7,6 +7,16 @@ const COWBOY_MCP_SITEKIT_DATA = [ 'search-console' => 'searchanalytics', 'analyt
 /** The status routes Cowboy reads. */
 const COWBOY_MCP_SITEKIT_STATUS_ROUTES = [ 'core/site/data/connection', 'core/user/data/authentication', 'core/modules/data/list' ];
 
+/** Search Console dimensions an agent may group by, and the columns it may sort by. */
+const COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS = [ 'query', 'page', 'country', 'device', 'date' ];
+const COWBOY_MCP_SITEKIT_SEARCH_SORT       = [ 'clicks', 'impressions', 'ctr', 'position' ];
+
+/** Named date ranges, in days, ending yesterday. */
+const COWBOY_MCP_SITEKIT_PERIODS = [ 'last-7-days' => 7, 'last-28-days' => 28, 'last-90-days' => 90 ];
+
+/** Rows asked of Search Console (Site Kit's own default). It returns the top ones by clicks. */
+const COWBOY_MCP_SITEKIT_SEARCH_ROWS = 1000;
+
 /** Module names as Google writes them. */
 const COWBOY_MCP_SITEKIT_NAMES = [ 'search-console' => 'Search Console', 'analytics-4' => 'Google Analytics', 'pagespeed-insights' => 'PageSpeed Insights' ];
 
@@ -229,4 +239,191 @@ function cowboy_mcp_sitekit_error( WP_Error|WP_REST_Response $e, string $module 
 		};
 	}
 	return new WP_Error( 'sitekit_error', trim( cowboy_mcp_sitekit_clean_message( $message ) . ' ' . $hint ) );
+}
+
+/** A YYYY-MM-DD string that is a real day, or null. */
+function cowboy_mcp_sitekit_date( mixed $value ): ?string {
+	$date = is_string( $value ) ? DateTimeImmutable::createFromFormat( '!Y-m-d', $value ) : false;
+	return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+}
+
+/**
+ * The date range a report covers: `period`, or `start_date` with `end_date`. Days are the site's own,
+ * and a period counts them as Site Kit does (Core/Util/Date.php): N days ending yesterday.
+ *
+ * @return array|WP_Error $args with `_start` and `_end`.
+ */
+function cowboy_mcp_sitekit_check_range( array $args ): array|WP_Error {
+	$yesterday = current_datetime()->modify( '-1 day' );
+	$latest    = $yesterday->format( 'Y-m-d' );
+
+	if ( ! isset( $args['start_date'] ) && ! isset( $args['end_date'] ) ) {
+		$period = $args['period'] ?? 'last-28-days';
+		if ( ! is_string( $period ) || ! isset( COWBOY_MCP_SITEKIT_PERIODS[ $period ] ) ) {
+			return new WP_Error( 'invalid_params', 'Unknown period. Allowed: ' . implode( ', ', array_keys( COWBOY_MCP_SITEKIT_PERIODS ) ) . '.' );
+		}
+		$args['_start'] = $yesterday->modify( '-' . ( COWBOY_MCP_SITEKIT_PERIODS[ $period ] - 1 ) . ' days' )->format( 'Y-m-d' );
+		$args['_end']   = $latest;
+		return $args;
+	}
+
+	if ( isset( $args['period'] ) ) {
+		return new WP_Error( 'invalid_params', 'Give period, or start_date and end_date, not both.' );
+	}
+	if ( ! isset( $args['start_date'], $args['end_date'] ) ) {
+		return new WP_Error( 'invalid_params', 'Give both start_date and end_date.' );
+	}
+	$start = cowboy_mcp_sitekit_date( $args['start_date'] );
+	$end   = cowboy_mcp_sitekit_date( $args['end_date'] );
+	if ( null === $start || null === $end ) {
+		return new WP_Error( 'invalid_params', 'start_date and end_date must be dates written YYYY-MM-DD.' );
+	}
+	if ( $start > $end ) {
+		return new WP_Error( 'invalid_params', 'start_date must not be after end_date.' );
+	}
+	if ( $end > $latest ) {
+		return new WP_Error( 'invalid_params', "end_date can be no later than yesterday ({$latest})." );
+	}
+	if ( $start < ( new DateTimeImmutable( $end ) )->modify( '-16 months' )->format( 'Y-m-d' ) ) {
+		return new WP_Error( 'invalid_params', 'The range can be 16 months at most.' );
+	}
+	$args['_start'] = $start;
+	$args['_end']   = $end;
+	return $args;
+}
+
+/**
+ * The one page a report is about, if any: `url` (an address of this site) or `post_id` (published).
+ *
+ * @return array|WP_Error $args with `_url` when a page was named.
+ */
+function cowboy_mcp_sitekit_check_page( array $args ): array|WP_Error {
+	unset( $args['_url'] );
+	if ( isset( $args['url'], $args['post_id'] ) ) {
+		return new WP_Error( 'invalid_params', 'Give url or post_id, not both.' );
+	}
+	if ( isset( $args['url'] ) ) {
+		$url = cowboy_mcp_own_site_url( is_string( $args['url'] ) ? trim( $args['url'] ) : '' );
+		if ( is_wp_error( $url ) ) {
+			return $url;
+		}
+		$args['_url'] = $url;
+	} elseif ( isset( $args['post_id'] ) ) {
+		$id = is_bool( $args['post_id'] ) ? false : filter_var( $args['post_id'], FILTER_VALIDATE_INT );
+		if ( false === $id || $id <= 0 ) {
+			return new WP_Error( 'invalid_params', 'post_id must be a positive whole number.' );
+		}
+		$post = get_post( $id );
+		if ( ! $post ) {
+			return new WP_Error( 'not_found', "Post #{$id} not found." );
+		}
+		if ( 'publish' !== get_post_status( $post ) || ! is_post_publicly_viewable( $post ) ) {
+			return new WP_Error( 'invalid_params', "Post #{$id} is not published on a public address, so Google has no data for it." );
+		}
+		$args['_url'] = (string) get_permalink( $post );
+	}
+	return $args;
+}
+
+/** PRE_DISPATCH for wp_sitekit_search_performance; the handler runs it again. */
+function cowboy_mcp_sitekit_check_search( array $args ): array|WP_Error {
+	$args = cowboy_mcp_sitekit_check_range( $args );
+	$args = is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_check_page( $args );
+	if ( is_wp_error( $args ) ) {
+		return $args;
+	}
+
+	$allowed    = 'Allowed: ' . implode( ', ', COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS ) . '.';
+	$dimensions = (array) ( $args['dimensions'] ?? [] );
+	foreach ( $dimensions as $dimension ) {
+		if ( ! in_array( $dimension, COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS, true ) ) {
+			return new WP_Error( 'invalid_params', "Unknown dimension. {$allowed}" );
+		}
+	}
+	$args['dimensions'] = $dimensions ? array_values( array_unique( $dimensions ) ) : [ 'query' ];
+
+	$args['sort_by'] ??= 'clicks';
+	if ( ! in_array( $args['sort_by'], COWBOY_MCP_SITEKIT_SEARCH_SORT, true ) ) {
+		return new WP_Error( 'invalid_params', 'Unknown sort_by. Allowed: ' . implode( ', ', COWBOY_MCP_SITEKIT_SEARCH_SORT ) . '.' );
+	}
+
+	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
+	if ( false === $limit ) {
+		return new WP_Error( 'invalid_params', 'limit must be a whole number.' );
+	}
+	$args['limit'] = min( COWBOY_MCP_SITEKIT_SEARCH_ROWS, max( 1, $limit ) );
+
+	$floor = filter_var( $args['min_impressions'] ?? 0, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 0 ] ] );
+	if ( false === $floor ) {
+		return new WP_Error( 'invalid_params', 'min_impressions must be a whole number, 0 or more.' );
+	}
+	$args['min_impressions'] = $floor;
+	return $args;
+}
+
+/**
+ * Search Console clicks, impressions, CTR and position. Site Kit is asked for every row it gives, then
+ * the floor, the sort and the limit are applied here: a small limit passed on would keep the rows with
+ * the most clicks, and lose the ones seen often and clicked rarely.
+ *
+ * @param array $a Arguments as cowboy_mcp_sitekit_check_search() returns them.
+ */
+function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
+	$params = [
+		'startDate'  => $a['_start'],
+		'endDate'    => $a['_end'],
+		'dimensions' => $a['dimensions'],
+		'limit'      => COWBOY_MCP_SITEKIT_SEARCH_ROWS,
+	];
+	if ( isset( $a['_url'] ) ) {
+		$params['url'] = $a['_url'];
+	}
+	$data = cowboy_mcp_sitekit_get( 'search-console', 'searchanalytics', $params );
+	if ( is_wp_error( $data ) ) {
+		return $data;
+	}
+
+	$mask = Cowboy_MCP_Privacy::enabled();
+	$rows = [];
+	foreach ( $data as $found ) {
+		$row = array_combine( $a['dimensions'], (array) ( $found['keys'] ?? [] ) );
+		if ( $mask && isset( $row['query'] ) ) {
+			$row['query'] = Cowboy_MCP_Privacy::mask_text( $row['query'] );
+		}
+		$rows[] = $row + [
+			'clicks'      => (int) ( $found['clicks'] ?? 0 ),
+			'impressions' => (int) ( $found['impressions'] ?? 0 ),
+			'ctr'         => round( (float) ( $found['ctr'] ?? 0 ), 4 ),
+			'position'    => round( (float) ( $found['position'] ?? 0 ), 1 ),
+		];
+	}
+	$scanned = count( $rows );
+	$rows    = array_values( array_filter( $rows, static fn( array $row ): bool => $row['impressions'] >= $a['min_impressions'] ) );
+	// Highest first, except position, where 1 is the top of the results. Ties keep Google's order.
+	$column    = $a['sort_by'];
+	$direction = 'position' === $column ? 1 : -1;
+	usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $column ] <=> $y[ $column ] ) );
+	$truncated = count( $rows ) > $a['limit'] || $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
+	$rows      = array_slice( $rows, 0, $a['limit'] );
+
+	$result = [
+		'start_date' => $a['_start'],
+		'end_date'   => $a['_end'],
+		'dimensions' => $a['dimensions'],
+	];
+	if ( isset( $a['_url'] ) ) {
+		$result['url'] = $a['_url'];
+	}
+	$result += [
+		'rows'         => $rows,
+		'row_count'    => count( $rows ),
+		'scanned_rows' => $scanned,
+		'truncated'    => $truncated,
+	];
+	if ( ! $rows ) {
+		$result['note'] = $scanned
+			? "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$scanned} rows Search Console returned."
+			: 'No Search Console data for these dates and filters. Google publishes it two to three days late, so try an earlier or longer range.';
+	}
+	return $result;
 }

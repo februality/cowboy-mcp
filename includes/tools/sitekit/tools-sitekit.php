@@ -22,6 +22,22 @@ return [
 			[],
 			[ 'title' => 'Site Kit Status' ] + $cowboy_mcp_sitekit_ro
 		),
+		Cowboy_MCP_Tools::tool(
+			'wp_sitekit_search_performance',
+			"[Site Kit] Search Console clicks, impressions, CTR (0 to 1) and average position for this site or one page, through the Site Kit plugin. To find titles and descriptions worth rewriting: dimensions [\"page\",\"query\"], sort_by \"impressions\", min_impressions 100, then take the rows with a low ctr and improve those pages with wp_seo_update_meta. Sorting, min_impressions and limit are applied to up to 1,000 rows that Google returns, its top ones by clicks; truncated is true when more rows matched than were returned, or Google cut its own list at 1,000. Google's data lags two to three days. Read-only. If it fails for lack of access, wp_sitekit_status says what to do.",
+			[
+				'period'          => [ 'type' => 'string', 'description' => 'Days ending yesterday (default last-28-days). Or give start_date and end_date', 'enum' => array_keys( COWBOY_MCP_SITEKIT_PERIODS ) ],
+				'start_date'      => [ 'type' => 'string', 'description' => 'First day, YYYY-MM-DD (with end_date; at most 16 months)' ],
+				'end_date'        => [ 'type' => 'string', 'description' => 'Last day, YYYY-MM-DD, no later than yesterday' ],
+				'dimensions'      => [ 'type' => 'array', 'description' => 'What each row is grouped by (default ["query"])', 'items' => [ 'type' => 'string', 'enum' => COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS ] ],
+				'url'             => [ 'type' => 'string', 'description' => 'Only this page: a full address on this site' ],
+				'post_id'         => [ 'type' => 'integer', 'description' => 'Only this published post or page (instead of url)' ],
+				'limit'           => [ 'type' => 'integer', 'description' => 'Rows to return (default 50)', 'minimum' => 1, 'maximum' => COWBOY_MCP_SITEKIT_SEARCH_ROWS ],
+				'sort_by'         => [ 'type' => 'string', 'description' => 'Default clicks. position sorts best (lowest) first, the others highest first', 'enum' => COWBOY_MCP_SITEKIT_SEARCH_SORT ],
+				'min_impressions' => [ 'type' => 'integer', 'description' => 'Leave out rows seen fewer times than this (default 0)', 'minimum' => 0 ],
+			],
+			[ 'title' => 'Search Console Performance' ] + $cowboy_mcp_sitekit_ro
+		),
 	],
 
 	'handlers' => [
@@ -75,6 +91,10 @@ return [
 				$status['note'] = implode( ' ', $notes );
 			}
 			return $status;
+		},
+		'wp_sitekit_search_performance' => static function ( array $args ): array|WP_Error {
+			$args = cowboy_mcp_sitekit_check_search( $args ); // Also run by PRE_DISPATCH; repeated for direct callers.
+			return is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_search( $args );
 		},
 	],
 ];

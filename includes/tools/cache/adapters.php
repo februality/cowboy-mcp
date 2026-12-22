@@ -740,6 +740,47 @@ function cowboy_mcp_cache_url_is_this_site( string $path, string $domain ): bool
 }
 
 /**
+ * A full address of this site in one spelling (this site's scheme, host and port, no repeated slashes or
+ * fragment), or a refusal. Also used by the Site Kit tools.
+ */
+function cowboy_mcp_own_site_url( string $url ): string|WP_Error {
+    $parts  = wp_parse_url( $url );
+    $home   = wp_parse_url( home_url() );
+    $scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+    $host   = strtolower( (string) ( $parts['host'] ?? '' ) );
+    $own    = strtolower( (string) ( $home['host'] ?? '' ) );
+    $origin = $own . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
+    // Same host AND port: purge plugins send requests to this address (Varnish, Nginx Helper).
+    if ( ! is_array( $parts ) || ! in_array( $scheme, [ 'http', 'https' ], true ) || '' === $host || $host !== $own
+        || isset( $parts['user'] ) || isset( $parts['pass'] )
+        || cowboy_mcp_cache_explicit_port( $parts ) !== cowboy_mcp_cache_explicit_port( (array) $home ) ) {
+        return new WP_Error( 'invalid_params', "url must be a full http(s) address on this site ({$origin})." );
+    }
+    // Some plugins map the path straight onto their cache folder and delete what they find there
+    // (SiteGround's file cache followed "../" out of it); WP Fastest Cache dies on "..". Decode until stable.
+    $plain = $url;
+    for ( $i = 0; $i < 5 && rawurldecode( $plain ) !== $plain; $i++ ) {
+        $plain = rawurldecode( $plain );
+    }
+    // "." segments too: cache plugins resolve them on disk, so /./ is the home page's folder (every
+    // cached page below it) and /./sub1/ another site's.
+    $plain_path = (string) wp_parse_url( $plain, PHP_URL_PATH );
+    if ( rawurldecode( $plain ) !== $plain || str_contains( $plain, '..' ) || preg_match( '#(?:^|/)\.(?:/|$)#', $plain_path ) || false !== stripos( (string) ( $parts['path'] ?? '' ), '%2f' ) || preg_match( '/[\\\\*\x00-\x1f\x7f]/', $plain ) || str_contains( strtolower( $plain ), 'vhp-regex' ) ) {
+        return new WP_Error( 'invalid_params', 'url must be a plain page address: no "." or ".." segments, encoded slashes, backslashes, wildcards, control characters, purge modifiers or repeated %-encoding.' );
+    }
+    // One spelling per address: this site's own scheme, host and port (plugins compare the address
+    // with home_url() and map the rest onto cache folders), repeated slashes collapsed, no fragment.
+    $path = preg_replace( '#/{2,}#', '/', (string) ( $parts['path'] ?? '' ) );
+    $path = '' === $path ? '/' : $path;
+    if ( ! cowboy_mcp_cache_url_is_this_site( $path, $origin )
+        || ! cowboy_mcp_cache_url_is_this_site( (string) preg_replace( '#/{2,}#', '/', $plain_path ), $origin ) ) {
+        return new WP_Error( 'invalid_params', 'url must be an address of this site (' . home_url( '/' ) . '), not another site on the same domain.' );
+    }
+    return $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' )
+        . $path . ( isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '' );
+}
+
+/**
  * PRE_DISPATCH for wp_cache_flush: validates scope, post_id and url, so dry runs refuse what the handler refuses.
  */
 function cowboy_mcp_cache_check_flush_args( array $args ): array|WP_Error {
@@ -764,40 +805,11 @@ function cowboy_mcp_cache_check_flush_args( array $args ): array|WP_Error {
         if ( '' === $url ) {
             return new WP_Error( 'invalid_params', 'url is required when scope is "url".' );
         }
-        $parts  = wp_parse_url( $url );
-        $home   = wp_parse_url( home_url() );
-        $scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
-        $host   = strtolower( (string) ( $parts['host'] ?? '' ) );
-        $own    = strtolower( (string) ( $home['host'] ?? '' ) );
-        $origin = $own . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
-        // Same host AND port: purge plugins send requests to this address (Varnish, Nginx Helper).
-        if ( ! is_array( $parts ) || ! in_array( $scheme, [ 'http', 'https' ], true ) || '' === $host || $host !== $own
-            || isset( $parts['user'] ) || isset( $parts['pass'] )
-            || cowboy_mcp_cache_explicit_port( $parts ) !== cowboy_mcp_cache_explicit_port( (array) $home ) ) {
-            return new WP_Error( 'invalid_params', "url must be a full http(s) address on this site ({$origin})." );
+        $url = cowboy_mcp_own_site_url( $url );
+        if ( is_wp_error( $url ) ) {
+            return $url;
         }
-        // Some plugins map the path straight onto their cache folder and delete what they find there
-        // (SiteGround's file cache followed "../" out of it); WP Fastest Cache dies on "..". Decode until stable.
-        $plain = $url;
-        for ( $i = 0; $i < 5 && rawurldecode( $plain ) !== $plain; $i++ ) {
-            $plain = rawurldecode( $plain );
-        }
-        // "." segments too: cache plugins resolve them on disk, so /./ is the home page's folder (every
-        // cached page below it) and /./sub1/ another site's.
-        $plain_path = (string) wp_parse_url( $plain, PHP_URL_PATH );
-        if ( rawurldecode( $plain ) !== $plain || str_contains( $plain, '..' ) || preg_match( '#(?:^|/)\.(?:/|$)#', $plain_path ) || false !== stripos( (string) ( $parts['path'] ?? '' ), '%2f' ) || preg_match( '/[\\\\*\x00-\x1f\x7f]/', $plain ) || str_contains( strtolower( $plain ), 'vhp-regex' ) ) {
-            return new WP_Error( 'invalid_params', 'url must be a plain page address: no "." or ".." segments, encoded slashes, backslashes, wildcards, control characters, purge modifiers or repeated %-encoding.' );
-        }
-        // One spelling per address: this site's own scheme, host and port (plugins compare the address
-        // with home_url() and map the rest onto cache folders), repeated slashes collapsed, no fragment.
-        $path = preg_replace( '#/{2,}#', '/', (string) ( $parts['path'] ?? '' ) );
-        $path = '' === $path ? '/' : $path;
-        if ( ! cowboy_mcp_cache_url_is_this_site( $path, $origin )
-            || ! cowboy_mcp_cache_url_is_this_site( (string) preg_replace( '#/{2,}#', '/', $plain_path ), $origin ) ) {
-            return new WP_Error( 'invalid_params', 'url must be an address of this site (' . home_url( '/' ) . '), not another site on the same domain.' );
-        }
-        $args['url'] = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' )
-            . $path . ( isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '' );
+        $args['url'] = $url;
     }
     return $args;
 }
