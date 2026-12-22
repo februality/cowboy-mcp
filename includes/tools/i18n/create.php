@@ -579,7 +579,8 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
         if ( is_wp_error( $changed ) ) {
             return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang ) );
         }
-        Cowboy_MCP_Polylang::drop_strays( 'post', $source->ID );
+        Cowboy_MCP_Polylang::own_group( 'post', $source->ID );
+        Cowboy_MCP_Polylang::free_duplicates( 'post', [ $source->ID ] );
         pll_save_post_translations( [ $lang => $new ] + Cowboy_MCP_Polylang::members( 'post', $source->ID ) );
         if ( Cowboy_MCP_Polylang::language( 'post', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'post', $source->ID )[ $lang ] ?? 0 ) !== $new ) {
             throw new RuntimeException( 'Polylang did not link it to the source.' );

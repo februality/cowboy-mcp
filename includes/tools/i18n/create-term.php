@@ -255,7 +255,8 @@ function cowboy_mcp_i18n_create_term( array $args ): array|WP_Error {
         // The source's group first: Polylang keeps the group of the first member and drops the others, and a new term
         // has one of its own already.
         // An id the group still has for this language names a term that is gone (check_source lets nothing else by).
-        Cowboy_MCP_Polylang::drop_strays( 'term', $source->term_id );
+        Cowboy_MCP_Polylang::own_group( 'term', $source->term_id );
+        Cowboy_MCP_Polylang::free_duplicates( 'term', [ $source->term_id ] );
         pll_save_term_translations( array_diff_key( Cowboy_MCP_Polylang::members( 'term', $source->term_id ), [ $lang => 1 ] ) + [ $lang => $new ] );
         if ( Cowboy_MCP_Polylang::language( 'term', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'term', $source->term_id )[ $lang ] ?? 0 ) !== $new ) {
             throw new RuntimeException( 'Polylang did not link it to the source.' );

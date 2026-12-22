@@ -140,7 +140,7 @@ class Cowboy_MCP_Polylang {
 				continue;
 			}
 			$group[ $lang ] = $id;
-			self::drop_strays( $kind, $member );
+			self::own_group( $kind, $member );
 			'term' === $kind ? pll_save_term_translations( $group ) : pll_save_post_translations( $group );
 			break;
 		}
@@ -150,7 +150,8 @@ class Cowboy_MCP_Polylang {
 	/**
 	 * Each object's language, and its group as stored: language => id, sorted, and empty for an object on its own. Left
 	 * out are members that no longer exist and those that are not attached to this group: Polylang before 3.8 leaves such
-	 * entries behind. An object can carry the group of others that does not name it (a duplicate).
+	 * entries behind. An object can carry the group of others that does not name it (a duplicate). With fewer than two
+	 * members left it is no group, for a duplicate either.
 	 *
 	 * @param int[] $ids
 	 * @return array{languages: array<int,?string>, groups: array<int,array<string,int>>}
@@ -162,7 +163,7 @@ class Cowboy_MCP_Polylang {
 			$group  = $exists ? array_filter( self::named( $kind, $id ), static fn( $member ) => self::exists( $kind, $member ) && self::row( $kind, $member ) === self::row( $kind, $id ) ) : [];
 			ksort( $group );
 			$links['languages'][ $id ] = $exists ? self::language( $kind, $id ) : null;
-			$links['groups'][ $id ]    = array_values( $group ) === [ $id ] ? [] : $group;
+			$links['groups'][ $id ]    = count( $group ) > 1 ? $group : [];
 		}
 		return $links;
 	}
@@ -211,10 +212,44 @@ class Cowboy_MCP_Polylang {
 		}
 	}
 
+	/** Make sure that the group Polylang saves next for this object is its own, and names only who is in it. */
+	public static function own_group( string $kind, int $id ): void {
+		if ( self::has_own_group( $kind, $id ) ) {
+			self::drop_strays( $kind, $id );
+		} else {
+			self::leave( $kind, $id );
+		}
+	}
+
+	/**
+	 * Detach duplicates from the groups of objects that are on their own. Otherwise the next link of such an object would
+	 * take them along. Not for an undo, where the group they were attached to can come back.
+	 *
+	 * @param int[] $ids
+	 */
+	public static function free_duplicates( string $kind, array $ids ): void {
+		foreach ( $ids as $id ) {
+			if ( self::has_own_group( $kind, $id ) && ! self::links( $kind, [ $id ] )['groups'][ $id ] ) {
+				$attached = array_map( 'intval', (array) get_objects_in_term( self::row( $kind, $id ), PLL()->model->$kind->get_tax_translations() ) );
+				foreach ( array_diff( $attached, self::named( $kind, $id ) ) as $duplicate ) {
+					self::leave( $kind, $duplicate );
+				}
+			}
+		}
+	}
+
+	/** Detach an object from a group that does not name it. The group stays as it is. */
+	private static function leave( string $kind, int $id ): void {
+		$model = PLL()->model->$kind;
+		wp_set_object_terms( $id, [], $model->get_tax_translations() );
+		if ( 'term' === $kind && self::exists( $kind, $id ) ) {
+			$model->save_translations( $id ); // Polylang gives every term a group, one of its own when nothing is linked.
+		}
+	}
+
 	/** Whether an object has a group that is its own, and not that of others which does not name it. */
 	private static function has_own_group( string $kind, int $id ): bool {
-		$group = self::links( $kind, [ $id ] )['groups'][ $id ];
-		return self::row( $kind, $id ) && ( ! $group || in_array( $id, $group, true ) );
+		return in_array( $id, self::named( $kind, $id ), true );
 	}
 
 	/** Everyone the group of an object names, language => id. */
@@ -244,7 +279,7 @@ class Cowboy_MCP_Polylang {
 			}
 			$group       = array_filter( $groups[ $id ] ?? [], static fn( $member ) => self::exists( $kind, (int) $member ) );
 			ksort( $group );
-			$want[ $id ] = array_values( $group ) === [ $id ] ? [] : $group;
+			$want[ $id ] = count( $group ) > 1 ? $group : [];
 		}
 
 		return self::without_sync( static function () use ( $kind, $languages, $want, $before ): bool|WP_Error {
@@ -298,10 +333,10 @@ class Cowboy_MCP_Polylang {
 				$save[ wp_json_encode( $groups[ $id ] ) ] = $groups[ $id ];
 			}
 		}
-		$stay = self::staying( $now, $languages, $groups, $save, $rows, $taxonomy );
+		$stay = self::staying( $kind, $now, $languages, $groups, $save, $rows );
 
 		foreach ( array_diff( $changed, $stay ) as $id ) {
-			if ( ! $now['groups'][ $id ] || in_array( $id, $now['groups'][ $id ], true ) ) {
+			if ( self::has_own_group( $kind, $id ) ) {
 				$model->delete_translation( $id );
 			} else {
 				wp_set_object_terms( $id, [], $taxonomy ); // The group does not name it, so it stays as it is.
@@ -352,13 +387,14 @@ class Cowboy_MCP_Polylang {
 	 * @param array<int,int>           $rows Object => the term that holds its group.
 	 * @return int[]
 	 */
-	private static function staying( array $now, array $languages, array $groups, array $save, array $rows, string $taxonomy ): array {
-		$bids = [];
+	private static function staying( string $kind, array $now, array $languages, array $groups, array $save, array $rows ): array {
+		$taxonomy = PLL()->model->$kind->get_tax_translations();
+		$bids     = [];
 		foreach ( $rows as $id => $row ) {
 			$lang  = $languages[ $id ];
 			$was   = $now['groups'][ $id ];
 			$named = ( $was[ $lang ] ?? 0 ) === $id;
-			if ( ! $row || null === $lang || $now['languages'][ $id ] !== $lang || ( $was && ! $named ) ) {
+			if ( ! self::has_own_group( $kind, $id ) || null === $lang || $now['languages'][ $id ] !== $lang || ( $was && ! $named ) ) {
 				continue;
 			}
 			$group = $groups[ $id ];

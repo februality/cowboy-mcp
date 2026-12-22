@@ -201,7 +201,7 @@ function cowboy_mcp_i18n_match_error( array $join, array $objects ): ?WP_Error {
 function cowboy_mcp_i18n_regroup( array $before, array $languages, array $moved, bool $leave = false, array $join = [] ): array {
     // Also frees one that carries a group without being in it.
     $groups = array_replace( $before['groups'], array_fill_keys( $moved, [] ) );
-    foreach ( $before['groups'] as $group ) {
+    foreach ( $before['groups'] as $owner => $group ) {
         if ( ! array_intersect( $group, $moved ) ) {
             continue;
         }
@@ -215,6 +215,9 @@ function cowboy_mcp_i18n_regroup( array $before, array $languages, array $moved,
         ksort( $rest );
         foreach ( $leave ? array_diff( $group, $moved ) : $group as $id ) {
             $groups[ $id ] = count( $rest ) > 1 && in_array( $id, $rest, true ) ? $rest : [];
+        }
+        if ( ! in_array( $owner, $group, true ) && ! in_array( $owner, $moved, true ) ) { // A duplicate stays attached.
+            $groups[ $owner ] = count( $rest ) > 1 ? $rest : [];
         }
     }
     return [ 'languages' => $languages, 'groups' => array_replace( $groups, array_fill_keys( $join, $join ) ) ];
@@ -288,7 +291,7 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
         if ( $was === $group && $before['languages'][ $id ] === $lang ) {
             continue;
         }
-        if ( $was && ! in_array( $id, $was, true ) ) {
+        if ( $was && ! in_array( $id, $was, true ) && ( ! $group || in_array( $id, $group, true ) ) ) {
             $steps[] = "Until now, {$kind} {$id} was attached to the translations of {$kind} " . reset( $was ) . ' without being one of them (a duplicate, probably).';
         }
         $address = $before['languages'][ $id ] === $lang ? null : cowboy_mcp_i18n_old_address( $kind, $id, $lang );
@@ -348,6 +351,7 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
         if ( $plan['after'] === $plan['before'] && ! $plan['strays'] ) {
             return $report;
         }
+        Cowboy_MCP_Polylang::free_duplicates( $plan['kind'], $plan['ids'] );
         $saved = cowboy_mcp_i18n_save_links( $plan['kind'], $plan['after'] );
         if ( is_wp_error( $saved ) ) {
             return $saved;

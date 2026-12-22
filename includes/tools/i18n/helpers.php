@@ -306,9 +306,10 @@ function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
             $groups[ (int) $row ] = array_map( 'intval', array_filter( (array) $stored, 'is_numeric' ) );
         }
     }
-    // Without those that are not attached to it, as Cowboy_MCP_Polylang::links() has it.
+    // Without those that are not attached to it, and only with two or more, as Cowboy_MCP_Polylang::links() has it.
     foreach ( $groups as $row => $group ) {
-        $groups[ $row ] = array_filter( $group, static fn( $id ) => ( $member[ $id ] ?? 0 ) === $row );
+        $group          = array_filter( $group, static fn( $id ) => ( $member[ $id ] ?? 0 ) === $row );
+        $groups[ $row ] = count( $group ) > 1 ? $group : [];
     }
     return [ $objects, $languages, $member, $groups ];
 }
