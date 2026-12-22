@@ -1,6 +1,16 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+/** The name, slug, description and parent a caller gave for a term, cleaned: wp_insert_term()'s keys. */
+function cowboy_mcp_term_fields( array $a ): array {
+    $fields = [];
+    if ( isset( $a['name'] ) )        $fields['name']        = sanitize_text_field( $a['name'] );
+    if ( isset( $a['slug'] ) )        $fields['slug']        = sanitize_title( $a['slug'] );
+    if ( isset( $a['description'] ) ) $fields['description'] = sanitize_text_field( $a['description'] );
+    if ( isset( $a['parent'] ) )      $fields['parent']      = (int) $a['parent'];
+    return $fields;
+}
+
 return [
     'tools' => [
         Cowboy_MCP_Tools::tool( 'wp_list_terms', '[Taxonomies] List taxonomy terms with filtering and pagination.', [
@@ -112,12 +122,11 @@ return [
                 return new WP_Error( 'invalid_params', "Taxonomy '{$taxonomy}' does not exist." );
             }
 
-            $term_args = [];
-            if ( isset( $a['slug'] ) )        $term_args['slug']        = sanitize_title( $a['slug'] );
-            if ( isset( $a['description'] ) ) $term_args['description'] = sanitize_text_field( $a['description'] );
-            if ( isset( $a['parent'] ) )      $term_args['parent']      = (int) $a['parent'];
+            $term_args = cowboy_mcp_term_fields( $a );
+            $name      = $term_args['name'] ?? '';
+            unset( $term_args['name'] );
 
-            $result = wp_insert_term( sanitize_text_field( $a['name'] ), $taxonomy, $term_args );
+            $result = wp_insert_term( $name, $taxonomy, $term_args );
             if ( is_wp_error( $result ) ) {
                 return $result;
             }
@@ -146,11 +155,7 @@ return [
                 return new WP_Error( 'not_found', "Term {$term_id} not found in taxonomy '{$taxonomy}'." );
             }
 
-            $term_args = [];
-            if ( isset( $a['name'] ) )        $term_args['name']        = sanitize_text_field( $a['name'] );
-            if ( isset( $a['slug'] ) )        $term_args['slug']        = sanitize_title( $a['slug'] );
-            if ( isset( $a['description'] ) ) $term_args['description'] = sanitize_text_field( $a['description'] );
-            if ( isset( $a['parent'] ) )      $term_args['parent']      = (int) $a['parent'];
+            $term_args = cowboy_mcp_term_fields( $a );
 
             if ( empty( $term_args ) ) {
                 return new WP_Error( 'invalid_params', 'No fields provided to update.' );

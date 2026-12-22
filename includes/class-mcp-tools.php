@@ -831,7 +831,9 @@ class Cowboy_MCP_Tools {
         // wp_i18n_create_translation: what would come along, and what has no translation yet.
         if ( $name === 'wp_i18n_create_translation' ) {
             $preview['plan']        = cowboy_mcp_i18n_create_plan( $filtered_args );
-            $preview['description'] = "Would create a \"{$preview['plan']['language']}\" translation of post #{$preview['plan']['source']['id']} (status {$preview['plan']['status']}), linked to it.";
+            [ 'language' => $lang, 'source' => [ 'id' => $source_id ] ] = $preview['plan'];
+            $of                     = isset( $preview['plan']['status'] ) ? "post #{$source_id} (status {$preview['plan']['status']})" : "term #{$source_id}";
+            $preview['description'] = "Would create a \"{$lang}\" translation of {$of}, linked to it.";
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
         if ( ( self::$tool_categories[ $name ] ?? '' ) === 'abilities' ) {

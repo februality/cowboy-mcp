@@ -1,14 +1,21 @@
 <?php
 /**
- * wp_i18n_create_translation: a post in another language, linked to its source, that starts as a copy of it.
+ * wp_i18n_create_translation: a post or term in another language, linked to its source, that starts as a copy of it.
+ * The checks, the lock and the clean-up here serve both; a term's own part is in create-term.php.
  *
- * Who copies what: Polylang copies the custom fields, page template, featured image, post format and terms, and
+ * Who copies what of a post: Polylang copies the custom fields, page template, featured image, post format and terms, and
  * whatever other plugins ask it to; this file adds ACF's field references, page builder layouts and the SEO fields
  * Polylang leaves out, and sets the terms itself. The source is usually live: everything runs with Polylang's sync
  * detached, and a step that fails removes the new post again.
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/** The optional arguments that exist for one kind only. */
+const COWBOY_MCP_I18N_KIND_ARGS = [
+    'post' => [ 'title', 'content', 'excerpt', 'seo', 'status', 'allow_unfiltered_html', 'confirm' ],
+    'term' => [ 'name', 'description', 'parent' ],
+];
 
 /** Post meta that holds a page builder's layout. */
 const COWBOY_MCP_I18N_BUILDER_META = [
@@ -74,39 +81,73 @@ function cowboy_mcp_i18n_has_date( WP_Post $source ): bool {
 
 /** PRE_DISPATCH check of wp_i18n_create_translation. Returns the arguments, source_id as an integer. */
 function cowboy_mcp_i18n_check_create( array $args ): array|WP_Error {
-    if ( 'post' !== $args['object_type'] ) {
-        return new WP_Error( 'invalid_params', 'object_type must be "post" (any post type, pages too).' );
-    }
-    $error = cowboy_mcp_i18n_language_error( $args['language'] );
+    $kind  = $args['object_type'];
+    $error = cowboy_mcp_i18n_kind_error( $kind )
+        ?? cowboy_mcp_i18n_kind_args_error( $kind, $args )
+        ?? cowboy_mcp_i18n_language_error( $args['language'] );
     if ( $error ) {
         return $error;
     }
-    $object = cowboy_mcp_i18n_resolve( 'post', $args['source_id'], 'source_id' );
+    return 'term' === $kind ? cowboy_mcp_i18n_check_term( $args ) : cowboy_mcp_i18n_check_post( $args );
+}
+
+/** An argument of the other kind would be ignored: refuse it. */
+function cowboy_mcp_i18n_kind_args_error( string $kind, array $args ): ?WP_Error {
+    $other = 'term' === $kind ? 'post' : 'term';
+    $named = array_filter( COWBOY_MCP_I18N_KIND_ARGS[ $other ], static fn( $key ) => isset( $args[ $key ] ) );
+    if ( ! $named ) {
+        return null;
+    }
+    $verb = count( $named ) > 1 ? 'apply' : 'applies';
+    return new WP_Error( 'invalid_params', implode( ', ', $named ) . " {$verb} only to {$other}s. Leave that out for a {$kind}." );
+}
+
+/**
+ * Whether the source can get a translation in this language.
+ *
+ * @return array{id: int, lang: string}|WP_Error The source's id and language.
+ */
+function cowboy_mcp_i18n_check_source( string $kind, array $args ): array|WP_Error {
+    $object = cowboy_mcp_i18n_resolve( $kind, $args['source_id'], 'source_id' );
     if ( is_wp_error( $object ) ) {
         return $object;
     }
     [ 'id' => $id, 'lang' => $own ] = $object;
-    $args['source_id'] = $id;
-    $lang              = $args['language'];
-    $source            = get_post( $id );
+    $lang                           = $args['language'];
+    $what                           = ucfirst( $kind );
 
-    if ( in_array( $source->post_status, [ 'trash', 'auto-draft' ], true ) ) {
-        return new WP_Error( 'invalid_source', 'trash' === $source->post_status ? "Post {$id} is in the trash. Restore it first." : "Post {$id} is an unsaved new post." );
+    $status = 'post' === $kind ? get_post( $id )->post_status : '';
+    if ( in_array( $status, [ 'trash', 'auto-draft' ], true ) ) {
+        return new WP_Error( 'invalid_source', 'trash' === $status ? "Post {$id} is in the trash. Restore it first." : "Post {$id} is an unsaved new post." );
     }
     if ( null === $own ) {
-        return new WP_Error( 'source_no_language', "Post {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
+        return new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
     }
-    $group = Cowboy_MCP_Polylang::group( 'post', $id );
+    $group = Cowboy_MCP_Polylang::group( $kind, $id );
     if ( ( $group[ $own ] ?? $id ) !== $id ) {
-        return new WP_Error( 'source_group_mismatch', "Post {$id} is attached to the translations of post {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (action unlink) first." );
+        return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (action unlink) first." );
     }
     if ( $own === $lang ) {
-        return new WP_Error( 'same_language', "Post {$id} is already in \"{$lang}\"." );
+        return new WP_Error( 'same_language', "{$what} {$id} is already in \"{$lang}\"." );
     }
-    $existing = isset( $group[ $lang ] ) ? get_post( $group[ $lang ] ) : null;
-    if ( $existing ) {
-        return new WP_Error( 'translation_exists', "Post {$id} already has a \"{$lang}\" translation: post {$existing->ID} (status {$existing->post_status})." . ( 'trash' === $existing->post_status ? ' Restore it from the trash, or delete it for good first.' : ' Edit that one.' ) );
+    $existing = (int) ( $group[ $lang ] ?? 0 );
+    $post     = $existing && 'post' === $kind ? get_post( $existing ) : null;
+    if ( $post ) {
+        return new WP_Error( 'translation_exists', "Post {$id} already has a \"{$lang}\" translation: post {$post->ID} (status {$post->post_status})." . ( 'trash' === $post->post_status ? ' Restore it from the trash, or delete it for good first.' : ' Edit that one.' ) );
     }
+    if ( 'term' === $kind && $existing && get_term( $existing ) instanceof WP_Term ) {
+        return new WP_Error( 'translation_exists', "Term {$id} already has a \"{$lang}\" translation: term {$existing}. Edit that one." );
+    }
+    return [ 'id' => $id, 'lang' => $own ];
+}
+
+function cowboy_mcp_i18n_check_post( array $args ): array|WP_Error {
+    $object = cowboy_mcp_i18n_check_source( 'post', $args );
+    if ( is_wp_error( $object ) ) {
+        return $object;
+    }
+    $args['source_id'] = $object['id'];
+    $source            = get_post( $object['id'] );
 
     foreach ( [ 'title', 'content', 'excerpt', 'slug' ] as $field ) {
         if ( isset( $args[ $field ] ) && ! is_string( $args[ $field ] ) ) {
@@ -366,6 +407,9 @@ function cowboy_mcp_i18n_open_items( WP_Post $source, array $args ): array {
 
 /** The dry-run plan. The arguments passed cowboy_mcp_i18n_check_create(). */
 function cowboy_mcp_i18n_create_plan( array $args ): array {
+    if ( 'term' === $args['object_type'] ) {
+        return cowboy_mcp_i18n_term_plan( $args );
+    }
     $source = get_post( $args['source_id'] );
     $hidden = cowboy_mcp_i18n_hidden_fields( $source );
     return [
@@ -383,30 +427,31 @@ function cowboy_mcp_i18n_create_plan( array $args ): array {
 
 /** Handler of wp_i18n_create_translation. */
 function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
-    return cowboy_mcp_i18n_locked( (int) $args['source_id'], static function () use ( $args ): array|WP_Error {
+    $kind = 'term' === $args['object_type'] ? 'term' : 'post';
+    return cowboy_mcp_i18n_locked( $kind, (int) $args['source_id'], static function () use ( $args, $kind ): array|WP_Error {
         $args = cowboy_mcp_i18n_check_create( $args );
-        return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => cowboy_mcp_i18n_create_post( $args ) );
+        return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => 'term' === $kind ? cowboy_mcp_i18n_create_term( $args ) : cowboy_mcp_i18n_create_post( $args ) );
     } );
 }
 
 /**
- * Run $fn while no other request changes the group of this post, reading the group as the database has it by then.
+ * Run $fn while no other request changes the group of this post or term, reading the group as the database has it by then.
  * Agents ask for several languages at once, and each call rewrites the whole group: the last one would drop the
  * translations the others had just added. Where the database has no such locks, $fn runs without one.
  */
-function cowboy_mcp_i18n_locked( int $id, callable $fn ): mixed {
+function cowboy_mcp_i18n_locked( string $kind, int $id, callable $fn ): mixed {
     global $wpdb;
-    $members = Cowboy_MCP_Polylang::group( 'post', $id );
-    $name    = '|' . $wpdb->posts . '|cowboy_mcp_i18n|' . ( $members ? min( $members ) : $id );
+    $members = Cowboy_MCP_Polylang::group( $kind, $id );
+    $name    = '|' . ( 'term' === $kind ? $wpdb->term_taxonomy : $wpdb->posts ) . '|cowboy_mcp_i18n|' . ( $members ? min( $members ) : $id );
     $quiet   = $wpdb->suppress_errors( true );
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- an advisory lock, not data
     $got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( SHA1( CONCAT( DATABASE(), %s ) ), %d )', $name, 20 ) );
     $wpdb->suppress_errors( $quiet );
     if ( '0' === (string) $got ) {
-        return new WP_Error( 'busy', "Another request is creating a translation of post {$id}. Try again in a moment." );
+        return new WP_Error( 'busy', "Another request is creating a translation of {$kind} {$id}. Try again in a moment." );
     }
     try {
-        cowboy_mcp_i18n_forget_group( $id );
+        cowboy_mcp_i18n_forget_group( $kind, $id );
         return $fn();
     } finally {
         if ( '1' === (string) $got ) {
@@ -416,13 +461,14 @@ function cowboy_mcp_i18n_locked( int $id, callable $fn ): mixed {
     }
 }
 
-/** Drop what is cached about a post's group, so that the next look reads what other requests saved. */
-function cowboy_mcp_i18n_forget_group( int $id ): void {
+/** Drop what is cached about a post's or term's group, so that the next look reads what other requests saved. */
+function cowboy_mcp_i18n_forget_group( string $kind, int $id ): void {
     wp_cache_set( 'last_changed', microtime(), 'terms' );
-    clean_object_term_cache( $id, (string) get_post_type( $id ) );
-    $groups = wp_get_object_terms( $id, 'post_translations', [ 'fields' => 'ids' ] );
+    // Polylang keeps a term's language and group as relationships of an object of type "term".
+    clean_object_term_cache( $id, 'term' === $kind ? 'term' : (string) get_post_type( $id ) );
+    $groups = wp_get_object_terms( $id, "{$kind}_translations", [ 'fields' => 'ids' ] );
     if ( $groups && ! is_wp_error( $groups ) ) {
-        clean_term_cache( $groups, 'post_translations', false );
+        clean_term_cache( $groups, "{$kind}_translations", false );
     }
 }
 
@@ -459,10 +505,10 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
         cowboy_mcp_i18n_copy_text( $source, $new, $args );
 
         // Someone may have linked another translation in wp-admin since the check.
-        cowboy_mcp_i18n_forget_group( $source->ID );
+        cowboy_mcp_i18n_forget_group( 'post', $source->ID );
         $changed = cowboy_mcp_i18n_check_create( $args );
         if ( is_wp_error( $changed ) ) {
-            return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( $source->ID, $new, $lang ) );
+            return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang ) );
         }
         pll_save_post_translations( [ $lang => $new ] + Cowboy_MCP_Polylang::group( 'post', $source->ID ) );
         if ( Cowboy_MCP_Polylang::language( 'post', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'post', $source->ID )[ $lang ] ?? 0 ) !== $new ) {
@@ -488,7 +534,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
             'copied'       => $copied,
         ] + $open + [ 'next_steps' => cowboy_mcp_i18n_next_steps( $source, $args, $copied, $open ) ];
     } catch ( \Throwable $e ) {
-        $left = cowboy_mcp_i18n_take_back( $source->ID, $new, $lang, static fn() => [ cowboy_mcp_i18n_unmark( $mark, $last ), $saves ] );
+        $left = cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang, static fn() => [ cowboy_mcp_i18n_unmark( $mark, $last ), $saves ] );
         return new WP_Error( 'create_failed', 'The translation was not created: ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ) . ( $left ?: ' Nothing was left behind.' ) );
     } finally {
         remove_filter( 'wp_insert_post_data', $count, PHP_INT_MIN );
@@ -654,36 +700,38 @@ function cowboy_mcp_i18n_copy_meta( int $from, int $to, array $keys ): void {
  * Take back a translation that could not be finished, and its place in the group. $new is 0 when the save itself
  * failed; then only a row that is ours beyond doubt is deleted.
  *
- * @param ?callable $marked Returns the ids of the marked rows and how many saves carried our data.
+ * @param ?callable $marked Returns the ids of the rows that are ours and how many saves carried our data.
  * @return string What may be left, as a sentence for the error. Empty when nothing is.
  */
-function cowboy_mcp_i18n_take_back( int $source_id, int $new, string $lang, ?callable $marked = null ): string {
+function cowboy_mcp_i18n_take_back( string $kind, int $source_id, int $new, string $lang, ?callable $marked = null ): string {
     $problem = '';
     try {
         [ $ids, $saves ] = $marked ? $marked() : [ [], 0 ];
         if ( ! $new && $ids && ( $saves > 1 || count( $ids ) > 1 ) ) {
-            return ' Another plugin saved a copy of the new post, and it is not certain which one is the unfinished translation, so nothing was deleted. Check post ' . implode( ', ', $ids ) . '.';
+            return " Another plugin saved a copy of the new {$kind}, and it is not certain which one is the unfinished translation, so nothing was deleted. Check {$kind} " . implode( ', ', $ids ) . '.';
         }
         $new = $new ?: ( $ids[0] ?? 0 );
         if ( ! $new ) {
             return '';
         }
-        // Polylang's own clean-up misses a post that is named in the group but not attached to it yet.
-        foreach ( cowboy_mcp_i18n_must( wp_get_object_terms( $source_id, 'post_translations' ) ) as $term ) {
+        // Polylang's own clean-up misses one that is named in the group but not attached to it yet.
+        $groups = "{$kind}_translations";
+        foreach ( cowboy_mcp_i18n_must( wp_get_object_terms( $source_id, $groups ) ) as $term ) {
             $members = is_serialized( $term->description ) ? unserialize( $term->description, [ 'allowed_classes' => false ] ) : []; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Polylang's own format
             if ( is_array( $members ) && (int) ( $members[ $lang ] ?? 0 ) === $new ) {
                 unset( $members[ $lang ] );
-                wp_update_term( $term->term_id, 'post_translations', [ 'description' => maybe_serialize( $members ) ] );
+                wp_update_term( $term->term_id, $groups, [ 'description' => maybe_serialize( $members ) ] );
             }
         }
-        wp_delete_post( $new, true );
+        'term' === $kind ? wp_delete_term( $new, get_term( $source_id )->taxonomy ) : wp_delete_post( $new, true );
     } catch ( \Throwable $e ) {
         $problem = ' ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES );
     }
     if ( ! $new ) {
-        return "{$problem} An unfinished draft may be left: check the newest drafts.";
+        return $problem . ( 'term' === $kind ? ' An unfinished term may be left: check the newest terms.' : ' An unfinished draft may be left: check the newest drafts.' );
     }
-    return get_post( $new ) ? "{$problem} The unfinished post {$new} could not be removed: delete it." : '';
+    $left = 'term' === $kind ? get_term( $new ) instanceof WP_Term : get_post( $new );
+    return $left ? "{$problem} The unfinished {$kind} {$new} could not be removed: delete it." : '';
 }
 
 /** What is left to do, in plain sentences. */

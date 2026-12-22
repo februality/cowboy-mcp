@@ -34,6 +34,10 @@ function cowboy_mcp_i18n_languages(): array {
     return Cowboy_MCP_Polylang::active() ? pll_languages_list() : [];
 }
 
+function cowboy_mcp_i18n_kind_error( mixed $kind ): ?WP_Error {
+    return 'post' === $kind || 'term' === $kind ? null : new WP_Error( 'invalid_params', 'object_type must be "post" or "term".' );
+}
+
 function cowboy_mcp_i18n_language_error( mixed $slug ): ?WP_Error {
     $languages = cowboy_mcp_i18n_languages();
     if ( ! $languages ) {

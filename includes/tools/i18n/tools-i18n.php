@@ -11,6 +11,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/create.php';
+require_once __DIR__ . '/create-term.php';
 
 $cowboy_mcp_i18n_ro = [
     'readOnlyHint'    => true,
@@ -18,10 +19,6 @@ $cowboy_mcp_i18n_ro = [
     'idempotentHint'  => true,
     'openWorldHint'   => false,
 ];
-
-$cowboy_mcp_i18n_kind_error = static function ( mixed $kind ): ?WP_Error {
-    return 'post' === $kind || 'term' === $kind ? null : new WP_Error( 'invalid_params', 'object_type must be "post" or "term".' );
-};
 
 return [
     'tools'    => [
@@ -56,19 +53,24 @@ return [
         ),
         Cowboy_MCP_Tools::tool(
             'wp_i18n_create_translation',
-            '[Multilingual] Create the translation of a post, page or other translated content: a new post in the given language, linked to the source, that starts as a copy of it. Carried over: publish date (a scheduled one too), page template, featured image, post format, password, custom fields (hidden ones only where Polylang or a plugin asks for it, the others are listed in hidden_fields_left_out), the layout of Elementor, Beaver Builder and SiteOrigin pages, SEO fields except the canonical URL and the cornerstone flag, and the categories and tags that have a translation in that language (the others are listed in untranslated_terms). The content, fields, terms and status of the source do not change. Pass title, content, excerpt and seo to write the translated text at once; what you leave out is copied from the source, to be translated afterwards (see next_steps in the result). Create drafts and let the owner review them. A dry run names in hidden_fields_to_check the hidden fields that may be left out. Undoable with wp_undo_change.',
+            '[Multilingual] Create the translation of a post, page or other translated content (object_type post), or of a category, tag or other translated term (object_type term), in the given language and linked to the source. The source and its other translations do not change. Undoable with wp_undo_change. '
+            . 'Posts: the translation starts as a copy of the source. Carried over: publish date (a scheduled one too), page template, featured image, post format, password, custom fields (hidden ones only where Polylang or a plugin asks for it, the others are listed in hidden_fields_left_out), the layout of Elementor, Beaver Builder and SiteOrigin pages, SEO fields except the canonical URL and the cornerstone flag, and the categories and tags that have a translation in that language (the others are listed in untranslated_terms). Pass title, content, excerpt and seo to write the translated text at once; what you leave out is copied from the source, to be translated afterwards (see next_steps in the result). Create drafts and let the owner review them. A dry run names in hidden_fields_to_check the hidden fields that may be left out. '
+            . 'Terms: pass the translated name. The description is copied from the source when you leave it out, the slug is made from the name, and the parent is the translation of the source\'s parent (top level when it has none; see untranslated_parent). Term custom fields are copied only where Polylang or a plugin asks for it. No post gets the new term. A term has no draft state: it is on the site at once.',
             [
-                'object_type'           => [ 'type' => 'string', 'description' => 'post (any post type, pages too)', 'enum' => [ 'post' ], 'required' => true ],
-                'source_id'             => [ 'type' => 'integer', 'description' => 'ID of the post to translate', 'required' => true ],
+                'object_type'           => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
+                'source_id'             => [ 'type' => 'integer', 'description' => 'ID of the post or term to translate', 'required' => true ],
                 'language'              => [ 'type' => 'string', 'description' => 'Slug of the language to translate into, from wp_i18n_list_languages', 'required' => true ],
-                'title'                 => [ 'type' => 'string', 'description' => 'Translated title' ],
-                'content'               => [ 'type' => 'string', 'description' => 'Translated content (block markup or HTML)' ],
-                'excerpt'               => [ 'type' => 'string', 'description' => 'Translated excerpt' ],
-                'slug'                  => [ 'type' => 'string', 'description' => 'URL slug (default: made from the title when the post is published)' ],
-                'seo'                   => [ 'type' => 'object', 'description' => 'Translated SEO title and description, when a supported SEO plugin is active', 'properties' => [ 'title' => [ 'type' => 'string' ], 'description' => [ 'type' => 'string' ] ] ],
-                'status'                => [ 'type' => 'string', 'description' => 'Default draft. publish needs a published source and a connection with full access, and confirm: true while safe mode is on.', 'enum' => [ 'draft', 'pending', 'publish' ] ],
-                'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Allow script-capable markup in content (default false)' ],
-                'confirm'               => [ 'type' => 'boolean', 'description' => 'Only for status publish while safe mode is on: true to put the translation live' ],
+                'slug'                  => [ 'type' => 'string', 'description' => 'URL slug (default: made from the title when a post is published, from the name for a term)' ],
+                'title'                 => [ 'type' => 'string', 'description' => 'Posts only: translated title' ],
+                'content'               => [ 'type' => 'string', 'description' => 'Posts only: translated content (block markup or HTML)' ],
+                'excerpt'               => [ 'type' => 'string', 'description' => 'Posts only: translated excerpt' ],
+                'seo'                   => [ 'type' => 'object', 'description' => 'Posts only: translated SEO title and description, when a supported SEO plugin is active', 'properties' => [ 'title' => [ 'type' => 'string' ], 'description' => [ 'type' => 'string' ] ] ],
+                'status'                => [ 'type' => 'string', 'description' => 'Posts only. Default draft. publish needs a published source and a connection with full access, and confirm: true while safe mode is on.', 'enum' => [ 'draft', 'pending', 'publish' ] ],
+                'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Posts only: allow script-capable markup in content (default false)' ],
+                'confirm'               => [ 'type' => 'boolean', 'description' => 'Posts only, for status publish while safe mode is on: true to put the translation live' ],
+                'name'                  => [ 'type' => 'string', 'description' => 'Terms only, and required for them: translated name' ],
+                'description'           => [ 'type' => 'string', 'description' => 'Terms only: translated description, stored as plain text' ],
+                'parent'                => [ 'type' => 'integer', 'description' => 'Terms only: a parent term in the target language, 0 for none (default: the translation of the source\'s parent)' ],
             ],
             [
                 'title'           => 'Create Translation',
@@ -110,8 +112,8 @@ return [
             ];
         },
 
-        'wp_i18n_get_translations' => static function ( array $args ) use ( $cowboy_mcp_i18n_kind_error ): array|WP_Error {
-            $error = $cowboy_mcp_i18n_kind_error( $args['object_type'] );
+        'wp_i18n_get_translations' => static function ( array $args ): array|WP_Error {
+            $error = cowboy_mcp_i18n_kind_error( $args['object_type'] );
             if ( $error ) {
                 return $error;
             }
@@ -132,9 +134,9 @@ return [
             return $result;
         },
 
-        'wp_i18n_untranslated' => static function ( array $args ) use ( $cowboy_mcp_i18n_kind_error ): array|WP_Error {
+        'wp_i18n_untranslated' => static function ( array $args ): array|WP_Error {
             $kind  = $args['object_type'];
-            $error = $cowboy_mcp_i18n_kind_error( $kind );
+            $error = cowboy_mcp_i18n_kind_error( $kind );
             if ( $error ) {
                 return $error;
             }
