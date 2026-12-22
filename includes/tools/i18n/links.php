@@ -60,9 +60,11 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
     }
     $plan['detached'] = array_filter( $plan['detached'] );
 
-    // Of the groups that change. One to be unlinked counts also when links() shows it on its own.
-    $changed     = array_filter( $plan['ids'], static fn( $id ) => $before['languages'][ $id ] !== $after['languages'][ $id ] || $before['groups'][ $id ] !== $after['groups'][ $id ] );
-    $unavailable = Cowboy_MCP_Polylang::unavailable_error( $kind, [], array_unique( array_merge( $changed, array_map( 'intval', $args['unlink'] ?? [] ), array_keys( $plan['strays'] ) ) ) );
+    // The journal row holds all of $plan['ids'], and undo refuses when one of them is near such a language. So a call that
+    // changes anything does too. One to be unlinked counts always: links() shows it on its own when the other one is left out.
+    $changes     = $after !== $before || $plan['strays'] || $plan['detached'];
+    $near        = $changes ? $plan['ids'] : array_map( 'intval', $args['unlink'] ?? [] );
+    $unavailable = Cowboy_MCP_Polylang::unavailable_error( $kind, $near, $near );
     if ( $unavailable ) {
         return $unavailable;
     }
@@ -305,7 +307,7 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
         }
     }
     foreach ( $plan['detached'] as $id => $other ) {
-        $steps[] = "Until now, {$kind} {$id} was attached to the group of {$kind} {$other} without being named in it (a duplicate, probably). It is detached; it had no translations in that group, so there is nothing for undo to restore.";
+        $steps[] = "Until now, {$kind} {$id} was attached to the group of {$kind} {$other} without being named in it (a duplicate, probably). It is detached, and undo does not attach it again.";
     }
     $addresses = $saves = [];
     $new   = false;
@@ -370,8 +372,9 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
         if ( is_wp_error( $plan ) ) {
             return $plan;
         }
-        $report = cowboy_mcp_i18n_links_report( $tool, $args, $plan );
-        foreach ( array_keys( $plan['detached'] ) as $id ) {
+        $report   = cowboy_mcp_i18n_links_report( $tool, $args, $plan );
+        $detached = array_keys( $plan['detached'] );
+        foreach ( $detached as $id ) {
             Cowboy_MCP_Polylang::leave( $plan['kind'], $id );
         }
         if ( $plan['after'] === $plan['before'] && ! $plan['strays'] ) {
@@ -379,10 +382,10 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
         }
         // The detached ones are done, and not for the journal: undo would take away a group that shows only now.
         $rest          = static fn( array $of ) => array_diff_key( $of, $plan['detached'] );
-        $ids           = array_values( array_diff( $plan['ids'], array_keys( $plan['detached'] ) ) );
+        $ids           = array_values( array_diff( $plan['ids'], $detached ) );
         [ $was, $now ] = [ array_map( $rest, $plan['before'] ), array_map( $rest, $plan['after'] ) ];
-        Cowboy_MCP_Polylang::free_duplicates( $plan['kind'], $ids );
-        $saved = cowboy_mcp_i18n_save_links( $plan['kind'], $now );
+        $detached      = array_merge( $detached, Cowboy_MCP_Polylang::free_duplicates( $plan['kind'], $ids ) );
+        $saved         = cowboy_mcp_i18n_save_links( $plan['kind'], $now, $detached );
         if ( is_wp_error( $saved ) ) {
             return $saved;
         }
@@ -391,11 +394,15 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
     } );
 }
 
-/** Save languages and groups, for the tools and for undo. SEO plugins keep a post's address and are told of a new one. */
-function cowboy_mcp_i18n_save_links( string $kind, array $links ): bool|WP_Error {
+/**
+ * Save languages and groups, for the tools and for undo. SEO plugins keep a post's address and are told of a new one.
+ *
+ * @param int[] $detached Duplicates detached for this save, for the error.
+ */
+function cowboy_mcp_i18n_save_links( string $kind, array $links, array $detached = [] ): bool|WP_Error {
     $ids     = array_keys( $links['languages'] );
     $before  = Cowboy_MCP_Polylang::links( $kind, $ids )['languages'];
-    $saved   = Cowboy_MCP_Polylang::apply_links( $kind, $links['languages'], $links['groups'] );
+    $saved   = Cowboy_MCP_Polylang::apply_links( $kind, $links['languages'], $links['groups'], $detached );
     $adapter = 'post' === $kind && true === $saved ? cowboy_mcp_i18n_seo_adapter() : null;
     foreach ( $adapter ? array_keys( array_diff_assoc( Cowboy_MCP_Polylang::links( $kind, $ids )['languages'], $before ) ) : [] as $id ) {
         ( $adapter['refresh'] )( $id );

@@ -241,7 +241,7 @@ function cowboy_mcp_i18n_offline( array $groups, string $status = '', string $sl
             $who         = $id ? "Post {$id}" : 'The translation';
             $unpublished = 'is not published (status ' . ( $id ? get_post_status( $id ) : $status ) . ')';
             $sentences[] = 'page_on_front' === $option
-                ? "{$who} takes over the home page in \"{$lang}\" and {$unpublished}: " . ( cowboy_mcp_i18n_short_home() ? 'visitors get "not found" at ' . PLL()->links_model->home_url( $lang ) : 'links to that home page, as in the language switcher, lead to "not found"' ) . ' until it is.'
+                ? "{$who} takes over the home page in \"{$lang}\" and {$unpublished}: " . ( cowboy_mcp_i18n_short_home() ? 'visitors get "not found" at ' . PLL()->links_model->home_url( $lang ) : 'links to that home page, as in the language switcher, lead to "not found"' ) . ' until it is.' . cowboy_mcp_i18n_led_there( $lang, $page, $now + $groups[ $page ] )
                 : "{$who} takes over the list of posts in \"{$lang}\" and {$unpublished}: until it is, visitors see the own text of post {$old} at " . get_permalink( $old ) . ' instead of the posts.';
         }
     }
@@ -277,7 +277,8 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
     $sentences = [ 'works' => [], 'fails' => [] ];
     foreach ( 'page' === get_option( 'show_on_front' ) ? [ 'page_on_front', 'page_for_posts' ] : [] as $option ) {
         $page = (int) get_option( $option );
-        foreach ( isset( $groups[ $page ] ) ? Cowboy_MCP_Polylang::members( 'post', $page ) : [] as $lang => $old ) {
+        $was  = isset( $groups[ $page ] ) ? Cowboy_MCP_Polylang::members( 'post', $page ) : [];
+        foreach ( $was as $lang => $old ) {
             $next = $groups[ $page ][ $lang ] ?? 0;
             $draft = $next && ! is_post_publicly_viewable( $next );
             if ( $draft && 'page_on_front' === $option && cowboy_mcp_i18n_home_lists_posts( get_post( $next )->post_name ) ) {
@@ -314,7 +315,7 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
             } elseif ( $falls_back ) {
                 $sentences['works'][] = "{$leave}visitors see post {$page} there instead, at {$url}.";
             } elseif ( ! $next && ! $hidden ) {
-                $sentences['fails'][] = "{$leave}visitors of {$url} get an error, because the address redirects without end: \"{$main}\", the default language, has no home page then.";
+                $sentences['fails'][] = "{$leave}visitors of {$url} get an error, because the address redirects without end: \"{$main}\", the default language, has no home page then." . cowboy_mcp_i18n_led_there( $lang, $page, $was + $groups[ $page ] );
             } else {
                 $fails = $next && ! is_post_publicly_viewable( $next );
                 $sentences[ $fails ? 'fails' : 'works' ][] = "{$leave}visitors of {$url} are sent to the home page in \"{$main}\" instead, at " . PLL()->links_model->home_url( $main ) . ( $fails ? ", and get \"not found\", because post {$next}" . $dead( $next ) : '.' );
@@ -322,6 +323,20 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
         }
     }
     return $sentences;
+}
+
+/**
+ * With a subdomain per language, one without a home page redirects to the home page of the default language, and fails
+ * with it. (Not while the page of the setting is unpublished: then it has no redirect, and failed before.)
+ *
+ * @param string            $lang  The language whose home page fails.
+ * @param int               $page  The static front page of the setting.
+ * @param array<string,int> $pages Who has a home page, or had one until now: those are spoken about on their own.
+ * @return string A sentence that names the others, or nothing.
+ */
+function cowboy_mcp_i18n_led_there( string $lang, int $page, array $pages ): string {
+    $others = 2 === cowboy_mcp_i18n_hosts() && pll_default_language() === $lang && is_post_publicly_viewable( $page ) ? array_diff( pll_languages_list(), [ $lang ], array_keys( $pages ) ) : [];
+    return $others ? ' The same happens where a language has no home page of its own and leads there: ' . implode( ', ', array_map( static fn( $other ) => PLL()->links_model->home_url( $other ), $others ) ) . '.' : '';
 }
 
 /** Like publishing directly, that needs confirm: true under safe mode. */

@@ -228,18 +228,22 @@ class Cowboy_MCP_Polylang {
 	 * group.
 	 *
 	 * @param int[] $ids
+	 * @return int[] The ones it detached.
 	 */
-	public static function free_duplicates( string $kind, array $ids ): void {
+	public static function free_duplicates( string $kind, array $ids ): array {
+		$detached = [];
 		foreach ( $ids as $id ) {
 			if ( self::has_own_group( $kind, $id ) && ! self::links( $kind, [ $id ] )['groups'][ $id ] ) {
 				$row = self::row( $kind, $id );
 				foreach ( array_map( 'intval', (array) get_objects_in_term( $row, PLL()->model->$kind->get_tax_translations() ) ) as $other ) {
 					if ( self::row( $kind, $other ) === $row && self::attached_to( $kind, $other ) ) {
 						self::leave( $kind, $other );
+						$detached[] = $other;
 					}
 				}
 			}
 		}
+		return $detached;
 	}
 
 	/** An object of the group this one is attached to without being named in it, in any language (a duplicate). 0 for all others. */
@@ -284,9 +288,12 @@ class Cowboy_MCP_Polylang {
 			}
 		}
 		foreach ( $groups as $id ) {
-			foreach ( $model->get_raw_translations( $id ) as $lang => $member ) {
-				if ( is_numeric( $member ) && self::exists( $kind, (int) $member ) && $off( (string) $lang ) ) {
-					return $error( "The translation group of {$kind} {$id} names {$kind} {$member} as its \"{$lang}\" translation", $lang );
+			// Every group it is attached to: a second one shows as soon as it leaves the first.
+			foreach ( wp_get_object_terms( $id, $model->get_tax_translations() ) as $group ) {
+				foreach ( (array) maybe_unserialize( $group->description ) as $lang => $member ) {
+					if ( is_numeric( $member ) && self::exists( $kind, (int) $member ) && $off( (string) $lang ) ) {
+						return $error( "The translation group of {$kind} {$id} names {$kind} {$member} as its \"{$lang}\" translation", $lang );
+					}
 				}
 			}
 		}
@@ -319,8 +326,10 @@ class Cowboy_MCP_Polylang {
 	 * every member of every group the change touches. Objects that no longer exist are passed over. When a step fails,
 	 * everything is put back, or the error names what could not be.
 	 * A duplicate that is not among them stays attached to its group, and loses it only when all others leave that group.
+	 *
+	 * @param int[] $detached Duplicates the caller detached before. They stay that way, and the error says so.
 	 */
-	public static function apply_links( string $kind, array $languages, array $groups ): bool|WP_Error {
+	public static function apply_links( string $kind, array $languages, array $groups, array $detached = [] ): bool|WP_Error {
 		$languages = array_filter( $languages, static fn( $id ) => self::exists( $kind, $id ), ARRAY_FILTER_USE_KEY );
 		$before    = self::links( $kind, array_keys( $languages ) );
 		$want      = [];
@@ -333,7 +342,7 @@ class Cowboy_MCP_Polylang {
 			$want[ $id ] = count( $group ) > 1 ? $group : [];
 		}
 
-		return self::without_sync( static function () use ( $kind, $languages, $want, $before ): bool|WP_Error {
+		return self::without_sync( static function () use ( $kind, $languages, $want, $before, $detached ): bool|WP_Error {
 			$problem = self::try_links( $kind, $languages, $want );
 			if ( null === $problem ) {
 				return true;
@@ -343,7 +352,8 @@ class Cowboy_MCP_Polylang {
 			$left = array_filter( array_keys( $languages ), static fn( $id ) => $now['languages'][ $id ] !== $before['languages'][ $id ] || $now['groups'][ $id ] !== $before['groups'][ $id ] );
 			return new WP_Error( 'links_failed', 'The languages and links could not be saved: ' . rtrim( $problem, '. ' ) . '. ' . ( $left
 				? "They could not all be put back. Left changed: {$kind} " . implode( ", {$kind} ", $left ) . '. Check them with wp_i18n_get_translations.'
-				: 'Nothing was changed.' ) );
+				: ( $detached ? 'They are as before.' : 'Nothing was changed.' ) )
+				. ( $detached ? " Detached, and not attached again: {$kind} " . implode( ", {$kind} ", $detached ) . ' (until now attached to a group without being named in it, a duplicate probably).' : '' ) );
 		} );
 	}
 
