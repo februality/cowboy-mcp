@@ -73,10 +73,10 @@ class Cowboy_MCP_Rollback {
 	 * Post meta Elementor (read in 4.4.4) generates when a page is viewed. Not post data: snapshots leave it out, and a
 	 * restore deletes it so that Elementor makes it anew. GENERATED_META is its cache, emptied when content is saved;
 	 * GENERATED_STATE is what it notes about the content: data migrations done (one key per kind of data) and global
-	 * classes used, plus the page as Markdown.
+	 * classes used (also noted for the editor's preview), plus the page as Markdown.
 	 */
 	private const GENERATED_META  = [ '_elementor_css', '_elementor_element_cache', '_elementor_page_assets' ];
-	private const GENERATED_STATE = '/^_elementor_(migrations_state_.+|used_global_class|global_class_usage_indexed|markdown_cache)$/';
+	private const GENERATED_STATE = '/^_elementor_(migrations_state_.+|used_global_class(_preview)?|global_class_usage_indexed(_preview)?|markdown_cache)$/';
 
 	/** Real columns of {$wpdb->comments}; get_comment( …, ARRAY_A ) adds children, populated_children, post_fields. */
 	private const COMMENT_COLUMNS = [
@@ -1034,7 +1034,7 @@ class Cowboy_MCP_Rollback {
 			Cowboy_MCP_Tools::boot_domains(); // domain helper functions (file paths etc.)
 		}
 		$siblings = (array) ( $state['siblings'] ?? [] );
-		if ( $siblings ) {
+		if ( isset( $state['siblings'] ) ) { // Empty when they were deleted as well.
 			unset( $state['siblings'] );
 			$state = $state ?: null; // Only translations: the object itself did not exist.
 		}
@@ -1043,17 +1043,20 @@ class Cowboy_MCP_Rollback {
 			if ( is_wp_error( $restored ) ) {
 				return $restored;
 			}
+			$failed = [];
 			foreach ( $siblings as $sibling => $sibling_state ) {
 				$sibling_id = self::sibling_object_id( $type, $id, (int) $sibling );
 				if ( null === self::snapshot( $type, $sibling_id ) ) {
 					continue; // Deleted since: undoing an edit never brings it back.
 				}
-				$r = self::restore_object( $type, $sibling_id, $sibling_state );
+				$r = self::restore_object( $type, $sibling_id, $sibling_state, true );
 				if ( is_wp_error( $r ) ) {
-					return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was restored, but its translation #{$sibling} was not: " . $r->get_error_message() );
+					$failed[] = "#{$sibling} (" . $r->get_error_message() . ')';
 				}
 			}
-			return $restored;
+			return $failed
+				? new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was restored, but these translations were not: " . implode( ', ', $failed ) )
+				: $restored;
 		};
 		// Each language gets its own values back, so Polylang must not copy them across. An existing event is the
 		// exception: its row does not hold its translations, and Polylang's copying is what brings them back.
@@ -1061,7 +1064,8 @@ class Cowboy_MCP_Rollback {
 		return $exact ? Cowboy_MCP_Polylang::without_sync( static fn() => Cowboy_MCP_Polylang::with_exact_terms( $apply ) ) : $apply();
 	}
 
-	private static function restore_object( string $type, string $id, ?array $state ): bool|WP_Error {
+	/** $translation: the object is a translation of the edited one, see restore_post() and restore_term(). */
+	private static function restore_object( string $type, string $id, ?array $state, bool $translation = false ): bool|WP_Error {
 		switch ( $type ) {
 			case 'option':
 				if ( $state === null ) {
@@ -1083,7 +1087,7 @@ class Cowboy_MCP_Rollback {
 				return self::restore_redirect_row( (int) $id, $state );
 
 			case 'post':
-				$r = self::restore_post( (int) $id, $state );
+				$r = self::restore_post( (int) $id, $state, $translation );
 				self::refresh_builder_cache( 'post', $id );
 				return $r;
 
@@ -1107,7 +1111,7 @@ class Cowboy_MCP_Rollback {
 				return self::restore_file( $id, $state );
 
 			case 'term':
-				return self::restore_term( $id, $state );
+				return self::restore_term( $id, $state, $translation );
 
 			case 'comment':
 				return self::restore_comment( (int) $id, $state );
@@ -1145,7 +1149,7 @@ class Cowboy_MCP_Rollback {
 						? true
 						: new WP_Error( 'undo_failed', "Could not delete attachment #{$id}." );
 				}
-				return self::restore_post( (int) $id, $state );
+				return self::restore_post( (int) $id, $state, $translation );
 
 			case 'media_file':
 				return self::restore_media_file( (int) $id, $state );
@@ -1409,14 +1413,54 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
-	private static function restore_post( int $post_id, ?array $state ): bool|WP_Error {
+	/**
+	 * Write captured values straight to an object's own row, only the columns that differ, as Polylang does when it
+	 * syncs. A save through WordPress filters every column: it strips HTML the current user may not write, and Polylang
+	 * drops a parent of another language. Only for values from a journal row, which were in the database before.
+	 * The caller cleans the cache.
+	 */
+	private static function write_columns( string $table, string $key, int $id, array $columns ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$live    = (array) $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE %i = %d', $table, $key, $id ), ARRAY_A );
+		$changed = array_diff_assoc( array_map( 'strval', array_intersect_key( $columns, $live ) ), array_map( 'strval', $live ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		return ! $changed || false !== $wpdb->update( $table, $changed, [ $key => $id ] );
+	}
+
+	/** Put back a translation that Polylang changed together with the edited post: its row directly, without a save. */
+	private static function restore_translated_row( int $post_id, array $columns ): bool {
+		global $wpdb;
+		$live = get_post( $post_id );
+		// Not captured for a draft without a fixed date: it gets the current time on every save.
+		$columns += [ 'post_date' => current_time( 'mysql' ) ];
+		if ( $columns['post_name'] !== $live->post_name ) { // Another post may have taken it since.
+			$columns['post_name'] = wp_unique_post_slug( $columns['post_name'], $post_id, $columns['post_status'], $columns['post_type'], (int) $columns['post_parent'] );
+		}
+		$written = self::write_columns( $wpdb->posts, 'ID', $post_id, $columns );
+		clean_post_cache( $post_id );
+		if ( $written && $columns['post_status'] !== $live->post_status ) {
+			wp_transition_post_status( $columns['post_status'], $live->post_status, get_post( $post_id ) );
+		}
+		return $written;
+	}
+
+	/** $translation: see restore_translated_row(). Meta and terms are restored the same way for both. */
+	private static function restore_post( int $post_id, ?array $state, bool $translation = false ): bool|WP_Error {
 		if ( $state === null ) {
 			$deleted = wp_delete_post( $post_id, true );
 			return $deleted ? true : new WP_Error( 'undo_failed', "Could not delete post #{$post_id}." );
 		}
+		global $wpdb;
 		$postarr = $state['post'];
 		$existed = (bool) get_post( $post_id );
-		if ( $existed ) {
+		// The template is meta and restored below. Here WordPress would refuse one the theme no longer has.
+		$postarr['page_template'] = '';
+		$columns                  = self::post_columns_only( $postarr );
+		$columns['post_parent']   = wp_check_post_hierarchy_for_loops( (int) $columns['post_parent'], $post_id );
+		if ( $translation ) {
+			$result = self::restore_translated_row( $post_id, $columns ) ? $post_id : new WP_Error( 'undo_failed', 'its row could not be written' );
+		} elseif ( $existed ) {
 			$postarr['ID'] = $post_id;
 			// Without this, WordPress drops the date when the live post is a draft that has none.
 			$postarr['edit_date'] = '0000-00-00 00:00:00' !== ( $postarr['post_date_gmt'] ?? '' );
@@ -1430,8 +1474,13 @@ class Cowboy_MCP_Rollback {
 			return $result;
 		}
 		$live_id = (int) $result;
+		if ( ! $translation ) { // What the filters of that save changed.
+			self::write_columns( $wpdb->posts, 'ID', $live_id, array_intersect_key( $columns, array_flip( [ 'post_title', 'post_content', 'post_excerpt', 'post_content_filtered', 'post_parent' ] ) ) );
+			clean_post_cache( $live_id );
+		}
+		$i18n = $state['_volatile']['i18n'] ?? null;
 		if ( ! $existed ) { // First, because Polylang swaps terms for those of the post's language.
-			Cowboy_MCP_Polylang::relink( 'post', $live_id, $state['_volatile']['i18n'] ?? [] );
+			Cowboy_MCP_Polylang::relink( 'post', $live_id, $i18n ?? [] );
 		}
 
 		// Meta: clear current, re-add captured (values are stored serialized-raw arrays).
@@ -1456,10 +1505,11 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 
-		// Terms: restore per-taxonomy assignments exactly. An existing post keeps its language and group; one that is
-		// re-created has them from relink() above, or from a row of 1.7.11 or earlier, which holds them as terms.
-		$keep = array_diff( self::polylang_taxonomies(), $existed ? [] : array_keys( $state['terms'] ) );
-		foreach ( array_diff( get_object_taxonomies( $postarr['post_type'] ?? 'post' ), $keep ) as $tax ) {
+		// Terms: restore per-taxonomy assignments exactly. An existing post keeps its language and group, and one that is
+		// re-created has them from relink() above. Otherwise they are restored like any other: from a row of 1.7.11 or
+		// earlier, which holds them as terms, or to none, where Polylang gave a post without a language the default one.
+		$linked = $existed || ( $i18n && Cowboy_MCP_Polylang::language( 'post', $live_id ) === $i18n['lang'] );
+		foreach ( array_diff( get_object_taxonomies( $postarr['post_type'] ?? 'post' ), $linked ? self::polylang_taxonomies() : [] ) as $tax ) {
 			wp_set_object_terms( $live_id, $state['terms'][ $tax ] ?? [], $tax );
 		}
 		clean_post_cache( $live_id );
@@ -1696,7 +1746,7 @@ class Cowboy_MCP_Rollback {
 	}
 
 	/** Restore (or recreate with the original ID) a term + term_taxonomy row + meta + object relationships. */
-	private static function restore_term( string $composite, ?array $state ): bool|WP_Error {
+	private static function restore_term( string $composite, ?array $state, bool $translation = false ): bool|WP_Error {
 		global $wpdb;
 		[ $tax, $tid ] = array_pad( explode( ':', $composite, 2 ), 2, '' );
 		$tid = (int) $tid;
@@ -1714,14 +1764,29 @@ class Cowboy_MCP_Rollback {
 			clean_term_cache( $tid, $tax );
 			Cowboy_MCP_Polylang::relink( 'term', $tid, $state['_volatile']['i18n'] ?? [] ); // Before posts get it back: Polylang refuses a term of another language.
 		} else {
-			$r = wp_update_term( $tid, $tax, wp_slash( [
-				'name'        => $state['term']['name'],
-				'slug'        => $state['term']['slug'],
-				'description' => $state['tt']['description'],
-				'parent'      => (int) $state['tt']['parent'],
-			] ) );
-			if ( is_wp_error( $r ) ) {
-				return $r;
+			$columns = [ 'name' => $state['term']['name'] ];
+			if ( ! $translation ) {
+				$r = wp_update_term( $tid, $tax, wp_slash( [
+					'name'        => $state['term']['name'],
+					'slug'        => $state['term']['slug'],
+					'description' => $state['tt']['description'],
+					'parent'      => (int) $state['tt']['parent'],
+				] ) );
+				if ( is_wp_error( $r ) ) {
+					return $r;
+				}
+			} elseif ( $state['term']['slug'] !== get_term( $tid, $tax )->slug ) { // Another term may have taken it since.
+				$columns['slug'] = wp_unique_term_slug( $state['term']['slug'], (object) ( $state['term'] + $state['tt'] ) );
+			}
+			// A translation is not saved, and the save of the edited term strips HTML: see write_columns().
+			$written = self::write_columns( $wpdb->terms, 'term_id', $tid, $columns )
+				&& self::write_columns( $wpdb->term_taxonomy, 'term_taxonomy_id', (int) $state['tt']['term_taxonomy_id'], [
+					'description' => $state['tt']['description'],
+					'parent'      => wp_check_term_hierarchy_for_loops( (int) $state['tt']['parent'], $tid, $tax ),
+				] );
+			clean_term_cache( $tid, $tax );
+			if ( ! $written ) {
+				return new WP_Error( 'undo_failed', 'its row could not be written' );
 			}
 		}
 		foreach ( array_keys( get_term_meta( $tid ) ) as $k ) {
@@ -2518,8 +2583,8 @@ class Cowboy_MCP_Rollback {
 
 	/**
 	 * A post as 1.7.11 and earlier captured it: with its language and group, which are terms to WordPress, and with the
-	 * data Elementor generates. Both come from the row's before-state when it is given (no tool edits them), else from
-	 * the live post. $generated: 'all', 'state' (the change emptied Elementor's cache) or 'none' (first viewed since).
+	 * data Elementor generates. The group and that data come from the row's before-state when it is given (no tool edits
+	 * them), else from the live post; the language always does, because a later change of it is an edit. $generated: 'all', 'state' (the change emptied Elementor's cache) or 'none' (first viewed since).
 	 */
 	private static function legacy_snapshot( string $type, string $id, ?array $before = null, string $generated = 'all' ): ?array {
 		$state = in_array( $type, [ 'post', 'media', 'tec_event' ], true ) ? self::snapshot( $type, $id ) : null;
@@ -2534,7 +2599,11 @@ class Cowboy_MCP_Rollback {
 			$post['meta'] += 'state' === $generated ? array_diff_key( $meta, array_flip( self::GENERATED_META ) ) : $meta;
 		}
 		$taxonomies     = array_intersect( self::polylang_taxonomies(), get_object_taxonomies( $post['post']['post_type'] ) );
-		$post['terms'] += array_intersect_key( $old['terms'] ?? self::post_terms( (int) $id, $taxonomies ), array_flip( $taxonomies ) );
+		$post['terms'] += self::post_terms( (int) $id, $taxonomies );
+		if ( $old && in_array( 'post_translations', $taxonomies, true ) ) {
+			unset( $post['terms']['post_translations'] );
+			$post['terms'] += array_intersect_key( $old['terms'], [ 'post_translations' => true ] );
+		}
 		return $event ? [ 'post' => $post ] + $state : $post;
 	}
 

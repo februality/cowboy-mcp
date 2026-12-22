@@ -978,8 +978,9 @@ class Cowboy_MCP_Drafts {
             }
         }
         // The restore writes these translations too.
-        foreach ( array_keys( (array) ( $state['siblings'] ?? [] ) ) as $sibling ) {
-            if ( ! in_array( get_post_status( (int) $sibling ), [ false, ...self::UNPUBLISHED ], true ) ) {
+        foreach ( (array) ( $state['siblings'] ?? [] ) as $sibling => $translation ) {
+            if ( ! in_array( get_post_status( (int) $sibling ), [ false, ...self::UNPUBLISHED ], true )
+                || ! in_array( $translation['post']['post_status'] ?? 'draft', self::UNPUBLISHED, true ) ) {
                 return $deny;
             }
         }
