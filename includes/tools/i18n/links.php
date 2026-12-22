@@ -86,7 +86,22 @@ function cowboy_mcp_i18n_plan_language( string $kind, array $args ): array|WP_Er
             }
         }
     }
-    return [ 'kind' => $kind, 'ids' => $ids, 'before' => $before, 'after' => cowboy_mcp_i18n_regroup( $before, $languages, $changed ) ];
+    $error = 'term' === $kind ? cowboy_mcp_i18n_default_category_error( $changed, $lang ) : null;
+    return $error ?? [ 'kind' => $kind, 'ids' => $ids, 'before' => $before, 'after' => cowboy_mcp_i18n_regroup( $before, $languages, $changed ) ];
+}
+
+/**
+ * Posts without a category get the default one, or its translation. In another language it would file new posts under the
+ * wrong one. Two changes repair something: a first language, and the default category going to the site's language.
+ */
+function cowboy_mcp_i18n_default_category_error( array $ids, string $lang ): ?WP_Error {
+    $default = (int) get_option( 'default_category' );
+    foreach ( array_intersect( $ids, Cowboy_MCP_Polylang::members( 'term', $default ) ) as $id ) {
+        if ( null !== Cowboy_MCP_Polylang::language( 'term', $id ) && ! ( $id === $default && pll_default_language() === $lang ) ) {
+            return new WP_Error( 'default_category', "Term {$id} is the category that posts without one get" . ( $id === $default ? '' : ' in its language' ) . '. In another language it would file new posts under the wrong one, and wp-admin does not allow it either.' );
+        }
+    }
+    return null;
 }
 
 function cowboy_mcp_i18n_plan_link( string $kind, array $args ): array|WP_Error {
