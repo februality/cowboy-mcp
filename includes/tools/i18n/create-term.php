@@ -177,8 +177,11 @@ function cowboy_mcp_i18n_term_copied( WP_Term $source, array $args, int $new = 0
 }
 
 /** The dry-run plan. The arguments passed cowboy_mcp_i18n_check_create(). */
-function cowboy_mcp_i18n_term_plan( array $args ): array {
-    $source          = get_term( $args['source_id'] );
+function cowboy_mcp_i18n_term_plan( array $args ): array|WP_Error {
+    $source = get_term( $args['source_id'] );
+    if ( ! $source instanceof WP_Term ) {
+        return new WP_Error( 'not_found', "Term {$args['source_id']} not found." );
+    }
     [ $name, $data ] = cowboy_mcp_i18n_term_data( $source, $args );
     return [
         'object_type' => 'term',

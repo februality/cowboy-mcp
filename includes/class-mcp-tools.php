@@ -523,6 +523,9 @@ class Cowboy_MCP_Tools {
                     Cowboy_MCP_Drafts::abandon( $drafts_ctx );
                 }
                 $preview = self::generate_dry_run_preview( $name, $args );
+                if ( ! empty( $preview['isError'] ) ) {
+                    return $preview;
+                }
                 $preview_text = $preview['content'][0]['text'] ?? '';
                 return [
                     'content' => [
@@ -833,24 +836,36 @@ class Cowboy_MCP_Tools {
                 $preview = array_merge( $preview, cowboy_mcp_cache_flush_plan( $filtered_args ) );
             }
         }
+        // Plans the check before the call has made once already. They can still fail: someone may have changed the content since.
+        $plan = match ( $name ) {
+            'wp_i18n_create_translation' => cowboy_mcp_i18n_create_plan( $filtered_args ),
+            'wp_i18n_set_language', 'wp_i18n_link_translations' => cowboy_mcp_i18n_links_plan( $name, $filtered_args ),
+            'wp_i18n_update_strings'     => cowboy_mcp_i18n_strings_plan( $filtered_args ),
+            'wp_elementor_update_page'   => cowboy_mcp_elementor_page_plan( $filtered_args ),
+            default                      => null,
+        };
+        if ( is_wp_error( $plan ) ) {
+            $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+            return self::tool_error_result( $name, $plan, $log_id );
+        }
         // wp_i18n_create_translation: what would come along, and what has no translation yet.
         if ( $name === 'wp_i18n_create_translation' ) {
-            $preview['plan']        = cowboy_mcp_i18n_create_plan( $filtered_args );
+            $preview['plan']        = $plan;
             [ 'language' => $lang, 'source' => [ 'id' => $source_id ] ] = $preview['plan'];
             $of                     = isset( $preview['plan']['status'] ) ? "post #{$source_id} (status {$preview['plan']['status']})" : "term #{$source_id}";
             $preview['description'] = "Would create a \"{$lang}\" translation of {$of}, linked to it.";
         }
         // The multilingual writes to existing content: every language and group before and after.
         if ( in_array( $name, [ 'wp_i18n_set_language', 'wp_i18n_link_translations' ], true ) ) {
-            $preview['plan']        = cowboy_mcp_i18n_links_report( $name, $filtered_args, cowboy_mcp_i18n_links_plan( $name, $filtered_args ) );
+            $preview['plan']        = cowboy_mcp_i18n_links_report( $name, $filtered_args, $plan );
             $preview['description'] = 'Would change languages and translation groups as in plan: before and after. Nothing else about the content changes.';
         }
         if ( $name === 'wp_i18n_update_strings' ) {
-            $preview['plan']        = cowboy_mcp_i18n_strings_report( $filtered_args, cowboy_mcp_i18n_strings_plan( $filtered_args )['items'] );
+            $preview['plan']        = cowboy_mcp_i18n_strings_report( $filtered_args, $plan['items'] );
             $preview['description'] = "Would store translations of site texts in \"{$filtered_args['language']}\" as in plan: before and after.";
         }
         if ( $name === 'wp_elementor_update_page' ) {
-            $preview['plan']        = cowboy_mcp_elementor_page_plan( $filtered_args )['report'];
+            $preview['plan']        = $plan['report'];
             $preview['description'] = "Would change {$preview['plan']['updated']} element(s) of the Elementor layout of post #{$filtered_args['post_id']}.";
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.

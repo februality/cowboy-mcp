@@ -27,8 +27,13 @@ function cowboy_mcp_elementor_check_page( array $args ): array|WP_Error {
     }
     $args['post_id'] = (int) $id;
     // A drafts-only connection changes the draft copy of a live page, once there is one.
-    $copy = Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::find_copy( (int) $id ) : null;
-    $plan = cowboy_mcp_elementor_page_plan( ( $copy ? [ 'post_id' => $copy->ID ] : [] ) + $args );
+    $post = Cowboy_MCP_Drafts::active() ? get_post( (int) $id ) : null;
+    $copy = $post ? Cowboy_MCP_Drafts::find_copy( $post->ID ) : null;
+    $live = $copy && Cowboy_MCP_Drafts::is_live( $post );
+    $plan = cowboy_mcp_elementor_page_plan( ( $live ? [ 'post_id' => $copy->ID ] : [] ) + $args );
+    if ( $copy && ! $live && is_wp_error( $plan ) && 'element_not_found' === $plan->get_error_code() ) {
+        return new WP_Error( 'element_not_found', $plan->get_error_message() . " The ids it shows for post {$post->ID} are those of draft copy {$copy->ID}: pass {$copy->ID} as post_id to edit that." );
+    }
     return is_wp_error( $plan ) ? $plan : $args;
 }
 
@@ -109,13 +114,18 @@ function cowboy_mcp_elementor_page_document( int $post_id ): \Elementor\Core\Bas
     if ( ! $post || 'revision' === $post->post_type ) {
         return new WP_Error( 'not_found', "Post #{$post_id} not found." );
     }
-    if ( \Elementor\Plugin::$instance->kits_manager->is_kit( $post_id ) ) {
+    try {
+        $kit      = \Elementor\Plugin::$instance->kits_manager->is_kit( $post_id );
+        $document = \Elementor\Plugin::$instance->documents->get( $post_id, false );
+    } catch ( \Exception $e ) { // Deleted a moment ago.
+        return new WP_Error( 'not_found', "Post #{$post_id} not found." );
+    }
+    if ( $kit ) {
         return new WP_Error( 'invalid_params', "Post #{$post_id} is an Elementor kit (the site's global styles), not a page. Use wp_elementor_update_global_styles." );
     }
     if ( 'builder' !== get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
         return new WP_Error( 'not_elementor', "Post #{$post_id} is not using the Elementor builder." );
     }
-    $document = \Elementor\Plugin::$instance->documents->get( $post_id, false );
     // Document::save() asks this too, but on a "no" it leaves the number format and a filter changed.
     if ( ! $document || ! $document->is_editable_by_current_user() ) {
         return new WP_Error( 'not_editable', "Post #{$post_id} cannot be edited with Elementor: it is in the trash, it is the posts page or the shop page, its post type is not enabled for Elementor, or this user may not edit it." );

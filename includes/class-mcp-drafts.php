@@ -388,7 +388,7 @@ class Cowboy_MCP_Drafts {
         if ( ! $post ) {
             return new WP_Error( 'drafts_media_parent', "Post {$id} does not exist. Upload without post_id, or attach the file to a draft." );
         }
-        if ( in_array( $post->post_status, self::LIVE, true ) ) {
+        if ( self::is_live( $post ) ) {
             $copy = self::find_copy( $id );
             $hint = $copy
                 ? "Attach it to draft copy {$copy->ID} (post_id: {$copy->ID}) instead"
@@ -497,6 +497,11 @@ class Cowboy_MCP_Drafts {
         return null;
     }
 
+    /** Whether an edit of the post goes to a draft copy instead (reads show a waiting copy whatever the status). */
+    public static function is_live( WP_Post $post ): bool {
+        return in_array( $post->post_status, self::LIVE, true );
+    }
+
     /** Why a post may not be translated, linked or given a language, going by its type. */
     public static function post_type_error( WP_Post $post ): ?WP_Error {
         $err = self::type_error( $post->post_type );
@@ -572,7 +577,7 @@ class Cowboy_MCP_Drafts {
                 // Fail closed: an orphan revision would resolve to the global post.
                 return new WP_Error( 'drafts_target', 'This credential is drafts-only: that revision has no parent post to restore into.' );
             }
-            if ( in_array( $parent->post_status, self::LIVE, true ) ) {
+            if ( self::is_live( $parent ) ) {
                 return new WP_Error( 'drafts_live_revision', 'Restoring a revision of a live post is not possible on a drafts-only connection. Read it with wp_get_revision_diff and apply the change with wp_update_post; it will be saved to a draft copy.' );
             }
             $post = $parent;
@@ -582,7 +587,7 @@ class Cowboy_MCP_Drafts {
         if ( $err ) {
             return $err;
         }
-        if ( in_array( $post->post_status, self::LIVE, true ) ) {
+        if ( self::is_live( $post ) ) {
             return self::gate_live( $name, $args, $arg, $post );
         }
         if ( ! in_array( $post->post_status, self::UNPUBLISHED, true ) ) {

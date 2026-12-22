@@ -164,6 +164,9 @@ function cowboy_mcp_i18n_check_post( array $args ): array|WP_Error {
     }
     $args['source_id'] = $object['id'];
     $source            = get_post( $object['id'] );
+    if ( ! $source ) { // Deleted a moment ago.
+        return new WP_Error( 'not_found', "Post {$object['id']} not found." );
+    }
 
     foreach ( [ 'title', 'content', 'excerpt', 'slug' ] as $field ) {
         if ( isset( $args[ $field ] ) && ! is_string( $args[ $field ] ) ) {
@@ -450,11 +453,14 @@ function cowboy_mcp_i18n_open_items( WP_Post $source, array $args ): array {
 }
 
 /** The dry-run plan. The arguments passed cowboy_mcp_i18n_check_create(). */
-function cowboy_mcp_i18n_create_plan( array $args ): array {
+function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
     if ( 'term' === $args['object_type'] ) {
         return cowboy_mcp_i18n_term_plan( $args );
     }
-    $source  = get_post( $args['source_id'] );
+    $source = get_post( $args['source_id'] );
+    if ( ! $source ) {
+        return new WP_Error( 'not_found', "Post {$args['source_id']} not found." );
+    }
     $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
     $offline = cowboy_mcp_i18n_create_offline( $source, $args );
     return [
