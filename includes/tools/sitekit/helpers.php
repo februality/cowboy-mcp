@@ -441,10 +441,12 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 	];
 	$notes = [];
 	if ( null !== $reached && $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS ) {
-		$notes[] = 'Google returned its maximum of ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . " rows, listed by date from the oldest, so these rows reach only up to {$reached}. Use a shorter range or fewer dimensions to cover the rest.";
+		$notes[] = 'Google returned its maximum of ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . " rows, listed by date from the oldest, so these rows reach only up to {$reached}, and that day may be cut short. Use a shorter range or fewer dimensions to cover the rest.";
 	}
 	if ( ! $rows && $usable ) {
 		$notes[] = "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$usable} rows Search Console returned.";
+	} elseif ( ! $rows && $scanned ) {
+		$notes[] = "Search Console returned {$scanned} rows that could not be read.";
 	} elseif ( ! $rows ) {
 		$notes[] = 'No Search Console data for these dates and filters. Google keeps 16 months, and the last two or three days may be incomplete, so try a longer or more recent range.';
 		if ( isset( $a['_url'] ) ) {
