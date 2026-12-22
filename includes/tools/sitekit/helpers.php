@@ -9,12 +9,15 @@ const COWBOY_MCP_SITEKIT_STATUS_ROUTES = [ 'core/site/data/connection', 'core/us
 
 /** Search Console dimensions an agent may group by, and the columns it may sort by. */
 const COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS = [ 'query', 'page', 'country', 'device', 'date' ];
-const COWBOY_MCP_SITEKIT_SEARCH_SORT       = [ 'clicks', 'impressions', 'ctr', 'position' ];
+const COWBOY_MCP_SITEKIT_SEARCH_SORT       = [ 'clicks', 'impressions', 'ctr', 'position', 'date' ];
 
 /** Named date ranges, in days, ending yesterday. */
 const COWBOY_MCP_SITEKIT_PERIODS = [ 'last-7-days' => 7, 'last-28-days' => 28, 'last-90-days' => 90 ];
 
-/** Rows asked of Search Console (Site Kit's own default). It returns the top ones by clicks. */
+/**
+ * Rows asked of Search Console (Site Kit's own default). It returns the top ones by clicks, or, when date
+ * is a dimension, the earliest days: its rows then come by date, oldest first.
+ */
 const COWBOY_MCP_SITEKIT_SEARCH_ROWS = 1000;
 
 /** Module names as Google writes them. */
@@ -243,13 +246,15 @@ function cowboy_mcp_sitekit_error( WP_Error|WP_REST_Response $e, string $module 
 
 /** A YYYY-MM-DD string that is a real day, or null. */
 function cowboy_mcp_sitekit_date( mixed $value ): ?string {
-	$date = is_string( $value ) ? DateTimeImmutable::createFromFormat( '!Y-m-d', $value ) : false;
+	// The shape first: createFromFormat() throws on a NUL byte.
+	$date = is_string( $value ) && preg_match( '/\A\d{4}-\d{2}-\d{2}\z/', $value ) ? DateTimeImmutable::createFromFormat( '!Y-m-d', $value ) : false;
 	return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
 }
 
 /**
- * The date range a report covers: `period`, or `start_date` with `end_date`. Days are the site's own,
- * and a period counts them as Site Kit does (Core/Util/Date.php): N days ending yesterday.
+ * The date range a report covers: `period`, or `start_date` with `end_date`. A period counts days as
+ * Site Kit does (Core/Util/Date.php): N days ending yesterday. "Yesterday" is the site's; Google reads the
+ * dates in Pacific time, where that day may not be over yet.
  *
  * @return array|WP_Error $args with `_start` and `_end`.
  */
@@ -284,7 +289,11 @@ function cowboy_mcp_sitekit_check_range( array $args ): array|WP_Error {
 	if ( $end > $latest ) {
 		return new WP_Error( 'invalid_params', "end_date can be no later than yesterday ({$latest})." );
 	}
-	if ( $start < ( new DateTimeImmutable( $end ) )->modify( '-16 months' )->format( 'Y-m-d' ) ) {
+	// 16 months back from the end; a day the target month lacks becomes its last (PHP alone would run into the next).
+	$last     = new DateTimeImmutable( $end );
+	$month    = $last->modify( 'first day of this month' )->modify( '-16 months' );
+	$earliest = $month->format( 'Y-m-' ) . sprintf( '%02d', min( (int) $last->format( 'j' ), (int) $month->format( 't' ) ) );
+	if ( $start < $earliest ) {
 		return new WP_Error( 'invalid_params', 'The range can be 16 months at most.' );
 	}
 	$args['_start'] = $start;
@@ -346,6 +355,9 @@ function cowboy_mcp_sitekit_check_search( array $args ): array|WP_Error {
 	if ( ! in_array( $args['sort_by'], COWBOY_MCP_SITEKIT_SEARCH_SORT, true ) ) {
 		return new WP_Error( 'invalid_params', 'Unknown sort_by. Allowed: ' . implode( ', ', COWBOY_MCP_SITEKIT_SEARCH_SORT ) . '.' );
 	}
+	if ( 'date' === $args['sort_by'] && ! in_array( 'date', $args['dimensions'], true ) ) {
+		return new WP_Error( 'invalid_params', 'sort_by "date" needs rows by date. Add "date" to dimensions.' );
+	}
 
 	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
 	if ( false === $limit ) {
@@ -386,7 +398,11 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 	$mask = Cowboy_MCP_Privacy::enabled();
 	$rows = [];
 	foreach ( $data as $found ) {
-		$row = array_combine( $a['dimensions'], (array) ( $found['keys'] ?? [] ) );
+		$keys = (array) ( $found['keys'] ?? [] );
+		if ( count( $keys ) !== count( $a['dimensions'] ) ) {
+			continue; // Not a row of this report.
+		}
+		$row = array_combine( $a['dimensions'], $keys );
 		if ( $mask && isset( $row['query'] ) ) {
 			$row['query'] = Cowboy_MCP_Privacy::mask_text( $row['query'] );
 		}
@@ -397,11 +413,14 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 			'position'    => round( (float) ( $found['position'] ?? 0 ), 1 ),
 		];
 	}
-	$scanned = count( $rows );
+	$scanned = count( $data );
+	$usable  = count( $rows );
+	// Taken before the floor and the limit: how far Google's list got, when it is by date.
+	$reached = in_array( 'date', $a['dimensions'], true ) && $rows ? max( array_column( $rows, 'date' ) ) : null;
 	$rows    = array_values( array_filter( $rows, static fn( array $row ): bool => $row['impressions'] >= $a['min_impressions'] ) );
-	// Highest first, except position, where 1 is the top of the results. Ties keep Google's order.
+	// Highest first, except position (1 is the top of the results) and date (oldest first). Ties keep Google's order.
 	$column    = $a['sort_by'];
-	$direction = 'position' === $column ? 1 : -1;
+	$direction = in_array( $column, [ 'position', 'date' ], true ) ? 1 : -1;
 	usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $column ] <=> $y[ $column ] ) );
 	$truncated = count( $rows ) > $a['limit'] || $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
 	$rows      = array_slice( $rows, 0, $a['limit'] );
@@ -420,14 +439,26 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 		'scanned_rows' => $scanned,
 		'truncated'    => $truncated,
 	];
-	if ( ! $rows ) {
-		// Site Kit lowercases the page filter (Core/Util/Google_URL_Normalizer), and Google matches it exactly.
-		$address = isset( $a['_url'] ) ? wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY ) : '';
-		$result['note'] = match ( true ) {
-			$scanned > 0                            => "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$scanned} rows Search Console returned.",
-			1 === preg_match( '/[A-Z]/', $address ) => 'Site Kit looks pages up in lowercase, so an address with capital letters can come back empty even when it has data. To find it, leave out url/post_id and add "page" to dimensions.',
-			default                                 => 'No Search Console data for these dates and filters. Google publishes it two to three days late, so try an earlier or longer range.',
-		};
+	$notes = [];
+	if ( null !== $reached && $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS ) {
+		$notes[] = 'Google returned its maximum of ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . " rows, listed by date from the oldest, so these rows reach only up to {$reached}. Use a shorter range or fewer dimensions to cover the rest.";
+	}
+	if ( ! $rows && $usable ) {
+		$notes[] = "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$usable} rows Search Console returned.";
+	} elseif ( ! $rows ) {
+		$notes[] = 'No Search Console data for these dates and filters. Google keeps 16 months, and the last two or three days may be incomplete, so try a longer or more recent range.';
+		if ( isset( $a['_url'] ) ) {
+			$notes[] = 'Search Console matches the page address exactly, trailing slash included' . ( isset( $a['post_id'] ) ? '.' : '; post_id gives the published address of a post or page.' );
+			// Site Kit lowercases the filter (Core/Util/Google_URL_Normalizer). Percent-escapes are decoded
+			// after that, so their capitals don't matter.
+			$address = wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY );
+			if ( preg_match( '/[A-Z]/', (string) preg_replace( '/%[0-9A-Fa-f]{2}/', '', $address ) ) ) {
+				$notes[] = 'Site Kit looks pages up in lowercase, so an address with capital letters can come back empty even when it has data. To find it, leave out url/post_id and add "page" to dimensions.';
+			}
+		}
+	}
+	if ( $notes ) {
+		$result['note'] = implode( ' ', $notes );
 	}
 	return $result;
 }

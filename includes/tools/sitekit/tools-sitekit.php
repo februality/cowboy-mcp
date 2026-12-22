@@ -24,7 +24,7 @@ return [
 		),
 		Cowboy_MCP_Tools::tool(
 			'wp_sitekit_search_performance',
-			"[Site Kit] Search Console clicks, impressions, CTR (0 to 1) and average position for this site or one page, through the Site Kit plugin. To find titles and descriptions worth rewriting: dimensions [\"page\",\"query\"], sort_by \"impressions\", min_impressions 100, then take the rows with a low ctr and improve those pages with wp_seo_update_meta. Sorting, min_impressions and limit are applied to up to 1,000 rows that Google returns, its top ones by clicks; truncated is true when more rows matched than were returned, or Google cut its own list at 1,000. Google's data lags two to three days. Read-only. If it fails for lack of access, wp_sitekit_status says what to do.",
+			"[Site Kit] Search Console clicks, impressions, CTR (0 to 1) and average position for this site or one page, through the Site Kit plugin. To find titles and descriptions worth rewriting: dimensions [\"page\",\"query\"], sort_by \"impressions\", min_impressions 100, then take the rows with a low ctr and improve those pages with wp_seo_update_meta. Sorting, min_impressions and limit are applied to up to 1,000 rows that Google returns: its top ones by clicks, or, with date in dimensions, the earliest days (rows come from Google oldest first; note then says which day they reach). truncated is true when more rows matched than were returned, or Google cut its own list at 1,000. The last two or three days may be incomplete. Read-only. If it fails for lack of access, wp_sitekit_status says what to do.",
 			[
 				'period'          => [ 'type' => 'string', 'description' => 'Days ending yesterday (default last-28-days). Or give start_date and end_date', 'enum' => array_keys( COWBOY_MCP_SITEKIT_PERIODS ) ],
 				'start_date'      => [ 'type' => 'string', 'description' => 'First day, YYYY-MM-DD (with end_date; at most 16 months)' ],
@@ -33,7 +33,7 @@ return [
 				'url'             => [ 'type' => 'string', 'description' => 'Only this page: a full address on this site' ],
 				'post_id'         => [ 'type' => 'integer', 'description' => 'Only this published post or page (instead of url)' ],
 				'limit'           => [ 'type' => 'integer', 'description' => 'Rows to return (default 50)', 'minimum' => 1, 'maximum' => COWBOY_MCP_SITEKIT_SEARCH_ROWS ],
-				'sort_by'         => [ 'type' => 'string', 'description' => 'Default clicks. position sorts best (lowest) first, the others highest first', 'enum' => COWBOY_MCP_SITEKIT_SEARCH_SORT ],
+				'sort_by'         => [ 'type' => 'string', 'description' => 'Default clicks. position sorts best (lowest) first, date oldest first (needs date in dimensions), the others highest first', 'enum' => COWBOY_MCP_SITEKIT_SEARCH_SORT ],
 				'min_impressions' => [ 'type' => 'integer', 'description' => 'Leave out rows seen fewer times than this (default 0)', 'minimum' => 0 ],
 			],
 			[ 'title' => 'Search Console Performance' ] + $cowboy_mcp_sitekit_ro
