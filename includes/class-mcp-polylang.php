@@ -101,6 +101,7 @@ class Cowboy_MCP_Polylang {
 	 * It joins the current group of the first stored member that still exists in its stored language and whose
 	 * group has no other object in this language; if there is none, it only gets the language. A missing language,
 	 * or one the site no longer has, changes nothing (Polylang would take the object's language away).
+	 * Not for an object that is in another group by now: Polylang would break that group up.
 	 *
 	 * @param array $i18n { lang: ?string, translations: array<string,int> }
 	 */
