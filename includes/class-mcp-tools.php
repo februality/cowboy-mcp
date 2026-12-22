@@ -556,7 +556,7 @@ class Cowboy_MCP_Tools {
             ++self::$handler_depth;
             try {
                 $run    = static fn() => call_user_func( $handler, $args );
-                $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( $run ) : $run();
+                $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( static fn() => Cowboy_MCP_Polylang::with_translated_terms( $run ) ) : $run();
             } finally {
                 --self::$handler_depth;
             }

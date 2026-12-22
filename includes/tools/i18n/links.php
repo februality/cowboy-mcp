@@ -335,6 +335,10 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
     if ( $left ) {
         $steps[] = "Not named in translations, so no longer linked with them: {$kind} " . implode( ", {$kind} ", $left ) . '.';
     }
+    $waiting = 'post' === $kind ? cowboy_mcp_i18n_waiting( $after['groups'], $before['groups'] ) : [];
+    if ( $waiting ) {
+        $steps[] = cowboy_mcp_i18n_waiting_step( implode( ', ', array_map( static fn( $id ) => "post {$id}", $waiting ) ) . ( 1 === count( $waiting ) ? ' is' : ' are' ), array_keys( $waiting ) );
+    }
     if ( $addresses ) {
         $steps[] = 'Polylang puts the language into the address, so these have a new one: ' . implode( ', ', $addresses ) . '. Links to the old address may stop working.';
     }
@@ -349,6 +353,30 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
         $steps[] = 'Polylang adjusts parents when something is saved. Saving these as they are (' . ( Cowboy_MCP_Drafts::active() ? '' : 'with a tool, or ' ) . 'in wp-admin) changes where content is: ' . implode( '; ', $saves ) . '.';
     }
     return $steps;
+}
+
+/**
+ * Translations that are not published but take the place of a published post from now on, by language: Polylang looks up
+ * a post that a page embeds by its ID in the language of that page, and does not ask for its status.
+ *
+ * @param array<int,array<string,int>> $after  Groups by post, as links() returns them.
+ * @param array<int,array<string,int>> $before
+ * @return array<string,int>
+ */
+function cowboy_mcp_i18n_waiting( array $after, array $before ): array {
+    $waiting = [];
+    foreach ( $after as $id => $group ) {
+        foreach ( 'publish' === get_post_status( $id ) ? array_diff_assoc( $group, $before[ $id ] ?? [] ) : [] as $lang => $other ) {
+            if ( $other !== $id && 'publish' !== get_post_status( $other ) ) {
+                $waiting[ $lang ] = $other;
+            }
+        }
+    }
+    return $waiting;
+}
+
+function cowboy_mcp_i18n_waiting_step( string $until, array $languages ): string {
+    return "Until {$until} published, places in " . implode( ', ', array_map( static fn( $lang ) => "\"{$lang}\"", $languages ) ) . ' that embed the original by its ID (a page that a theme or plugin shows inside another one, for example) can stay empty: Polylang already looks for the translation there.';
 }
 
 /** The address of something visitors can open, when it changes with the language; otherwise null. */

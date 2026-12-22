@@ -93,16 +93,52 @@ class Cowboy_MCP_Polylang {
 	 * language for its translation, or drops it, on every save; a post can still hold one from before.
 	 */
 	public static function with_exact_terms( callable $fn ): mixed {
-		$check    = [ self::active() ? PLL()->posts ?? null : null, 'set_object_terms' ];
-		$priority = $check[0] ? has_action( 'set_object_terms', $check ) : false;
-		if ( false === $priority ) {
-			return $fn();
+		$checks = [ [ [ self::active() ? PLL()->posts ?? null : null, 'set_object_terms' ], 4 ], [ [ __CLASS__, 'use_translated_terms' ], 6 ] ];
+		$off    = [];
+		foreach ( $checks as [ $check, $arguments ] ) {
+			$priority = $check[0] ? has_action( 'set_object_terms', $check ) : false;
+			if ( false !== $priority ) {
+				remove_action( 'set_object_terms', $check, $priority );
+				$off[] = [ $check, $priority, $arguments ];
+			}
 		}
-		remove_action( 'set_object_terms', $check, $priority );
 		try {
 			return $fn();
 		} finally {
-			add_action( 'set_object_terms', $check, $priority, 4 );
+			foreach ( $off as [ $check, $priority, $arguments ] ) {
+				add_action( 'set_object_terms', $check, $priority, $arguments );
+			}
+		}
+	}
+
+	/** Run $fn, inside with_exact_terms(), so that a term it adds to a post in another language is swapped for its translation, where there is one. */
+	public static function with_translated_terms( callable $fn ): mixed {
+		if ( ! self::active() ) {
+			return $fn();
+		}
+		add_action( 'set_object_terms', [ __CLASS__, 'use_translated_terms' ], 10, 6 );
+		try {
+			return $fn();
+		} finally {
+			remove_action( 'set_object_terms', [ __CLASS__, 'use_translated_terms' ], 10 );
+		}
+	}
+
+	/** What Polylang does to a post's terms on a save, but only to the new ones, and without making a term. */
+	public static function use_translated_terms( $post_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ): void {
+		$added = array_diff( array_map( 'intval', (array) $tt_ids ), array_map( 'intval', (array) $old_tt_ids ) );
+		$lang  = $added && self::translates( 'term', (string) $taxonomy ) ? self::language( 'post', (int) $post_id ) : null;
+		$swap  = [];
+		foreach ( null === $lang ? [] : $added as $tt_id ) {
+			$term = get_term_by( 'term_taxonomy_id', $tt_id );
+			$to   = $term && self::language( 'term', $term->term_id ) !== $lang ? self::members( 'term', $term->term_id )[ $lang ] ?? 0 : 0;
+			if ( $to ) {
+				$swap[ $term->term_id ] = (int) $to;
+			}
+		}
+		if ( $swap ) {
+			wp_set_object_terms( (int) $post_id, array_values( $swap ), $taxonomy, true );
+			wp_remove_object_terms( (int) $post_id, array_keys( $swap ), $taxonomy );
 		}
 	}
 

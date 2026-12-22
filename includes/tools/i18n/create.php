@@ -189,6 +189,12 @@ function cowboy_mcp_i18n_create_offline( WP_Post $source, array $args ): array {
     return 'publish' === $status ? [] : cowboy_mcp_i18n_offline( array_fill_keys( $group, $group + [ $args['language'] => 0 ] ), $status, 'private' === $status ? 'from the title' : (string) ( $args['slug'] ?? '' ) );
 }
 
+/** The step about places that embed a published post of the group, which look for the new translation at once. */
+function cowboy_mcp_i18n_create_waiting( WP_Post $source, array $args ): array {
+    $live = array_filter( Cowboy_MCP_Polylang::members( 'post', $source->ID ), static fn( $id ) => 'publish' === get_post_status( $id ) );
+    return $live && 'publish' !== ( $args['status'] ?? 'draft' ) ? [ cowboy_mcp_i18n_waiting_step( 'this translation is', [ $args['language'] ] ) ] : [];
+}
+
 /** WordPress saves no post without title, content and excerpt when its type supports all three. */
 function cowboy_mcp_i18n_empty_error( array $args, WP_Post $source ): ?WP_Error {
     $type = $source->post_type;
@@ -462,7 +468,7 @@ function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
         return new WP_Error( 'not_found', "Post {$args['source_id']} not found." );
     }
     $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
-    $offline = cowboy_mcp_i18n_create_offline( $source, $args );
+    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ) );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
@@ -470,7 +476,7 @@ function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
         'would_copy' => cowboy_mcp_i18n_copied( $source, $args ),
     ] + cowboy_mcp_i18n_open_items( $source, $args )
         + ( $hidden ? [ 'hidden_fields_to_check' => $hidden ] : [] )
-        + ( $offline ? [ 'next_steps' => $offline ] : [] );
+        + ( $steps ? [ 'next_steps' => $steps ] : [] );
 }
 
 /* ================================================================
@@ -899,6 +905,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     if ( 'private' === $source->post_status ) {
         $steps[] = 'The source is private: publishing this translation would make its text public.';
     }
+    $steps = array_merge( $steps, cowboy_mcp_i18n_create_waiting( $source, $args ) );
     if ( 'publish' !== ( $args['status'] ?? 'draft' ) ) {
         $steps[] = 'Let the owner review it before it is published.';
     }
