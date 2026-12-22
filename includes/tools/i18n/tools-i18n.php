@@ -13,6 +13,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/create.php';
 require_once __DIR__ . '/create-term.php';
 require_once __DIR__ . '/links.php';
+require_once __DIR__ . '/strings.php';
 
 $cowboy_mcp_i18n_ro = [
     'readOnlyHint'    => true,
@@ -104,6 +105,43 @@ return [
                 'confirm'      => $cowboy_mcp_i18n_confirm,
             ],
             [ 'title' => 'Link Translations' ] + $cowboy_mcp_i18n_links
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_list_strings',
+            '[Multilingual] The short site texts Polylang can translate that are not posts or terms: site title, tagline, date and time format, titles and texts of classic widgets, and texts in the settings of some plugins. Per text its name, its group, the text itself and the translation in every language, null where there is none. A translation that equals the text counts as translated. Texts registered by themes and plugins in their code are not listed here: the owner translates them in wp-admin under Languages > Translations. Read-only.',
+            [
+                'search'          => [ 'type' => 'string', 'description' => 'Only texts whose name, text or translation contains this' ],
+                'group'           => [ 'type' => 'string', 'description' => 'Only this group, for example WordPress or Widget' ],
+                'untranslated_in' => [ 'type' => 'string', 'description' => 'Only texts without a translation in this language (slug, from wp_i18n_list_languages)' ],
+                'limit'           => [ 'type' => 'integer', 'description' => 'Texts to return (default 100)', 'minimum' => 1, 'maximum' => 500 ],
+                'offset'          => [ 'type' => 'integer', 'description' => 'Texts to skip (default 0)', 'minimum' => 0 ],
+            ],
+            [ 'title' => 'List Site Texts' ] + $cowboy_mcp_i18n_ro
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_update_strings',
+            '[Multilingual] Translate short site texts (site title, tagline, widget titles and texts, see wp_i18n_list_strings) into one language. Visitors see the translations at once. The texts themselves and other languages do not change. Name each text by name, or by string when several share a name. An empty translation clears it, and visitors see the original text again. One text that cannot be saved refuses the whole call. Texts registered by themes and plugins in their code cannot be changed here: the owner translates them in wp-admin under Languages > Translations. The result shows every translation before and after. Undoable with wp_undo_change.',
+            [
+                'language'              => [ 'type' => 'string', 'description' => 'Language slug, from wp_i18n_list_languages', 'required' => true ],
+                'strings'               => [
+                    'type'        => 'array',
+                    'description' => 'The translations, at most 100, for example [{"name": "blogname", "translation": "Schuhladen"}]',
+                    'items'       => [
+                        'type'       => 'object',
+                        'properties' => [
+                            'name'        => [ 'type' => 'string', 'description' => 'Name of the text, when only one text has it' ],
+                            'string'      => [ 'type' => 'string', 'description' => 'The text itself, exactly as listed' ],
+                            'translation' => [ 'type' => 'string', 'description' => 'The translation, "" to clear it' ],
+                        ],
+                        'required'   => [ 'translation' ],
+                    ],
+                    'minItems'    => 1,
+                    'maxItems'    => COWBOY_MCP_I18N_MAX_STRINGS,
+                    'required'    => true,
+                ],
+                'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Allow script-capable markup in translations (default false)' ],
+            ],
+            [ 'title' => 'Translate Site Texts' ] + $cowboy_mcp_i18n_links
         ),
     ],
 
@@ -226,5 +264,9 @@ return [
         'wp_i18n_set_language' => static fn( array $args ) => cowboy_mcp_i18n_change_links( 'wp_i18n_set_language', $args ),
 
         'wp_i18n_link_translations' => static fn( array $args ) => cowboy_mcp_i18n_change_links( 'wp_i18n_link_translations', $args ),
+
+        'wp_i18n_list_strings' => 'cowboy_mcp_i18n_list_strings',
+
+        'wp_i18n_update_strings' => 'cowboy_mcp_i18n_update_strings',
     ],
 ];

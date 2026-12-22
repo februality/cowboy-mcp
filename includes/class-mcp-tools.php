@@ -118,6 +118,7 @@ class Cowboy_MCP_Tools {
         'wp_i18n_create_translation' => 'cowboy_mcp_i18n_check_create',
         'wp_i18n_set_language'       => 'cowboy_mcp_i18n_check_set_language',
         'wp_i18n_link_translations'  => 'cowboy_mcp_i18n_check_link',
+        'wp_i18n_update_strings'     => 'cowboy_mcp_i18n_check_strings',
     ];
 
     /** Map from domain file path to category name. */
@@ -195,7 +196,7 @@ class Cowboy_MCP_Tools {
         'events'         => 'The Events Calendar: events, venues, organizers; recurring series and occurrences with Events Calendar Pro',
         'redirects'      => 'redirects and 404 log (Redirection plugin)',
         'analytics'      => 'Google Analytics, Search Console and PageSpeed through Site Kit (read-only)',
-        'multilingual'   => 'languages, translations and untranslated content (Polylang)',
+        'multilingual'   => 'languages, translations, untranslated content and site texts (Polylang)',
         'abilities'      => 'abilities registered by other plugins through the WordPress Abilities API (WooCommerce, the AI plugin\'s core abilities, core...) - each runs its own permission check; not undoable',
     ];
 
@@ -418,7 +419,7 @@ class Cowboy_MCP_Tools {
             if ( 'read_only' === $scope_mode ) {
                 $message = "This credential is read-only; {$name} is not a read-only tool.";
             } elseif ( 'drafts' === $scope_mode ) {
-                $message = "This credential is drafts-only: it can create drafts and propose changes to live posts as draft copies, but {$name} changes the live site.";
+                $message = "This credential is drafts-only: it can create drafts and propose changes to live posts as draft copies, but {$name} " . ( empty( $scope_annotations['readOnlyHint'] ) ? 'changes the live site.' : 'serves only changes to the live site.' );
             } else {
                 $message = "This credential's scope does not include {$name}.";
             }
@@ -841,6 +842,10 @@ class Cowboy_MCP_Tools {
         if ( in_array( $name, [ 'wp_i18n_set_language', 'wp_i18n_link_translations' ], true ) ) {
             $preview['plan']        = cowboy_mcp_i18n_links_report( $name, $filtered_args, cowboy_mcp_i18n_links_plan( $name, $filtered_args ) );
             $preview['description'] = 'Would change languages and translation groups as in plan: before and after. Nothing else about the content changes.';
+        }
+        if ( $name === 'wp_i18n_update_strings' ) {
+            $preview['plan']        = cowboy_mcp_i18n_strings_report( $filtered_args, cowboy_mcp_i18n_strings_plan( $filtered_args )['items'] );
+            $preview['description'] = "Would store translations of site texts in \"{$filtered_args['language']}\" as in plan: before and after.";
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
         if ( ( self::$tool_categories[ $name ] ?? '' ) === 'abilities' ) {

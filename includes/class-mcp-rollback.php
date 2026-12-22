@@ -192,6 +192,7 @@ class Cowboy_MCP_Rollback {
 		'wp_i18n_create_translation' => [ 'action' => 'create', 'result_id' => 'id', 'i18n_kind' => true ], // type resolved below
 		'wp_i18n_set_language'       => [ 'type' => 'i18n_links', 'action' => 'update' ], // the handler reports it: links_changed()
 		'wp_i18n_link_translations'  => [ 'type' => 'i18n_links', 'action' => 'update' ],
+		'wp_i18n_update_strings'     => [ 'type' => 'i18n_strings', 'action' => 'update' ], // the same: strings_changed()
 	];
 
 	/**
@@ -381,9 +382,9 @@ class Cowboy_MCP_Rollback {
 				return $handle;
 			}
 
-			if ( $strategy['type'] === 'i18n_links' ) {
+			if ( in_array( $strategy['type'], [ 'i18n_links', 'i18n_strings' ], true ) ) {
 				$handle = [
-					'tool' => $tool, 'type' => 'i18n_links', 'action' => 'update',
+					'tool' => $tool, 'type' => $strategy['type'], 'action' => 'update',
 					'object_id' => '', 'object_label' => null, 'before' => null, 'rows' => [], 'reason' => null,
 				];
 				self::$pending = $handle;
@@ -467,6 +468,27 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
+	/**
+	 * Handler-assisted capture (wp_i18n_update_strings): all translated site texts of a language before and after, read
+	 * while the handler holds its lock.
+	 *
+	 * @param string[] $texts  The site texts whose translation changed.
+	 * @param array    $before As Cowboy_MCP_Polylang::stored_strings() returns it.
+	 * @param array    $after  The same.
+	 */
+	public static function strings_changed( string $lang, array $texts, array $before, array $after ): void {
+		if ( self::$pending !== null ) {
+			$more  = count( $texts ) - 3;
+			$names = array_map( static fn( $text ) => '"' . wp_html_excerpt( Cowboy_MCP_Privacy::mask_text( $text ), 40, '...' ) . '"', array_slice( $texts, 0, 3 ) );
+			self::$pending = array_merge( self::$pending, [
+				'object_id'    => $lang,
+				'object_label' => "Site texts in {$lang}: " . implode( ', ', $names ) . ( $more > 0 ? " and {$more} more" : '' ),
+				'before'       => $before,
+				'after'        => $after,
+			] );
+		}
+	}
+
 	public static function discard( ?array $capture ): void {
 		self::$pending = null;
 		// A checkpoint id set by a handler that then failed must not be attributed
@@ -523,11 +545,11 @@ class Cowboy_MCP_Rollback {
 				] );
 			}
 
-			if ( $capture['type'] === 'i18n_links' ) {
+			if ( in_array( $capture['type'], [ 'i18n_links', 'i18n_strings' ], true ) ) {
 				return null === $capture['before'] ? null : self::insert_row( [
 					'tool'         => $capture['tool'],
 					'action'       => 'update',
-					'object_type'  => 'i18n_links',
+					'object_type'  => $capture['type'],
 					'object_id'    => $capture['object_id'],
 					'object_label' => $capture['object_label'],
 					'before_state' => $capture['before'],
@@ -716,6 +738,9 @@ class Cowboy_MCP_Rollback {
 	 */
 	public static function snapshot( string $type, string $id ): ?array {
 		switch ( $type ) {
+			case 'i18n_strings':
+				return Cowboy_MCP_Polylang::stored_strings( $id );
+
 			case 'option':
 				$v = get_option( $id, self::OPTION_MISSING );
 				if ( self::OPTION_MISSING === $v ) {
@@ -1159,6 +1184,9 @@ class Cowboy_MCP_Rollback {
 
 			case 'i18n_links':
 				return cowboy_mcp_i18n_locked( $state['kind'], $state['ids'], static fn() => cowboy_mcp_i18n_save_links( $state['kind'], $state ) );
+
+			case 'i18n_strings':
+				return Cowboy_MCP_Polylang::restore_strings( $id, $state );
 
 			case 'post':
 				$r = self::restore_post( (int) $id, $state, $translation );
@@ -2241,6 +2269,16 @@ class Cowboy_MCP_Rollback {
 	/* ── Undo engine ───────────────────────────────────────── */
 
 	public static function undo( int $change_id, bool $force = false, string $actor = 'mcp' ): array|WP_Error {
+		$undo = static fn() => self::undo_row( $change_id, $force, $actor );
+		if ( 'i18n_strings' === ( self::get_row( $change_id )['object_type'] ?? '' ) && Cowboy_MCP_Polylang::active() ) {
+			// A row holds all texts of the language: none may be saved between the conflict check and the restore.
+			Cowboy_MCP_Tools::boot_domains();
+			return cowboy_mcp_i18n_strings_locked( $undo );
+		}
+		return $undo();
+	}
+
+	private static function undo_row( int $change_id, bool $force, string $actor ): array|WP_Error {
 		global $wpdb;
 		$row = self::get_row( $change_id );
 		if ( $row === null ) {
@@ -2281,6 +2319,13 @@ class Cowboy_MCP_Rollback {
 			$unavailable = Cowboy_MCP_Polylang::unavailable_error( (string) $row['before_state']['kind'], $ids, $ids, (array) $row['before_state']['languages'] );
 			if ( $unavailable ) {
 				return $unavailable;
+			}
+		}
+
+		if ( 'i18n_strings' === $type ) {
+			$error = Cowboy_MCP_Polylang::strings_error( $id );
+			if ( $error ) {
+				return $error;
 			}
 		}
 
@@ -2454,6 +2499,9 @@ class Cowboy_MCP_Rollback {
 			if ( 'hard' === $block || 'invalid' === $block || ( $redo && 'soft' === $block && ! $power ) ) {
 				return new WP_Error( 'protected_option', "Restoring option '{$id}' needs Power mode (or is never allowed through MCP)." );
 			}
+		}
+		if ( 'i18n_strings' === $type && $force && Cowboy_MCP_Polylang::active() ) {
+			return cowboy_mcp_i18n_strings_force_error( $id, $row['before_state'] );
 		}
 		if ( 'file' === $type && $redo && null !== $row['before_state'] && function_exists( 'cowboy_mcp_resolve_wp_content_path' ) ) {
 			$full = cowboy_mcp_resolve_wp_content_path( $id );
@@ -3029,6 +3077,9 @@ class Cowboy_MCP_Rollback {
 		if ( in_array( $object_type, [ 'post', 'media' ], true ) && is_array( $state['meta'] ?? null ) && class_exists( 'Cowboy_MCP_Privacy' ) ) {
 			// The post tools' meta rule: a form submission's or sent email's secret-bearing meta stays out.
 			$state['meta'] = Cowboy_MCP_Privacy::post_meta_for_agents( $state['meta'], is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : '' );
+		}
+		if ( 'i18n_strings' === $object_type ) { // Also translations of values the option tools hide.
+			$state['stored'] = '(' . count( (array) $state['stored'] ) . ' translated site texts)';
 		}
 		foreach ( (array) ( $state['siblings'] ?? [] ) as $sibling => $sibling_state ) {
 			$state['siblings'][ $sibling ] = self::preview_state( $sibling_state, $object_type, (string) $sibling );

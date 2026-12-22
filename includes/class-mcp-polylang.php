@@ -483,6 +483,85 @@ class Cowboy_MCP_Polylang {
 		return $stay;
 	}
 
+	/* ── Site texts ────────────────────────────────────────── */
+
+	/** Where Polylang keeps the translations of the site's texts: a list of [ text, translation ] on the language. */
+	private const STRINGS_META = '_pll_strings_translations';
+
+	/** The term of a language, 0 when there is none, also for one that is switched off. */
+	private static function language_term( string $lang ): int {
+		$term = self::active() ? get_term_by( 'slug', $lang, 'language' ) : null;
+		return $term instanceof WP_Term && $term->slug === $lang ? $term->term_id : 0; // It finds "en" for "EN" too.
+	}
+
+	/**
+	 * The translated site texts of a language exactly as stored, and as they are now: neither from WordPress's cache nor
+	 * from Polylang's own copy, which may be older than what another request saved. `stored` is null when there are none
+	 * yet; the whole answer is null when there is no such language.
+	 *
+	 * @return array{stored: mixed}|null
+	 */
+	public static function stored_strings( string $lang ): ?array {
+		$id = self::language_term( $lang );
+		if ( ! $id ) {
+			return null;
+		}
+		wp_cache_delete( $id, 'term_meta' );
+		return [ 'stored' => metadata_exists( 'term', $id, self::STRINGS_META ) ? get_term_meta( $id, self::STRINGS_META, true ) : null ];
+	}
+
+	/** Stored texts as Polylang's own object, read as its import_from_db() does. */
+	public static function strings_mo( mixed $stored ): PLL_MO {
+		$mo = new PLL_MO();
+		foreach ( is_array( $stored ) ? $stored : [] as $pair ) {
+			if ( is_array( $pair ) && is_scalar( $pair[0] ?? null ) && is_scalar( $pair[1] ?? null ) && '' !== (string) $pair[0] && '' !== (string) $pair[1] ) {
+				$mo->add_entry( $mo->make_entry( (string) $pair[0], (string) $pair[1] ) );
+			}
+		}
+		return $mo;
+	}
+
+	/** Store the translated site texts of a language as Polylang does. Returns stored_strings() after it. */
+	public static function save_strings( string $lang, PLL_MO $mo ): ?array {
+		$mo->export_to_db( PLL()->model->languages->get( $lang ) ); // It also drops Polylang's own copy.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's action: cache plugins clear their pages on it.
+		do_action( 'pll_save_strings_translations' );
+		return self::stored_strings( $lang );
+	}
+
+	/** Why the site texts of a language cannot be put back, null when they can. */
+	public static function strings_error( string $lang ): ?WP_Error {
+		if ( ! self::active() || ! class_exists( 'PLL_MO' ) ) {
+			return new WP_Error( 'undo_unsupported', 'Polylang is not active; activate it, then undo again.' );
+		}
+		if ( in_array( $lang, pll_languages_list(), true ) ) {
+			return null;
+		}
+		return self::language_term( $lang )
+			? new WP_Error( 'language_unavailable', "\"{$lang}\" exists but is not active in Polylang. Nothing was changed. The language has to be active in Polylang for this: ask the owner to activate it, then try again." )
+			: new WP_Error( 'language_gone', "The language \"{$lang}\" no longer exists on this site, so nothing was changed. Its translated texts went with it." );
+	}
+
+	/**
+	 * Put the translated site texts of a language back byte for byte.
+	 *
+	 * @param array $state As stored_strings() returned it.
+	 */
+	public static function restore_strings( string $lang, array $state ): bool|WP_Error {
+		$error = self::strings_error( $lang );
+		if ( $error ) {
+			return $error;
+		}
+		// Through Polylang first, because nothing else drops its own copy. It leaves out empty entries, so then as it was.
+		$now = self::save_strings( $lang, self::strings_mo( $state['stored'] ) );
+		if ( $now !== $state ) {
+			$id = self::language_term( $lang );
+			null === $state['stored'] ? delete_term_meta( $id, self::STRINGS_META ) : update_term_meta( $id, self::STRINGS_META, wp_slash( $state['stored'] ) );
+			$now = self::stored_strings( $lang );
+		}
+		return $now === $state ? true : new WP_Error( 'undo_failed', "The translated site texts in \"{$lang}\" could not be stored as they were." );
+	}
+
 	private static function exists( string $kind, int $id ): bool {
 		return $id > 0 && ( 'term' === $kind ? get_term( $id ) instanceof WP_Term : get_post( $id ) instanceof WP_Post );
 	}
