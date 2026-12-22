@@ -39,7 +39,7 @@ function cowboy_mcp_elementor_check_page( array $args ): array|WP_Error {
 function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
     $id       = (int) $args['post_id'];
     $document = cowboy_mcp_elementor_page_document( $id );
-    $blocked = is_wp_error( $document ) ? $document : cowboy_mcp_elementor_editor_error( $id );
+    $blocked  = is_wp_error( $document ) ? $document : cowboy_mcp_elementor_editor_error( $id );
     if ( $blocked ) {
         return $blocked;
     }
@@ -51,30 +51,48 @@ function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
         return $current;
     }
     $current = is_wp_error( $current ) ? [] : $current;
-    $allow   = Cowboy_MCP_Tools::is_clear_yes( $args['allow_unfiltered_html'] ?? false );
     if ( isset( $args['updates'] ) ) {
         $updates = $args['updates'];
         $error   = cowboy_mcp_elementor_updates_error( $updates );
-        $tree    = $error ?? cowboy_mcp_elementor_apply_updates( $current, $updates, $allow );
-        $tree    = is_wp_error( $tree ) ? $tree : ( cowboy_mcp_elementor_tree_error( $tree ) ?? $tree ); // What the page had may be broken.
+        $tree    = $error ?? cowboy_mcp_elementor_apply_updates( $current, $updates );
         $updated = $error ? 0 : count( array_unique( array_map( 'strval', array_column( $updates, 'id' ) ) ) );
     } else {
         $tree    = $args['elements'];
-        $tree    = cowboy_mcp_elementor_tree_error( $tree ) ?? cowboy_mcp_elementor_script_error( $current, $tree, $allow ) ?? $tree;
-        $updated = is_wp_error( $tree ) ? 0 : cowboy_mcp_elementor_count( $tree );
+        $updated = null;
     }
-    if ( is_wp_error( $tree ) ) {
-        return $tree;
+    // Also after updates: what the page had may be broken.
+    $error = is_wp_error( $tree ) ? $tree : ( cowboy_mcp_elementor_tree_error( $tree ) ?? cowboy_mcp_elementor_ids_error( $current, $tree ) ?? cowboy_mcp_elementor_kinds_error( $document, $current, $tree ) );
+    if ( $error ) {
+        return $error;
+    }
+    $allow = Cowboy_MCP_Tools::is_clear_yes( $args['allow_unfiltered_html'] ?? false );
+    $known = $allow ? [] : cowboy_mcp_elementor_scripts( $current );
+    $added = $allow ? [] : cowboy_mcp_elementor_added( $known, $tree );
+    if ( $added ) {
+        return cowboy_mcp_elementor_script_error( $added );
     }
     $stored = cowboy_mcp_elementor_predict( $document, $tree );
     if ( is_wp_error( $stored ) ) {
         return $stored;
+    }
+    // Cleaning can make a script of what was none. What it makes of the page as it is counts as there already.
+    if ( ! $allow && cowboy_mcp_elementor_added( $known, $stored ) ) {
+        $own   = cowboy_mcp_elementor_predict( $document, $current );
+        $added = cowboy_mcp_elementor_added( $known, $stored, is_wp_error( $own ) ? [] : cowboy_mcp_elementor_scripts( $own ) );
+        if ( $added ) {
+            return cowboy_mcp_elementor_script_error( $added );
+        }
     }
     $lost = $adjusted = [];
     cowboy_mcp_elementor_compare_elements( $tree, $stored, $lost, $adjusted );
     if ( $lost ) {
         return new WP_Error( 'elementor_would_drop', 'Elementor would not store these parts of the layout, so nothing was saved: ' . cowboy_mcp_elementor_list( $lost ) . '. Correct them, or leave them out on purpose (null removes a setting). Parts you did not send are already on the page, and any save would lose them.' );
     }
+    $kept = cowboy_mcp_elementor_kept( $current, $tree, $stored );
+    if ( $kept ) {
+        return new WP_Error( 'elementor_would_keep', 'This leaves out parts of the page that Elementor keeps, so nothing was saved: ' . cowboy_mcp_elementor_list( $kept ) . '. Send them as they are on the page, or remove the whole element they are in.' );
+    }
+    $updated ??= cowboy_mcp_elementor_count( $tree );
     $report = [ 'post_id' => $id, 'updated' => $updated, 'not_found' => [] ];
     if ( $adjusted ) {
         $report['adjusted'] = $adjusted;
@@ -173,26 +191,18 @@ function cowboy_mcp_elementor_list( array $items ): string {
  * The layout with settings of single elements changed. Keys are merged into an element's settings, null removes one.
  *
  * @param array $updates List of { id, settings }.
- * @param bool  $allow   Whether the caller permits new raw HTML and scripts. Only what changes is judged.
  */
-function cowboy_mcp_elementor_apply_updates( array $tree, array $updates, bool $allow ): array|WP_Error {
-    $changes = $found = $wrong = [];
+function cowboy_mcp_elementor_apply_updates( array $tree, array $updates ): array|WP_Error {
+    $changes = $found = [];
     foreach ( $updates as $update ) {
         $changes[ $update['id'] ] = array_replace( $changes[ $update['id'] ] ?? [], $update['settings'] );
     }
-    $apply = static function ( array $elements ) use ( &$apply, &$found, &$wrong, $changes ): array {
+    $apply = static function ( array $elements ) use ( &$apply, &$found, $changes ): array {
         foreach ( $elements as &$el ) {
             $id = is_array( $el ) ? ( $el['id'] ?? '' ) : '';
             if ( isset( $changes[ $id ] ) ) {
                 $found[ $id ] = ( $found[ $id ] ?? 0 ) + 1;
-                $settings     = (array) ( $el['settings'] ?? [] );
-                foreach ( $changes[ $id ] as $key => $value ) {
-                    // Elementor's widgets rely on the kind of value, for example a link is always an object.
-                    if ( null !== $value && ! empty( $settings[ $key ] ) && is_array( $settings[ $key ] ) !== is_array( $value ) ) {
-                        $wrong[] = cowboy_mcp_elementor_name( $el ) . ": {$key} (" . ( is_array( $value ) ? 'plain value' : 'list or object' ) . ')';
-                    }
-                    $settings[ $key ] = $value;
-                }
+                $settings     = array_replace( (array) ( $el['settings'] ?? [] ), $changes[ $id ] );
                 $el['settings'] = array_filter( $settings, static fn( $value, $key ) => null !== $value || ! array_key_exists( $key, $changes[ $id ] ), ARRAY_FILTER_USE_BOTH );
             }
             if ( ! empty( $el['elements'] ) && is_array( $el['elements'] ) ) {
@@ -210,53 +220,232 @@ function cowboy_mcp_elementor_apply_updates( array $tree, array $updates, bool $
     if ( $twice ) {
         return new WP_Error( 'invalid_params', 'These ids belong to more than one element of the page: ' . implode( ', ', $twice ) . '. Send the whole layout in elements instead.' );
     }
-    if ( $wrong ) {
-        return new WP_Error( 'invalid_params', 'These settings hold another kind of value: ' . cowboy_mcp_elementor_list( $wrong ) . '. Send each one whole, in the form wp_elementor_get_page_content shows it, or null to remove it.' );
+    return $new;
+}
+
+/** Every element by its id, without its children. An id may belong to more than one. */
+function cowboy_mcp_elementor_by_id( array $elements ): array {
+    $out = [];
+    foreach ( $elements as $el ) {
+        if ( is_array( $el ) ) {
+            $out[ (string) ( $el['id'] ?? '' ) ][] = array_diff_key( $el, [ 'elements' => 1 ] );
+            foreach ( cowboy_mcp_elementor_by_id( is_array( $el['elements'] ?? null ) ? $el['elements'] : [] ) as $id => $same ) {
+                $out[ $id ] = array_merge( $out[ $id ] ?? [], $same );
+            }
+        }
     }
-    return cowboy_mcp_elementor_script_error( $tree, $new, $allow ) ?? $new;
+    return $out;
+}
+
+/** Refuses ids that more elements share than do on the page: they would share their styles, and no update could reach them. */
+function cowboy_mcp_elementor_ids_error( array $current, array $tree ): ?WP_Error {
+    $had   = cowboy_mcp_elementor_by_id( $current );
+    $twice = array_filter( cowboy_mcp_elementor_by_id( $tree ), static fn( $same, $id ) => count( $same ) > max( 1, count( $had[ $id ] ?? [] ) ), ARRAY_FILTER_USE_BOTH );
+    return $twice ? new WP_Error( 'invalid_params', 'These ids belong to more than one element of the new layout: ' . cowboy_mcp_elementor_list( array_keys( $twice ) ) . '. Give each element an id of its own. Nothing was changed.' ) : null;
+}
+
+/* ================================================================
+ *  The kind of a value
+ * ================================================================ */
+
+/**
+ * Refuses new and changed settings that hold another kind of value than the element's control stores: many widgets throw
+ * on one when the page is shown. What the page already has passes, wherever it moves.
+ */
+function cowboy_mcp_elementor_kinds_error( \Elementor\Core\Base\Document $document, array $current, array $tree ): ?WP_Error {
+    $had = cowboy_mcp_elementor_by_id( $current );
+    $has = [];
+    $key = static fn( array $path, $value ): string => md5( serialize( [ $path, $value ] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
+    $add = static function ( array $values, array $path ) use ( &$add, &$has, $key ): void {
+        foreach ( $values as $name => $value ) {
+            $at                         = [ ...$path, is_int( $name ) ? '#' : $name ];
+            $has[ $key( $at, $value ) ] = true;
+            is_array( $value ) && $add( $value, $at );
+        }
+    };
+    foreach ( $had as $same ) {
+        foreach ( $same as $el ) {
+            $add( (array) ( $el['settings'] ?? [] ), [ $el['widgetType'] ?? $el['elType'] ?? '' ] );
+        }
+    }
+    $known = static fn( array $path, $value ): bool => isset( $has[ $key( $path, $value ) ] );
+    $wrong = cowboy_mcp_elementor_isolated( $document, static function () use ( $had, $tree, $known ): array {
+        $wrong = $controls = [];
+        foreach ( cowboy_mcp_elementor_by_id( $tree ) as $id => $same ) {
+            foreach ( $same as $el ) {
+                $type               = $el['widgetType'] ?? $el['elType'];
+                $controls[ $type ] ??= cowboy_mcp_elementor_controls( $el );
+                foreach ( cowboy_mcp_elementor_wrong_kinds( $controls[ $type ], $el['settings'] ?? [], [ $type ], $known, (array) ( $had[ $id ][0]['settings'] ?? [] ) ) as $setting => $kind ) {
+                    $wrong[] = cowboy_mcp_elementor_name( $el ) . ": {$setting} ({$kind})";
+                }
+            }
+        }
+        return $wrong;
+    } );
+    return $wrong ? new WP_Error( 'invalid_params', 'These settings need another kind of value, named in brackets: ' . cowboy_mcp_elementor_list( $wrong ) . '. Nothing was changed. Send each one whole, in the form wp_elementor_get_page_content shows it, or null to remove it.' ) : null;
+}
+
+/** The controls of an element's settings by name. None for an Elementor 4 element, whose values Elementor checks itself. */
+function cowboy_mcp_elementor_controls( array $el ): array {
+    $performance = '\Elementor\Core\Frontend\Performance'; // Outside wp-admin and REST, Elementor lists style controls only on request.
+    $style       = method_exists( $performance, 'set_use_style_controls' ) ? $performance::is_use_style_controls() : null;
+    try {
+        null === $style || $performance::set_use_style_controls( true );
+        $instance = \Elementor\Plugin::$instance->elements_manager->create_element_instance( [ 'settings' => [], 'elements' => [] ] + $el );
+        return $instance && ! method_exists( $instance, 'get_props_schema' ) ? $instance->get_controls() : [];
+    } catch ( \Throwable $e ) {
+        return []; // The save is refused for it, see cowboy_mcp_elementor_predict().
+    } finally {
+        null === $style || $performance::set_use_style_controls( $style );
+    }
+}
+
+/** The kind of value a control stores, or null when that is not known. */
+function cowboy_mcp_elementor_kind( array $control ): ?string {
+    $type = \Elementor\Plugin::$instance->controls_manager->get_control( $control['type'] ?? '' );
+    return match ( true ) {
+        ! $type instanceof \Elementor\Base_Data_Control => null,
+        $type instanceof \Elementor\Control_Repeater, $type instanceof \Elementor\Control_Gallery => 'list of objects',
+        $type instanceof \Elementor\Control_Base_Multiple => 'object',
+        ! empty( $control['multiple'] ) => 'list of plain values',
+        is_array( $control['default'] ?? null ) => 'list or object',
+        // A control of another plugin, and a hidden one, may hold a list although nothing says so.
+        ! str_starts_with( get_class( $type ), 'Elementor\\' ), 'hidden' === $control['type'] && '' === (string) ( $control['default'] ?? '' ) => null,
+        default => 'plain value',
+    };
+}
+
+/**
+ * @param array    $controls By name: those of an element, or the fields of a repeater's rows.
+ * @param string[] $path     The type of the element, and the names that lead to these settings; # for a row of a list.
+ * @param callable $known    ( path, value ): whether the page has that value there.
+ * @param array    $before   The settings of the same element on the page, for those without a control.
+ * @return array<string,string> setting => the kind it needs
+ */
+function cowboy_mcp_elementor_wrong_kinds( array $controls, array $settings, array $path, callable $known, array $before = [] ): array {
+    $wrong = [];
+    foreach ( $settings as $name => $value ) {
+        $at = [ ...$path, $name ];
+        if ( null === $value || $known( $at, $value ) ) {
+            continue;
+        }
+        $label = implode( '.', array_diff( array_slice( $at, 1 ), [ '#' ] ) );
+        if ( '__dynamic__' === $name || '__globals__' === $name ) {
+            if ( ! is_array( $value ) || array_filter( $value, static fn( $v, $k ) => ! is_string( $v ) || is_int( $k ), ARRAY_FILTER_USE_BOTH ) ) {
+                $wrong[ $label ] = 'object of texts';
+            }
+            continue;
+        }
+        $control = $controls[ $name ] ?? null;
+        $kind    = $control ? cowboy_mcp_elementor_kind( $control ) : null;
+        if ( null === $kind ) {
+            if ( ! empty( $before[ $name ] ) && is_array( $before[ $name ] ) !== is_array( $value ) ) {
+                $wrong[ $label ] = is_array( $value ) ? 'plain value' : 'list or object';
+            }
+            continue;
+        }
+        $list = is_array( $value ) && array_values( $value ) === $value;
+        $fits = match ( $kind ) {
+            'plain value'          => is_scalar( $value ),
+            'object'               => '' === $value || ( is_array( $value ) && ( ! $list || ! $value ) ), // Elementor takes '' for an empty one.
+            'list of plain values' => '' === $value || ( $list && ! array_filter( $value, 'is_array' ) ),
+            'list of objects'      => $list && count( array_filter( $value, 'is_array' ) ) === count( $value ),
+            default                => is_array( $value ),
+        };
+        if ( ! $fits || isset( $value['$$type'] ) ) { // An Elementor 4 value in an older kind of element.
+            $wrong[ $label ] = $kind;
+        } elseif ( 'object' === $kind && $value ) {
+            $wrong += cowboy_mcp_elementor_wrong_members( $control, $value, $at, $known );
+        } elseif ( 'list of objects' === $kind ) {
+            foreach ( $value as $row ) {
+                $wrong += cowboy_mcp_elementor_wrong_kinds( array_column( $control['fields'] ?? [], null, 'name' ), $row, [ ...$at, '#' ], $known );
+            }
+        }
+    }
+    return $wrong;
+}
+
+/** The same for the values inside an object, for example the url of a link, by the default value of its control. */
+function cowboy_mcp_elementor_wrong_members( array $control, array $value, array $path, callable $known ): array {
+    $wrong    = [];
+    $defaults = \Elementor\Plugin::$instance->controls_manager->get_control( $control['type'] )->get_default_value();
+    foreach ( array_intersect_key( $value, $defaults ) as $name => $member ) {
+        $list = is_array( $defaults[ $name ] );
+        $icon = 'icons' === $control['type'] && 'value' === $name && isset( $member['url'] ) && is_string( $member['url'] ); // An uploaded icon.
+        if ( null !== $member && is_array( $member ) !== $list && ! $icon && ! $known( [ ...$path, $name ], $member ) ) {
+            $wrong[ implode( '.', array_diff( array_slice( [ ...$path, $name ], 1 ), [ '#' ] ) ) ] = $list ? 'list or object' : 'plain value';
+        }
+    }
+    return $wrong;
 }
 
 /* ================================================================
  *  Raw HTML and scripts
  * ================================================================ */
 
-/** Refuses raw HTML, custom code and script-capable values the page doesn't have yet, unless the caller permits them. */
-function cowboy_mcp_elementor_script_error( array $current, array $new, bool $allow ): ?WP_Error {
-    $added = $allow ? [] : array_diff_key( cowboy_mcp_elementor_scripts( $new ), cowboy_mcp_elementor_scripts( $current ) );
-    return $added ? new WP_Error( 'unfiltered_html_blocked', 'This adds raw HTML, custom code or script-capable content to the page: ' . cowboy_mcp_elementor_list( array_values( $added ) ) . '. Pass allow_unfiltered_html: true to permit it (this writes unfiltered HTML/JS that runs on the front end).' ) : null;
+/** @param string[] $added "element: setting" */
+function cowboy_mcp_elementor_script_error( array $added ): WP_Error {
+    return new WP_Error( 'unfiltered_html_blocked', 'This adds raw HTML, custom code or script-capable content to the page: ' . cowboy_mcp_elementor_list( $added ) . '. Pass allow_unfiltered_html: true to permit it (this writes unfiltered HTML/JS that runs on the front end).' );
 }
 
 /**
- * Every value of a layout that Elementor may print as script. The key stands for the kind of element, the setting and the
- * value, not for the place in the page or in a list: moving such a value or sending it again adds nothing.
+ * Where a layout holds scripts the page does not have, or has less often.
  *
- * @return array<string,string> key => "element: setting"
+ * @param array $known What the page has, as cowboy_mcp_elementor_scripts() lists it.
+ * @param array $more  The same for what Elementor would store for the page as it is.
+ * @return string[] "element: setting"
+ */
+function cowboy_mcp_elementor_added( array $known, array $elements, array $more = [] ): array {
+    $added = [];
+    foreach ( cowboy_mcp_elementor_scripts( $elements ) as $part => $places ) {
+        $old  = $known[ $part ] ?? [];
+        $many = count( $places ) - max( count( $old ), count( $more[ $part ] ?? [] ) );
+        if ( $many > 0 ) { // The places that did not have it are the likely ones.
+            $added = array_merge( $added, array_slice( [ ...array_diff( $places, $old ), ...array_intersect( $places, $old ) ], 0, $many ) );
+        }
+    }
+    return array_values( array_unique( $added ) );
+}
+
+/**
+ * Every part of a layout that Elementor may print as script (see Cowboy_MCP_Security::script_parts()), and where it is.
+ * The key stands for the kind of element, the setting and the part, not for the place in the page, in a list or in a
+ * text: moving a part, or changing the text beside it, adds nothing.
+ *
+ * @return array<string,string[]> key => "element: setting" of each time it is there
  */
 function cowboy_mcp_elementor_scripts( array $elements ): array {
     $found = [];
-    foreach ( $elements as $el ) {
-        if ( ! is_array( $el ) ) {
-            continue;
-        }
-        $walk = static function ( $value, array $path ) use ( &$walk, &$found, $el ): void {
-            $key = (string) end( $path );
-            $raw = ( 'settings' === $path[0] && 2 === count( $path ) && in_array( $key, COWBOY_MCP_ELEMENTOR_RAW_SETTINGS, true ) ) || ( 'styles' === $path[0] && 'custom_css' === $key );
-            // Elementor 4 keeps a custom attribute as a name and a value; together they can be an event handler.
-            $pair = 'key-value' === ( is_array( $value ) ? $value['$$type'] ?? '' : '' ) ? [ $value['value']['key']['value'] ?? '', $value['value']['value']['value'] ?? '' ] : null;
-            $text = $pair ? ' ' . implode( '="', array_map( static fn( $part ) => is_scalar( $part ) ? (string) $part : '', $pair ) ) . '"' : $value;
-            if ( ( $raw && ! empty( $value ) ) || ( is_string( $text ) && Cowboy_MCP_Security::value_risk( $text, $key ) > 0 ) ) {
-                $names = array_filter( $path, 'is_string' );
-                $found[ md5( (string) wp_json_encode( [ $el['widgetType'] ?? $el['elType'] ?? '', array_values( $names ), $value ] ) ) ] = cowboy_mcp_elementor_name( $el ) . ': ' . implode( '.', $names );
-            } elseif ( is_array( $value ) ) {
-                foreach ( $value as $name => $child ) {
-                    $walk( $child, [ ...$path, $name ] );
+    foreach ( cowboy_mcp_elementor_by_id( $elements ) as $same ) {
+        foreach ( $same as $el ) {
+            $walk = static function ( $value, array $path ) use ( &$walk, &$found, $el ): void {
+                $names = array_values( array_filter( $path, 'is_string' ) );
+                $key   = (string) end( $path );
+                $raw   = ! empty( $value ) && ( ( 'settings' === $path[0] && 2 === count( $path ) && in_array( $key, COWBOY_MCP_ELEMENTOR_RAW_SETTINGS, true ) ) || ( 'styles' === $path[0] && 'custom_css' === $key ) );
+                // Elementor 4 keeps a custom attribute as a name and a value; together they can be an event handler.
+                $pair = 'key-value' === ( is_array( $value ) ? $value['$$type'] ?? '' : '' ) ? [ $value['value']['key']['value'] ?? '', $value['value']['value']['value'] ?? '' ] : null;
+                $text = $pair ? ' ' . implode( '="', array_map( static fn( $part ) => is_scalar( $part ) ? (string) $part : '', $pair ) ) . '"' : $value;
+                $risk = is_string( $text ) ? Cowboy_MCP_Security::value_risk( $text, $key ) : 0;
+                if ( $raw && 'html' === $key && is_string( $value ) ) { // Only its text may change; the 1 is the HTML itself.
+                    $parts = [ 1, ...Cowboy_MCP_Security::script_parts( $value, true ) ];
+                } elseif ( $raw || ( $risk && ( $pair || $risk > Cowboy_MCP_Security::script_capable_count( $value ) ) ) ) {
+                    $parts = [ $value ];
+                } elseif ( $risk ) {
+                    $parts = Cowboy_MCP_Security::script_parts( $value );
+                } else {
+                    foreach ( is_array( $value ) ? $value : [] as $name => $child ) {
+                        $walk( $child, [ ...$path, $name ] );
+                    }
+                    return;
                 }
+                foreach ( $parts as $part ) {
+                    $found[ md5( serialize( [ $el['widgetType'] ?? $el['elType'] ?? '', $names, $part ] ) ) ][] = cowboy_mcp_elementor_name( $el ) . ': ' . implode( '.', $names ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
+                }
+            };
+            foreach ( $el as $name => $value ) {
+                $walk( $value, [ $name ] );
             }
-        };
-        foreach ( array_diff_key( $el, [ 'elements' => 1 ] ) as $name => $value ) {
-            $walk( $value, [ $name ] );
         }
-        $found += cowboy_mcp_elementor_scripts( is_array( $el['elements'] ?? null ) ? $el['elements'] : [] );
     }
     return $found;
 }
@@ -386,6 +575,47 @@ function cowboy_mcp_elementor_compare( array $asked, array $stored, string $path
     }
 }
 
+/**
+ * What a call takes out and Elementor stores all the same: without Pro, for example, the children and settings of a form
+ * that is sent without children.
+ *
+ * @return string[]
+ */
+function cowboy_mcp_elementor_kept( array $current, array $asked, array $stored ): array {
+    [ $had, $want ] = array_map( 'cowboy_mcp_elementor_by_id', [ $current, $asked ] );
+    $empty = static fn( $v ): bool => is_array( $v ) ? ! $v : '' === (string) $v;
+    $kept  = [];
+    $find  = static function ( array $had, array $want, array $have, string $path ) use ( &$find, &$kept, $empty ): void {
+        foreach ( $have as $key => $value ) {
+            $old = $had[ $key ] ?? null;
+            if ( $empty( $value ) || $empty( $old ) ) {
+                continue;
+            }
+            if ( $empty( $want[ $key ] ?? null ) ) {
+                if ( $value == $old ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Keys in any order.
+                    $kept[] = $path . $key;
+                }
+            } elseif ( is_array( $value ) && is_array( $old ) && is_array( $want[ $key ] ) ) {
+                $find( $old, $want[ $key ], $value, "{$path}{$key}." );
+            }
+        }
+    };
+    $own = array_flip( COWBOY_MCP_ELEMENTOR_OWN_KEYS );
+    foreach ( cowboy_mcp_elementor_by_id( $stored ) as $id => $same ) {
+        $name = cowboy_mcp_elementor_name( $same[0] );
+        if ( ! isset( $had[ $id ] ) ) {
+            continue;
+        }
+        if ( count( $same ) > count( $want[ $id ] ?? [] ) ) {
+            $kept[] = "{$name} (the whole element)";
+        } elseif ( 1 === count( $same ) ) {
+            $find( array_diff_key( $had[ $id ][0], $own ), array_diff_key( $want[ $id ][0], $own ), array_diff_key( $same[0], $own ), "{$name}: " );
+            $find( ...[ ...array_map( 'cowboy_mcp_elementor_interactions', [ $had[ $id ][0], $want[ $id ][0], $same[0] ] ), "{$name}: interactions." ] );
+        }
+    }
+    return $kept;
+}
+
 /** An element's interactions, which Elementor stores as JSON text, without the ids it gives them. */
 function cowboy_mcp_elementor_interactions( array $el ): array {
     $value = $el['interactions'] ?? [];
@@ -412,12 +642,12 @@ function cowboy_mcp_elementor_save_page( array $plan ): array|WP_Error {
         try {
             cowboy_mcp_elementor_isolated( $document, static fn() => $document->save( [ 'elements' => $plan['tree'] ] ) );
         } catch ( \Throwable $e ) {
-            return new WP_Error( 'elementor_error', 'Elementor could not save the layout: ' . $e->getMessage() . '. The page is as it was.' );
+            return new WP_Error( 'elementor_error', 'Elementor could not save the layout: ' . $e->getMessage() . '.' );
         }
         wp_cache_delete( $id, 'post_meta' );
         $stored = cowboy_mcp_elementor_get_content( $id );
         if ( is_wp_error( $stored ) || cowboy_mcp_elementor_comparable( $stored ) !== cowboy_mcp_elementor_comparable( $plan['stored'] ) ) {
-            return new WP_Error( 'elementor_error', 'Elementor did not store the layout as sent: another plugin probably changed it during the save. The page was put back as it was.' );
+            return new WP_Error( 'elementor_error', 'Elementor did not store the layout as sent: another plugin probably changed it during the save.' );
         }
         cowboy_mcp_elementor_mark_change( $id );
         $open = cowboy_mcp_elementor_editor_open( $id ) ? [ 'open_editor' => 'This page seems to be open in an editor right now. Tell the person to reload that editor before they change anything there: it still shows the page without this change.' ] : [];

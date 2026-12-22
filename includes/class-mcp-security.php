@@ -414,6 +414,70 @@ class Cowboy_MCP_Security {
         return max( (int) preg_match_all( self::SCRIPT_CAPABLE, $html ), (int) preg_match_all( self::SCRIPT_CAPABLE, $text ) );
     }
 
+    /** Tags whose content a browser reads in another way than the parser below, depending on its version and settings. */
+    private const UNSURE_TAGS = [ 'NOSCRIPT', 'TEMPLATE', 'SELECT', 'PLAINTEXT', 'FRAMESET', 'XMP' ];
+
+    /** Script-capable tags whose content belongs to them, and those that hold plain text only. */
+    private const WHOLE_TAGS = [ 'SVG', 'MATH', 'OBJECT', 'APPLET' ];
+    private const TEXT_TAGS  = [ 'SCRIPT', 'STYLE', 'IFRAME', 'TEXTAREA', 'TITLE', 'NOEMBED', 'NOFRAMES' ];
+
+    /**
+     * The script-capable parts of a fragment, to tell what an edit adds to those it already had: every such tag with its
+     * attributes (and content, where that runs too), text and comment. Read by WordPress's HTML parser as a browser does,
+     * so a tag in a comment, an attribute or a textarea is not the same part as the tag itself. A fragment that parser
+     * cannot read for certain (or WordPress before 6.7) is one part: any change to it is new.
+     *
+     * @param bool $all_tags Every tag and comment is a part.
+     * @return string[] Compare them only with each other.
+     */
+    public static function script_parts( string $html, bool $all_tags = false ): array {
+        $doc = method_exists( 'WP_HTML_Processor', 'get_namespace' ) ? WP_HTML_Processor::create_fragment( $html ) : null;
+        if ( ! $doc ) {
+            return [ $html ];
+        }
+        $parts  = [];
+        $risk   = 0;
+        $within = 0; // Depth of the tag whose content is being added to its part.
+        while ( $doc->next_token() ) {
+            $name  = (string) $doc->get_token_name();
+            $close = $doc->is_tag_closer();
+            $depth = $doc->get_current_depth();
+            $text  = $doc->get_modifiable_text();
+            $attrs = [];
+            if ( '#tag' === $doc->get_token_type() ) {
+                if ( in_array( $name, self::UNSURE_TAGS, true ) ) {
+                    return [ $html ];
+                }
+                $tag = strtolower( $name );
+                foreach ( $close ? [] : (array) $doc->get_attribute_names_with_prefix( '' ) as $attr ) {
+                    $attrs[ $attr ] = $doc->get_attribute( $attr );
+                    $tag           .= " {$attr}" . ( true === $attrs[ $attr ] ? '' : "=\"{$attrs[ $attr ]}\"" );
+                }
+                $source = $close ? "</{$tag}>" : "<{$tag}>{$text}" . ( in_array( $name, self::TEXT_TAGS, true ) && 'html' === $doc->get_namespace() ? "</{$tag}>" : '' );
+            } elseif ( '#text' === $name || '#comment' === $name ) {
+                $source = '#text' === $name ? $text : "<!--{$text}-->";
+            } else {
+                return [ $html ];
+            }
+            $count = self::script_capable_count( $source );
+            $risk += $count;
+            $part  = serialize( [ $name, $close, $attrs, $text ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
+            if ( $within && ( $depth > $within || ( $close && $depth >= $within - 1 ) ) ) {
+                $parts[ array_key_last( $parts ) ] .= $part;
+                $within = $depth < $within ? 0 : $within;
+                continue;
+            }
+            $within = 0;
+            if ( ! $close && ( $count || ( $all_tags && '#text' !== $name ) ) ) {
+                $parts[] = $part;
+                $within  = in_array( $name, self::WHOLE_TAGS, true ) ? $depth : 0;
+            }
+        }
+        // Anything the parser passed over or was left with: a tag that is not closed, one that is not allowed where it stands.
+        $sure = null === $doc->get_last_error() && ! $doc->paused_at_incomplete_token() && self::script_capable_count( $html ) === $risk;
+        return $sure ? $parts : [ $html ];
+    }
+
     /** Elements a block's `tagName` attribute must never name: tag_escape() keeps them, and they run or swallow the page. */
     private const RAW_TEXT_TAGS = [ 'script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'template', 'noscript', 'noembed', 'noframes', 'textarea', 'title', 'xmp', 'plaintext', 'base', 'meta', 'link', 'svg', 'math', 'form' ];
 

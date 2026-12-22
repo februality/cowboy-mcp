@@ -1065,7 +1065,8 @@ class Cowboy_MCP_Rollback {
 
 	/**
 	 * Run a save, and put the object and its translations back when it returns an error: a failed call gets no journal
-	 * row, so nobody could undo what it wrote before it failed. Also while undo is switched off.
+	 * row, so nobody could undo what it wrote before it failed. Also while undo is switched off. The error then says
+	 * how things stand, by comparing them with the state before.
 	 */
 	public static function or_put_back( string $type, string $id, callable $save ): mixed {
 		$before   = self::snapshot( $type, $id );
@@ -1080,9 +1081,20 @@ class Cowboy_MCP_Rollback {
 		} catch ( \Throwable $e ) {
 			$back = new WP_Error( 'undo_failed', $e->getMessage() );
 		}
-		return is_wp_error( $back )
-			? new WP_Error( $result->get_error_code(), $result->get_error_message() . ' It could not be put back as it was either: ' . $back->get_error_message() )
-			: $result;
+		if ( in_array( $type, [ 'post', 'media' ], true ) ) { // Another plugin may have written past the cache.
+			array_map( 'clean_post_cache', [ (int) $id, ...array_keys( $siblings ) ] );
+		}
+		$left = self::verify_restore( $type, $before, self::snapshot( $type, $id ) )['differences'];
+		$now  = self::sibling_states( $type, $id, array_keys( $siblings ) );
+		foreach ( $siblings as $sibling => $state ) {
+			foreach ( self::verify_restore( $type, $state, $now[ $sibling ] ?? null )['differences'] as $what ) {
+				$left[] = "translation #{$sibling} {$what}";
+			}
+		}
+		$says = $left
+			? "The {$type} could not be put back completely. Different from before the call: " . implode( ', ', $left ) . '.' . ( is_wp_error( $back ) ? ' Reason: ' . $back->get_error_message() . '.' : '' ) . ' Read it again before you change anything else.'
+			: "The {$type} is as it was before the call.";
+		return new WP_Error( $result->get_error_code(), rtrim( $result->get_error_message() ) . ' ' . $says );
 	}
 
 	/** The live state to compare with a journal row: the object, and the translations the change also wrote to. */
