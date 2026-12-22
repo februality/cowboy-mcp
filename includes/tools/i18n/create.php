@@ -133,7 +133,7 @@ function cowboy_mcp_i18n_check_source( string $kind, array $args ): array|WP_Err
     if ( null === $own ) {
         return new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
     }
-    $group = Cowboy_MCP_Polylang::group( $kind, $id );
+    $group = Cowboy_MCP_Polylang::members( $kind, $id );
     if ( ( $group[ $own ] ?? $id ) !== $id ) {
         return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (unlink: [{$id}]) first." );
     }
@@ -489,8 +489,13 @@ function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn ): mixed
         return new WP_Error( 'busy', 'Another request is changing translations right now. Try again in a moment.' );
     }
     try {
-        array_map( static fn( $id ) => cowboy_mcp_i18n_forget_group( $kind, $id ), $ids );
-        array_map( static fn( $id ) => cowboy_mcp_i18n_forget_group( $kind, $id ), array_diff( cowboy_mcp_i18n_with_members( $kind, $ids ), $ids ) );
+        $seen = [];
+        while ( $ids ) { // Everyone their groups name, also who is not really in them.
+            $id          = array_pop( $ids );
+            $seen[ $id ] = true;
+            cowboy_mcp_i18n_forget_group( $kind, $id );
+            $ids = array_merge( $ids, array_filter( Cowboy_MCP_Polylang::group( $kind, $id ), static fn( $other ) => ! isset( $seen[ $other ] ) ) );
+        }
         return $fn();
     } finally {
         if ( '1' === (string) $got ) {
@@ -556,7 +561,8 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
         if ( is_wp_error( $changed ) ) {
             return new WP_Error( $changed->get_error_code(), $changed->get_error_message() . cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang ) );
         }
-        pll_save_post_translations( [ $lang => $new ] + Cowboy_MCP_Polylang::group( 'post', $source->ID ) );
+        Cowboy_MCP_Polylang::drop_strays( 'post', $source->ID );
+        pll_save_post_translations( [ $lang => $new ] + Cowboy_MCP_Polylang::members( 'post', $source->ID ) );
         if ( Cowboy_MCP_Polylang::language( 'post', $new ) !== $lang || ( Cowboy_MCP_Polylang::group( 'post', $source->ID )[ $lang ] ?? 0 ) !== $new ) {
             throw new RuntimeException( 'Polylang did not link it to the source.' );
         }

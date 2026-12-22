@@ -980,7 +980,7 @@ class Cowboy_MCP_Rollback {
 		if ( Cowboy_MCP_Polylang::translates( $kind, $type ) ) {
 			$state['_volatile']['i18n'] = [
 				'lang'         => Cowboy_MCP_Polylang::language( $kind, $id ),
-				'translations' => Cowboy_MCP_Polylang::group( $kind, $id ),
+				'translations' => Cowboy_MCP_Polylang::members( $kind, $id ),
 			];
 		}
 		return $state;
@@ -988,7 +988,7 @@ class Cowboy_MCP_Rollback {
 
 	/**
 	 * Ids of the object's translations. Polylang also reports a group for a draft copy of a linked post, without the
-	 * copy in it: those are the live post's translations, not the copy's.
+	 * copy in it: those are the live post's translations, not the copy's. group(), not members(): Polylang copies to all it names.
 	 *
 	 * @return int[]
 	 */

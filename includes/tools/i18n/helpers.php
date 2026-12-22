@@ -139,7 +139,7 @@ function cowboy_mcp_i18n_member( string $kind, int $id ): ?array {
 
 /** An object's translation group: every language => the member, or null when there is none. */
 function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
-    $group = Cowboy_MCP_Polylang::group( $kind, $id );
+    $group = Cowboy_MCP_Polylang::members( $kind, $id );
     $out   = [];
     foreach ( cowboy_mcp_i18n_languages() as $slug ) {
         $out[ $slug ] = isset( $group[ $slug ] ) ? cowboy_mcp_i18n_member( $kind, (int) $group[ $slug ] ) : null;
@@ -152,7 +152,7 @@ function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
  * Polylang was off, or from the database: that counts as none.
  */
 function cowboy_mcp_i18n_translation( string $kind, int $id, string $lang ): int {
-    $other  = (int) ( Cowboy_MCP_Polylang::group( $kind, $id )[ $lang ] ?? 0 );
+    $other  = (int) ( Cowboy_MCP_Polylang::members( $kind, $id )[ $lang ] ?? 0 );
     $object = $other ? ( 'term' === $kind ? get_term( $other ) : get_post( $other ) ) : null;
     return $object instanceof WP_Term || $object instanceof WP_Post ? $other : 0;
 }
@@ -267,6 +267,10 @@ function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
             $stored                = is_serialized( $description ) ? unserialize( $description, [ 'allowed_classes' => false ] ) : [];
             $groups[ (int) $row ] = array_map( 'intval', array_filter( (array) $stored, 'is_numeric' ) );
         }
+    }
+    // Without those that are not attached to it, as Cowboy_MCP_Polylang::links() has it.
+    foreach ( $groups as $row => $group ) {
+        $groups[ $row ] = array_filter( $group, static fn( $id ) => ( $member[ $id ] ?? 0 ) === $row );
     }
     return [ $objects, $languages, $member, $groups ];
 }

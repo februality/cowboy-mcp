@@ -135,47 +135,103 @@ class Cowboy_MCP_Polylang {
 			if ( $member === $id || ! self::exists( $kind, $member ) || self::language( $kind, $member ) !== $member_lang ) {
 				continue;
 			}
-			$group = self::group( $kind, $member );
+			$group = self::members( $kind, $member );
 			if ( ( $group[ $lang ] ?? $id ) !== $id ) {
 				continue;
 			}
 			$group[ $lang ] = $id;
+			self::drop_strays( $kind, $member );
 			'term' === $kind ? pll_save_term_translations( $group ) : pll_save_post_translations( $group );
 			return;
 		}
 	}
 
 	/**
-	 * Each object's language, and its group as stored: language => id, sorted, without members that no longer exist, and
-	 * empty for an object on its own. An object can carry the group of others that does not name it (a duplicate).
+	 * Each object's language, and its group as stored: language => id, sorted, and empty for an object on its own. Left
+	 * out are members that no longer exist and those that are not attached to this group: Polylang before 3.8 leaves such
+	 * entries behind. An object can carry the group of others that does not name it (a duplicate).
 	 *
 	 * @param int[] $ids
 	 * @return array{languages: array<int,?string>, groups: array<int,array<string,int>>}
 	 */
 	public static function links( string $kind, array $ids ): array {
-		$slugs = self::active() ? array_flip( pll_languages_list() ) : [];
 		$links = [ 'languages' => [], 'groups' => [] ];
 		foreach ( $ids as $id ) {
-			$exists = $slugs && self::exists( $kind, $id );
-			$group  = $exists ? self::live_group( $kind, array_intersect_key( PLL()->model->$kind->get_raw_translations( $id ), $slugs ) ) : [];
-
+			$exists = self::active() && self::exists( $kind, $id );
+			$group  = $exists ? array_filter( self::named( $kind, $id ), static fn( $member ) => self::exists( $kind, $member ) && self::row( $kind, $member ) === self::row( $kind, $id ) ) : [];
+			ksort( $group );
 			$links['languages'][ $id ] = $exists ? self::language( $kind, $id ) : null;
 			$links['groups'][ $id ]    = array_values( $group ) === [ $id ] ? [] : $group;
 		}
 		return $links;
 	}
 
-	/** A group without members that no longer exist, sorted by language. */
-	private static function live_group( string $kind, array $group ): array {
-		$group = array_filter( array_map( 'intval', $group ), static fn( $id ) => self::exists( $kind, $id ) );
+	/** group(), without the entries links() leaves out: what is really linked. */
+	public static function members( string $kind, int $id ): array {
+		[ 'languages' => $languages, 'groups' => $groups ] = self::links( $kind, [ $id ] );
+		$group = $groups[ $id ] + ( null === $languages[ $id ] ? [] : [ $languages[ $id ] => $id ] );
 		ksort( $group );
 		return $group;
+	}
+
+	/**
+	 * Existing objects that a group names although they are not attached to it, per object the group belongs to.
+	 *
+	 * @param int[] $ids
+	 * @return array<int,int[]>
+	 */
+	public static function strays( string $kind, array $ids ): array {
+		$strays = [];
+		foreach ( $ids as $id ) {
+			if ( self::has_own_group( $kind, $id ) ) {
+				$strays[ $id ] = array_values( array_filter( self::named( $kind, $id ), static fn( $member ) => self::exists( $kind, $member ) && self::row( $kind, $member ) !== self::row( $kind, $id ) ) );
+			}
+		}
+		return array_filter( $strays );
+	}
+
+	/**
+	 * Take out of an object's group what links() leaves out. Polylang would act on such an entry at the next save of the
+	 * group, and pull the object it names out of the group it really is in.
+	 */
+	public static function drop_strays( string $kind, int $id ): void {
+		if ( ! self::has_own_group( $kind, $id ) ) {
+			return;
+		}
+		$taxonomy = PLL()->model->$kind->get_tax_translations();
+		$row      = self::row( $kind, $id );
+		$stored   = maybe_unserialize( get_term( $row, $taxonomy )->description );
+		$real     = array_filter( self::named( $kind, $id ), static fn( $member ) => self::exists( $kind, $member ) && self::row( $kind, $member ) === $row );
+		$kept     = array_diff_key( (array) $stored, array_diff_key( self::named( $kind, $id ), $real ) );
+		if ( ! $kept ) {
+			wp_delete_term( $row, $taxonomy );
+		} elseif ( $kept !== $stored ) {
+			wp_update_term( $row, $taxonomy, [ 'description' => wp_slash( maybe_serialize( $kept ) ) ] );
+		}
+	}
+
+	/** Whether an object has a group that is its own, and not that of others which does not name it. */
+	private static function has_own_group( string $kind, int $id ): bool {
+		$group = self::links( $kind, [ $id ] )['groups'][ $id ];
+		return self::row( $kind, $id ) && ( ! $group || in_array( $id, $group, true ) );
+	}
+
+	/** Everyone the group of an object names, language => id. */
+	private static function named( string $kind, int $id ): array {
+		return array_map( 'intval', array_intersect_key( PLL()->model->$kind->get_raw_translations( $id ), array_flip( pll_languages_list() ) ) );
+	}
+
+	/** The term that holds an object's group, 0 when it has none. */
+	private static function row( string $kind, int $id ): int {
+		$model = PLL()->model->$kind;
+		return (int) ( $model->get_object_term( $id, $model->get_tax_translations() )->term_id ?? 0 );
 	}
 
 	/**
 	 * Give objects these languages and groups, in the form links() returns them. Nothing else about them changes. Pass
 	 * every member of every group the change touches. Objects that no longer exist are passed over. When a step fails,
 	 * everything is put back, or the error names what could not be.
+	 * A duplicate that is not among them stays attached to its group, and loses it only when all others leave that group.
 	 */
 	public static function apply_links( string $kind, array $languages, array $groups ): bool|WP_Error {
 		$languages = array_filter( $languages, static fn( $id ) => self::exists( $kind, $id ), ARRAY_FILTER_USE_KEY );
@@ -185,7 +241,8 @@ class Cowboy_MCP_Polylang {
 			if ( null !== $lang && $lang !== $before['languages'][ $id ] && ! in_array( $lang, pll_languages_list(), true ) ) {
 				return new WP_Error( 'language_gone', "The language \"{$lang}\" no longer exists on this site, so nothing was changed. The owner can add it again in wp-admin under Languages." );
 			}
-			$group       = self::live_group( $kind, $groups[ $id ] ?? [] );
+			$group       = array_filter( $groups[ $id ] ?? [], static fn( $member ) => self::exists( $kind, (int) $member ) );
+			ksort( $group );
 			$want[ $id ] = array_values( $group ) === [ $id ] ? [] : $group;
 		}
 
@@ -222,37 +279,25 @@ class Cowboy_MCP_Polylang {
 	private static function write_links( string $kind, array $languages, array $groups ): void {
 		$model    = PLL()->model->$kind;
 		$taxonomy = $model->get_tax_translations();
+		$strays   = self::strays( $kind, array_keys( $languages ) );
 		$now      = self::links( $kind, array_keys( $languages ) );
 		$changed  = array_filter( array_keys( $languages ), static fn( $id ) => $now['languages'][ $id ] !== $languages[ $id ] || $now['groups'][ $id ] !== $groups[ $id ] );
-		$row_of   = static fn( int $id ): int => (int) ( $model->get_object_term( $id, $taxonomy )->term_id ?? 0 );
-		$rows     = $during = $save = $shared = $heirs = $stay = $own = [];
+		foreach ( array_unique( array_merge( array_keys( $strays ), $changed ) ) as $id ) {
+			self::drop_strays( $kind, $id );
+		}
+
+		$rows = $during = $save = $own = [];
+		foreach ( array_keys( $languages ) as $id ) {
+			$rows[ $id ] = self::row( $kind, $id );
+		}
 		foreach ( $changed as $id ) {
-			$rows[ $id ] = $row_of( $id );
 			// Polylang links an object only in its own language. A group can name one that has none, or another.
 			$during[ $id ] = array_search( $id, $groups[ $id ], true ) ?: $languages[ $id ];
 			if ( in_array( $id, $groups[ $id ], true ) ) {
 				$save[ wp_json_encode( $groups[ $id ] ) ] = $groups[ $id ];
 			}
 		}
-
-		// A group keeps the row most of its members are in already, with whatever other plugins store there.
-		foreach ( $save as $key => $group ) {
-			foreach ( $group as $lang => $id ) {
-				if ( $now['languages'][ $id ] === $lang && ( $now['groups'][ $id ][ $lang ] ?? 0 ) === $id ) {
-					$shared[ $key ][ $rows[ $id ] ][] = $id;
-				}
-			}
-		}
-		foreach ( $shared as $candidates ) {
-			uasort( $candidates, static fn( $a, $b ) => count( $b ) <=> count( $a ) );
-			foreach ( $candidates as $row => $members ) {
-				if ( ! in_array( $row, $heirs, true ) ) {
-					$heirs[] = $row;
-					$stay    = array_merge( $stay, $members );
-					break;
-				}
-			}
-		}
+		$stay = self::staying( $now, $languages, $groups, $save, $rows, $taxonomy );
 
 		foreach ( array_diff( $changed, $stay ) as $id ) {
 			if ( ! $now['groups'][ $id ] || in_array( $id, $now['groups'][ $id ], true ) ) {
@@ -274,10 +319,10 @@ class Cowboy_MCP_Polylang {
 		foreach ( $changed as $id ) {
 			$carries = $groups[ $id ] && ! in_array( $id, $groups[ $id ], true ); // A group that does not name it.
 			if ( $carries || ( ! $groups[ $id ] && null === $languages[ $id ] ) ) {
-				$own[] = $row_of( $id );
-				$row   = $carries ? $row_of( reset( $groups[ $id ] ) ) : 0;
+				$own[] = self::row( $kind, $id );
+				$row   = $carries ? self::row( $kind, reset( $groups[ $id ] ) ) : 0;
 				wp_set_object_terms( $id, $row ? [ $row ] : [], $taxonomy );
-			} elseif ( 'term' === $kind && ! $row_of( $id ) ) {
+			} elseif ( 'term' === $kind && ! self::row( $kind, $id ) ) {
 				$model->save_translations( $id ); // Polylang gives every term a group, one of its own when nothing is linked.
 			}
 			if ( ( $during[ $id ] ?? $now['languages'][ $id ] ) !== $languages[ $id ] ) {
@@ -287,12 +332,57 @@ class Cowboy_MCP_Polylang {
 		}
 
 		// Rows nobody is left in: they may still name an object that is gone.
-		foreach ( array_unique( array_filter( array_merge( $rows, $own ) ) ) as $row ) {
+		foreach ( array_unique( array_filter( array_merge( array_intersect_key( $rows, array_flip( $changed ) ), $own ) ) ) as $row ) {
 			if ( ! array_filter( get_objects_in_term( $row, $taxonomy ), static fn( $id ) => self::exists( $kind, (int) $id ) ) ) {
 				wp_delete_term( $row, $taxonomy );
 			}
 		}
 		PLL()->model->clean_languages_cache(); // It holds each language's front page, which is a translation of the other.
+	}
+
+	/**
+	 * Who keeps the stored group they are in. It goes to the new group most of its members are in, or to the last one left
+	 * on its own, as Polylang has it, unless someone who is not among these objects is still in it. Where a new group
+	 * could take more than one, first goes the one in which other plugins stored something, then the one with more objects
+	 * attached (duplicates).
+	 *
+	 * @param array                    $now  links() as it is.
+	 * @param array[]                  $save The groups to be saved.
+	 * @param array<int,int>           $rows Object => the term that holds its group.
+	 * @return int[]
+	 */
+	private static function staying( array $now, array $languages, array $groups, array $save, array $rows, string $taxonomy ): array {
+		$bids = [];
+		foreach ( $rows as $id => $row ) {
+			$lang  = $languages[ $id ];
+			$was   = $now['groups'][ $id ];
+			$named = ( $was[ $lang ] ?? 0 ) === $id;
+			if ( ! $row || null === $lang || $now['languages'][ $id ] !== $lang || ( $was && ! $named ) ) {
+				continue;
+			}
+			$group = $groups[ $id ];
+			if ( ( $group[ $lang ] ?? 0 ) === $id && in_array( $group, $save, true ) ) {
+				$bids[ wp_json_encode( $group ) . "|{$row}" ][] = $id;
+			} elseif ( ! $group && $named && ! array_diff( $was, array_keys( $languages ) ) ) {
+				$bids[ "alone|{$row}" ] = [ $id ];
+			}
+		}
+		$rank = [];
+		foreach ( $bids as $key => $members ) {
+			[ $group, $row ] = explode( '|', $key );
+			$stored          = maybe_unserialize( get_term( (int) $row, $taxonomy )->description );
+			$rank[ $key ]    = [ count( $members ), (int) (bool) array_diff_key( (array) $stored, array_flip( pll_languages_list() ) ), count( (array) get_objects_in_term( (int) $row, $taxonomy ) ), (int) ( 'alone' !== $group ) ];
+		}
+		uksort( $bids, static fn( $a, $b ) => $rank[ $b ] <=> $rank[ $a ] );
+		$stay = $taken = [];
+		foreach ( $bids as $key => $members ) {
+			[ $group, $row ] = explode( '|', $key );
+			if ( ! isset( $taken[ "row {$row}" ] ) && ( 'alone' === $group || ! isset( $taken[ $group ] ) ) ) {
+				$taken[ "row {$row}" ] = $taken[ $group ] = true;
+				$stay                  = array_merge( $stay, $members );
+			}
+		}
+		return $stay;
 	}
 
 	private static function exists( string $kind, int $id ): bool {

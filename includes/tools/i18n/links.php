@@ -35,9 +35,10 @@ function cowboy_mcp_i18n_check_link( array $args ): array|WP_Error {
 
 /**
  * What a call would do, or why it is refused. `languages` and `groups` are in the form Cowboy_MCP_Polylang::links()
- * returns. `ids` are the ones the call names, then everyone linked to them.
+ * returns. `ids` are the ones the call names, then everyone linked to them. `strays` are leftover entries it clears
+ * away (Cowboy_MCP_Polylang::strays()).
  *
- * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}}|WP_Error
+ * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array}|WP_Error
  */
 function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error {
     $kind  = $args['object_type'];
@@ -45,7 +46,12 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
     if ( $error ) {
         return $error;
     }
-    return 'wp_i18n_set_language' === $tool ? cowboy_mcp_i18n_plan_language( $kind, $args ) : cowboy_mcp_i18n_plan_link( $kind, $args );
+    $plan = 'wp_i18n_set_language' === $tool ? cowboy_mcp_i18n_plan_language( $kind, $args ) : cowboy_mcp_i18n_plan_link( $kind, $args );
+    if ( is_wp_error( $plan ) ) {
+        return $plan;
+    }
+    $plan['strays'] = 'wp_i18n_set_language' === $tool && $plan['after'] === $plan['before'] ? [] : Cowboy_MCP_Polylang::strays( $kind, $plan['ids'] );
+    return $plan;
 }
 
 function cowboy_mcp_i18n_plan_language( string $kind, array $args ): array|WP_Error {
@@ -247,6 +253,11 @@ function cowboy_mcp_i18n_terms_in_other_language( array $ids, string $lang ): ar
 function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_terms ): array {
     [ 'kind' => $kind, 'ids' => $ids, 'before' => $before, 'after' => $after ] = $plan;
     $steps = $addresses = $saves = [];
+    foreach ( $plan['strays'] as $id => $others ) {
+        foreach ( $others as $other ) {
+            $steps[] = "The translation group of {$kind} {$id} also named {$kind} {$other}, which is not attached to that group. " . ( in_array( $other, $after['groups'][ $id ], true ) ? 'This call links the two.' : 'That link worked one way at most, and is removed.' );
+        }
+    }
     $new   = false;
     foreach ( $ids as $id ) {
         [ $was, $group, $lang ] = [ $before['groups'][ $id ], $after['groups'][ $id ], $after['languages'][ $id ] ];
@@ -310,7 +321,7 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
             return $plan;
         }
         $report = cowboy_mcp_i18n_links_report( $tool, $args, $plan );
-        if ( $plan['after'] === $plan['before'] ) {
+        if ( $plan['after'] === $plan['before'] && ! $plan['strays'] ) {
             return $report;
         }
         $saved = cowboy_mcp_i18n_save_links( $plan['kind'], $plan['after'] );
