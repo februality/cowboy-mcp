@@ -51,6 +51,7 @@ require_once COWBOY_MCP_PATH . 'includes/class-mcp-privacy.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-drafts.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-compat.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-audit-log.php';
+require_once COWBOY_MCP_PATH . 'includes/class-mcp-polylang.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-rollback.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-checkpoint.php';
 require_once COWBOY_MCP_PATH . 'includes/class-mcp-placeholder-repair.php';
