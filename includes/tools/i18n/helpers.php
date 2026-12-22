@@ -217,7 +217,7 @@ function cowboy_mcp_i18n_moves( string $kind, int $id, array $links = [] ): arra
 /**
  * What visitors lose when a post that is not published becomes the translation of the static front page or posts page.
  * Polylang gives the home page of a language to that translation at once, published or not, and until there is one shows
- * the latest posts there. A language without a posts page of its own loses nothing.
+ * something else there (cowboy_mcp_i18n_left_home()). A language without a posts page of its own loses nothing.
  *
  * @param array<int,array<string,int>> $groups The groups to be, by member. 0 is the post about to be made.
  * @param string                       $status Status of that post.
@@ -248,12 +248,18 @@ function cowboy_mcp_i18n_offline( array $groups, string $status = '', string $sl
     return $sentences;
 }
 
+/** 2 when every language has a subdomain, 3 when it has a domain, otherwise 0. Polylang does that with pretty permalinks only. */
+function cowboy_mcp_i18n_hosts(): int {
+    $by = (int) PLL()->options['force_lang'];
+    return $by > 1 && PLL()->links_model->using_permalinks ? $by : 0;
+}
+
 /**
- * Whether the short address of a language (/de/) is its home page. With both of these settings off it always shows the
- * latest posts, and links to the home page lead to the address of the page itself.
+ * Whether the short address of a language (/de/, or its subdomain or domain) is its home page. With a directory and both
+ * of these settings off it always shows the latest posts, and links to the home page lead to the address of the page itself.
  */
 function cowboy_mcp_i18n_short_home(): bool {
-    return PLL()->options['hide_default'] || PLL()->options['redirect_lang'];
+    return cowboy_mcp_i18n_hosts() || PLL()->options['hide_default'] || PLL()->options['redirect_lang'];
 }
 
 /** Then a draft without a slug has no address of its own yet, and those links lead to the short one, the posts. */
@@ -287,11 +293,21 @@ function cowboy_mcp_i18n_left_home( array $groups ): array {
                 }
                 continue;
             }
-            // The default language without its slug in the address falls back to the page of the setting itself.
-            $falls_back = PLL()->options['hide_default'] && pll_default_language() === $lang;
-            if ( ! $next && ! ( $falls_back && $page === $old ) ) {
-                $sentences[] = "Post {$old} leaves the home page in \"{$lang}\": visitors see " . ( $falls_back ? "post {$page}" : 'the latest posts' ) . ' there instead, at ' . PLL()->links_model->home_url( $lang ) . '.';
+            // A language with its own domain, and the default one without its slug in the address, fall back to the page of the
+            // setting itself. The other subdomains redirect to the default language, which cannot do that when it has a slug.
+            $main       = (string) pll_default_language();
+            $hidden     = (bool) PLL()->options['hide_default'];
+            $falls_back = 3 === cowboy_mcp_i18n_hosts() || ( $hidden && $main === $lang );
+            $url        = PLL()->links_model->home_url( $lang );
+            if ( $next || ( $falls_back && $page === $old ) ) {
+                continue;
             }
+            $sentences[] = "Post {$old} leaves the home page in \"{$lang}\": " . match ( true ) {
+                $falls_back                                     => "visitors see post {$page} there instead, at {$url}.",
+                2 !== cowboy_mcp_i18n_hosts()                   => "visitors see the latest posts there instead, at {$url}.",
+                $hidden || ! empty( $groups[ $page ][ $main ] ) => "visitors of {$url} are sent to the home page in \"{$main}\" instead, at " . PLL()->links_model->home_url( $main ) . '.',
+                default                                         => "visitors of {$url} get an error, because the address redirects without end: \"{$main}\", the default language, has no home page then.",
+            };
         }
     }
     return $sentences;
