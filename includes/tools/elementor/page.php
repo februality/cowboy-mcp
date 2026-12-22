@@ -66,10 +66,11 @@ function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
         return $error;
     }
     $allow = Cowboy_MCP_Tools::is_clear_yes( $args['allow_unfiltered_html'] ?? false );
-    $known = $allow ? [] : cowboy_mcp_elementor_scripts( $current );
+    $read  = [];
+    $known = $allow ? [] : cowboy_mcp_elementor_scripts( $current, $read );
     $added = $allow ? [] : cowboy_mcp_elementor_added( $known, $tree );
     if ( $added ) {
-        return cowboy_mcp_elementor_script_error( $added );
+        return cowboy_mcp_elementor_script_error( $added, $read );
     }
     $stored = cowboy_mcp_elementor_predict( $document, $tree );
     if ( is_wp_error( $stored ) ) {
@@ -78,9 +79,9 @@ function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
     // Cleaning can make a script of what was none. What it makes of the page as it is counts as there already.
     if ( ! $allow && cowboy_mcp_elementor_added( $known, $stored ) ) {
         $own   = cowboy_mcp_elementor_predict( $document, $current );
-        $added = cowboy_mcp_elementor_added( $known, $stored, is_wp_error( $own ) ? [] : cowboy_mcp_elementor_scripts( $own ) );
+        $added = cowboy_mcp_elementor_added( $known, $stored, is_wp_error( $own ) ? [] : cowboy_mcp_elementor_scripts( $own, $read ) );
         if ( $added ) {
-            return cowboy_mcp_elementor_script_error( $added );
+            return cowboy_mcp_elementor_script_error( $added, $read );
         }
     }
     $lost = $adjusted = [];
@@ -383,9 +384,14 @@ function cowboy_mcp_elementor_wrong_members( array $control, array $value, array
  *  Raw HTML and scripts
  * ================================================================ */
 
-/** @param string[] $added "element: setting" */
-function cowboy_mcp_elementor_script_error( array $added ): WP_Error {
-    return new WP_Error( 'unfiltered_html_blocked', 'This adds raw HTML, custom code or script-capable content to the page: ' . cowboy_mcp_elementor_list( $added ) . '. Pass allow_unfiltered_html: true to permit it (this writes unfiltered HTML/JS that runs on the front end).' );
+/**
+ * @param string[] $added "element: setting"
+ * @param string[] $read  The places on the page whose HTML is compared part by part, where WordPress can.
+ */
+function cowboy_mcp_elementor_script_error( array $added, array $read ): WP_Error {
+    $unsure = Cowboy_MCP_Security::reads_script_parts() ? [] : array_intersect( $added, $read );
+    $note   = $unsure ? ' This WordPress version (older than 6.7) cannot tell old from new HTML in a value that already had such content, so the flag is needed although nothing may have been added: ' . cowboy_mcp_elementor_list( $unsure ) . '.' : '';
+    return new WP_Error( 'unfiltered_html_blocked', 'This adds raw HTML, custom code or script-capable content to the page: ' . cowboy_mcp_elementor_list( $added ) . '. Pass allow_unfiltered_html: true to permit it (this writes unfiltered HTML/JS that runs on the front end).' . $note );
 }
 
 /**
@@ -412,26 +418,30 @@ function cowboy_mcp_elementor_added( array $known, array $elements, array $more 
  * The key stands for the kind of element, the setting and the part, not for the place in the page, in a list or in a
  * text: moving a part, or changing the text beside it, adds nothing.
  *
+ * @param string[] $read Gets the places whose value was read by script_parts().
  * @return array<string,string[]> key => "element: setting" of each time it is there
  */
-function cowboy_mcp_elementor_scripts( array $elements ): array {
+function cowboy_mcp_elementor_scripts( array $elements, array &$read = [] ): array {
     $found = [];
     foreach ( cowboy_mcp_elementor_by_id( $elements ) as $same ) {
         foreach ( $same as $el ) {
-            $walk = static function ( $value, array $path ) use ( &$walk, &$found, $el ): void {
+            $walk = static function ( $value, array $path ) use ( &$walk, &$found, &$read, $el ): void {
                 $names = array_values( array_filter( $path, 'is_string' ) );
                 $key   = (string) end( $path );
+                $place = cowboy_mcp_elementor_name( $el ) . ': ' . implode( '.', $names );
                 $raw   = ! empty( $value ) && ( ( 'settings' === $path[0] && 2 === count( $path ) && in_array( $key, COWBOY_MCP_ELEMENTOR_RAW_SETTINGS, true ) ) || ( 'styles' === $path[0] && 'custom_css' === $key ) );
                 // Elementor 4 keeps a custom attribute as a name and a value; together they can be an event handler.
                 $pair = 'key-value' === ( is_array( $value ) ? $value['$$type'] ?? '' : '' ) ? [ $value['value']['key']['value'] ?? '', $value['value']['value']['value'] ?? '' ] : null;
                 $text = $pair ? ' ' . implode( '="', array_map( static fn( $part ) => is_scalar( $part ) ? (string) $part : '', $pair ) ) . '"' : $value;
                 $risk = is_string( $text ) ? Cowboy_MCP_Security::value_risk( $text, $key ) : 0;
                 if ( $raw && 'html' === $key && is_string( $value ) ) { // Only its text may change; the 1 is the HTML itself.
-                    $parts = [ 1, ...Cowboy_MCP_Security::script_parts( $value, true ) ];
+                    $parts  = [ 1, ...Cowboy_MCP_Security::script_parts( $value, true ) ];
+                    $read[] = $place;
                 } elseif ( $raw || ( $risk && ( $pair || $risk > Cowboy_MCP_Security::script_capable_count( $value ) ) ) ) {
                     $parts = [ $value ];
                 } elseif ( $risk ) {
-                    $parts = Cowboy_MCP_Security::script_parts( $value );
+                    $parts  = Cowboy_MCP_Security::script_parts( $value );
+                    $read[] = $place;
                 } else {
                     foreach ( is_array( $value ) ? $value : [] as $name => $child ) {
                         $walk( $child, [ ...$path, $name ] );
@@ -439,7 +449,7 @@ function cowboy_mcp_elementor_scripts( array $elements ): array {
                     return;
                 }
                 foreach ( $parts as $part ) {
-                    $found[ md5( serialize( [ $el['widgetType'] ?? $el['elType'] ?? '', $names, $part ] ) ) ][] = cowboy_mcp_elementor_name( $el ) . ': ' . implode( '.', $names ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
+                    $found[ md5( serialize( [ $el['widgetType'] ?? $el['elType'] ?? '', $names, $part ] ) ) ][] = $place; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
                 }
             };
             foreach ( $el as $name => $value ) {

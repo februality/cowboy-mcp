@@ -425,18 +425,21 @@ class Cowboy_MCP_Security {
      * The script-capable parts of a fragment, to tell what an edit adds to those it already had: every such tag with its
      * attributes (and content, where that runs too), text and comment. Read by WordPress's HTML parser as a browser does,
      * so a tag in a comment, an attribute or a textarea is not the same part as the tag itself. A fragment that parser
-     * cannot read for certain (or WordPress before 6.7) is one part: any change to it is new.
+     * cannot read for certain, or whose tags it does not all report, is one part: any change to it is new. So is every
+     * fragment without that parser, see reads_script_parts().
      *
      * @param bool $all_tags Every tag and comment is a part.
      * @return string[] Compare them only with each other.
      */
     public static function script_parts( string $html, bool $all_tags = false ): array {
-        $doc = method_exists( 'WP_HTML_Processor', 'get_namespace' ) ? WP_HTML_Processor::create_fragment( $html ) : null;
+        // A <body> or <html> tag gives its attributes to the page's own, and the parser passes over it without a word.
+        $doc = self::reads_script_parts() && ! preg_match( '#<(?:body|html)[\s/>]#i', $html ) ? WP_HTML_Processor::create_fragment( $html ) : null;
         if ( ! $doc ) {
             return [ $html ];
         }
         $parts  = [];
-        $risk   = 0;
+        $tags   = []; // Every opening tag that is in the text.
+        $risk   = [ 0, 0 ];
         $within = 0; // Depth of the tag whose content is being added to its part.
         while ( $doc->next_token() ) {
             $name  = (string) $doc->get_token_name();
@@ -448,8 +451,12 @@ class Cowboy_MCP_Security {
                 if ( in_array( $name, self::UNSURE_TAGS, true ) ) {
                     return [ $html ];
                 }
-                $tag = strtolower( $name );
-                foreach ( $close ? [] : (array) $doc->get_attribute_names_with_prefix( '' ) as $attr ) {
+                $tag   = strtolower( $name );
+                $names = $close ? null : $doc->get_attribute_names_with_prefix( '' );
+                if ( null !== $names ) { // Null also for a tag the parser adds, such as a tbody.
+                    $tags[] = $name;
+                }
+                foreach ( (array) $names as $attr ) {
                     $attrs[ $attr ] = $doc->get_attribute( $attr );
                     $tag           .= " {$attr}" . ( true === $attrs[ $attr ] ? '' : "=\"{$attrs[ $attr ]}\"" );
                 }
@@ -460,7 +467,8 @@ class Cowboy_MCP_Security {
                 return [ $html ];
             }
             $count = self::script_capable_count( $source );
-            $risk += $count;
+            $open  = self::script_capable_count( self::without_end_tags( $source ) );
+            $risk  = [ $risk[0] + $open, $risk[1] + $count - $open ];
             $part  = serialize( [ $name, $close, $attrs, $text ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Compared, never stored or read back.
             if ( $within && ( $depth > $within || ( $close && $depth >= $within - 1 ) ) ) {
                 $parts[ array_key_last( $parts ) ] .= $part;
@@ -473,9 +481,29 @@ class Cowboy_MCP_Security {
                 $within  = in_array( $name, self::WHOLE_TAGS, true ) ? $depth : 0;
             }
         }
-        // Anything the parser passed over or was left with: a tag that is not closed, one that is not allowed where it stands.
-        $sure = null === $doc->get_last_error() && ! $doc->paused_at_incomplete_token() && self::script_capable_count( $html ) === $risk;
-        return $sure ? $parts : [ $html ];
+        if ( null !== $doc->get_last_error() || $doc->paused_at_incomplete_token() ) {
+            return [ $html ];
+        }
+        // Anything the parser passed over: a tag that is not closed, one that is not allowed where it stands. Opening and
+        // end tags are counted apart, because the parser adds the end tags that are missing.
+        $open = self::script_capable_count( self::without_end_tags( $html ) );
+        $all  = new WP_HTML_Tag_Processor( $html );
+        while ( $all->next_tag() ) {
+            if ( array_shift( $tags ) !== $all->get_tag() ) {
+                return [ $html ];
+            }
+        }
+        return ! $tags && [ $open, self::script_capable_count( $html ) - $open ] === $risk ? $parts : [ $html ];
+    }
+
+    /** Whether script_parts() can tell the parts of a fragment: its parser came with WordPress 6.7. */
+    public static function reads_script_parts(): bool {
+        return method_exists( 'WP_HTML_Processor', 'get_namespace' );
+    }
+
+    /** A fragment whose end tags SCRIPT_CAPABLE does not take for tags. */
+    private static function without_end_tags( string $html ): string {
+        return (string) preg_replace( '#<(?=\s*/)#', '<!', $html );
     }
 
     /** Elements a block's `tagName` attribute must never name: tag_escape() keeps them, and they run or swallow the page. */
