@@ -177,7 +177,7 @@ function cowboy_mcp_i18n_check_post( array $args ): array|WP_Error {
 function cowboy_mcp_i18n_create_offline( WP_Post $source, array $args ): array {
     $status = $args['status'] ?? 'draft';
     $group  = Cowboy_MCP_Polylang::members( 'post', $source->ID );
-    return 'publish' === $status ? [] : cowboy_mcp_i18n_offline( array_fill_keys( $group, $group + [ $args['language'] => 0 ] ), $status );
+    return 'publish' === $status ? [] : cowboy_mcp_i18n_offline( array_fill_keys( $group, $group + [ $args['language'] => 0 ] ), $status, 'private' === $status ? 'from the title' : (string) ( $args['slug'] ?? '' ) );
 }
 
 /** WordPress saves no post without title, content and excerpt when its type supports all three. */

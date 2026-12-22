@@ -36,9 +36,10 @@ function cowboy_mcp_i18n_check_link( array $args ): array|WP_Error {
 /**
  * What a call would do, or why it is refused. `languages` and `groups` are in the form Cowboy_MCP_Polylang::links()
  * returns. `ids` are the ones the call names, then everyone linked to them. `strays` are leftover entries it clears
- * away (Cowboy_MCP_Polylang::strays()), `offline` what visitors lose (cowboy_mcp_i18n_offline()).
+ * away (Cowboy_MCP_Polylang::strays()), `offline` what visitors lose (cowboy_mcp_i18n_offline()), `left_home` what they
+ * see instead of a page that is taken away (cowboy_mcp_i18n_left_home()).
  *
- * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array, offline: string[]}|WP_Error
+ * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array, offline: string[], left_home: string[]}|WP_Error
  */
 function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error {
     $kind  = $args['object_type'];
@@ -52,12 +53,13 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
     }
     [ 'before' => $before, 'after' => $after ] = $plan;
     $plan['strays']  = 'wp_i18n_set_language' === $tool && $after === $before ? [] : Cowboy_MCP_Polylang::strays( $kind, $plan['ids'] );
-    $plan['offline'] = [];
+    $plan['offline'] = $plan['left_home'] = [];
     if ( 'post' === $kind ) {
         foreach ( $after['groups'] as $id => $group ) {
             $after['groups'][ $id ] = $group ?: array_filter( [ (string) $after['languages'][ $id ] => $id ], 'strlen', ARRAY_FILTER_USE_KEY );
         }
-        $plan['offline'] = cowboy_mcp_i18n_offline( $after['groups'] );
+        $plan['offline']   = cowboy_mcp_i18n_offline( $after['groups'] );
+        $plan['left_home'] = cowboy_mcp_i18n_left_home( $after['groups'] );
     }
     return cowboy_mcp_i18n_offline_error( $plan['offline'], $args, 'Publish it first, or resend' ) ?? $plan;
 }
@@ -278,7 +280,7 @@ function cowboy_mcp_i18n_terms_in_other_language( array $ids, string $lang ): ar
 /** What follows from the change, in plain sentences. */
 function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_terms ): array {
     [ 'kind' => $kind, 'ids' => $ids, 'before' => $before, 'after' => $after ] = $plan;
-    $steps = $plan['offline'];
+    $steps = array_merge( $plan['offline'], $plan['left_home'] );
     foreach ( $plan['strays'] as $id => $others ) {
         foreach ( $others as $other ) {
             $steps[] = "The translation group of {$kind} {$id} also named {$kind} {$other}, which is not attached to that group. " . ( in_array( $other, $after['groups'][ $id ], true ) ? 'This call links the two.' : 'That link worked one way at most, and is removed.' );

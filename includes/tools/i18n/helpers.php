@@ -221,9 +221,10 @@ function cowboy_mcp_i18n_moves( string $kind, int $id, array $links = [] ): arra
  *
  * @param array<int,array<string,int>> $groups The groups to be, by member. 0 is the post about to be made.
  * @param string                       $status Status of that post.
+ * @param string                       $slug   Its slug, if it gets one.
  * @return string[] One sentence per address.
  */
-function cowboy_mcp_i18n_offline( array $groups, string $status = '' ): array {
+function cowboy_mcp_i18n_offline( array $groups, string $status = '', string $slug = '' ): array {
     $sentences = [];
     foreach ( 'page' === get_option( 'show_on_front' ) ? [ 'page_on_front', 'page_for_posts' ] : [] as $option ) {
         $page = (int) get_option( $option );
@@ -234,11 +235,63 @@ function cowboy_mcp_i18n_offline( array $groups, string $status = '' ): array {
             if ( ( $old && $old === $id ) || ( $id && is_post_publicly_viewable( $id ) ) || ( 'page_on_front' === $option ? $old && ! $open : ! $open ) ) {
                 continue;
             }
+            if ( 'page_on_front' === $option && cowboy_mcp_i18n_home_lists_posts( $id ? get_post( $id )->post_name : $slug ) ) {
+                continue;
+            }
             $who         = $id ? "Post {$id}" : 'The translation';
             $unpublished = 'is not published (status ' . ( $id ? get_post_status( $id ) : $status ) . ')';
             $sentences[] = 'page_on_front' === $option
-                ? "{$who} takes over the home page in \"{$lang}\" and {$unpublished}: visitors get \"not found\" at " . PLL()->links_model->home_url( $lang ) . ' until it is.'
+                ? "{$who} takes over the home page in \"{$lang}\" and {$unpublished}: " . ( cowboy_mcp_i18n_short_home() ? 'visitors get "not found" at ' . PLL()->links_model->home_url( $lang ) : 'links to that home page, as in the language switcher, lead to "not found"' ) . ' until it is.'
                 : "{$who} takes over the list of posts in \"{$lang}\" and {$unpublished}: until it is, visitors see the own text of post {$old} at " . get_permalink( $old ) . ' instead of the posts.';
+        }
+    }
+    return $sentences;
+}
+
+/**
+ * Whether the short address of a language (/de/) is its home page. With both of these settings off it always shows the
+ * latest posts, and links to the home page lead to the address of the page itself.
+ */
+function cowboy_mcp_i18n_short_home(): bool {
+    return PLL()->options['hide_default'] || PLL()->options['redirect_lang'];
+}
+
+/** Then a draft without a slug has no address of its own yet, and those links lead to the short one, the posts. */
+function cowboy_mcp_i18n_home_lists_posts( string $slug ): bool {
+    return '' === $slug && PLL()->links_model->using_permalinks && ! cowboy_mcp_i18n_short_home();
+}
+
+/**
+ * What visitors see from now on where a published translation of the static front page or posts page is taken away.
+ *
+ * @param array<int,array<string,int>> $groups The groups to be, by member.
+ * @return string[] One sentence per page.
+ */
+function cowboy_mcp_i18n_left_home( array $groups ): array {
+    $sentences = [];
+    foreach ( 'page' === get_option( 'show_on_front' ) ? [ 'page_on_front', 'page_for_posts' ] : [] as $option ) {
+        $page = (int) get_option( $option );
+        foreach ( isset( $groups[ $page ] ) ? Cowboy_MCP_Polylang::members( 'post', $page ) : [] as $lang => $old ) {
+            $next = $groups[ $page ][ $lang ] ?? 0;
+            $draft = $next && ! is_post_publicly_viewable( $next );
+            if ( $draft && 'page_on_front' === $option && cowboy_mcp_i18n_home_lists_posts( get_post( $next )->post_name ) ) {
+                $draft = false;
+                $next  = 0;
+            }
+            if ( $next === $old || $draft || ! is_post_publicly_viewable( $old ) ) {
+                continue; // cowboy_mcp_i18n_offline() speaks about the drafts.
+            }
+            if ( 'page_for_posts' === $option ) {
+                if ( ! in_array( $old, $groups[ $page ], true ) ) {
+                    $sentences[] = "Post {$old} stops listing the posts in \"{$lang}\": visitors see its own text there instead.";
+                }
+                continue;
+            }
+            // The default language without its slug in the address falls back to the page of the setting itself.
+            $falls_back = PLL()->options['hide_default'] && pll_default_language() === $lang;
+            if ( ! $next && ! ( $falls_back && $page === $old ) ) {
+                $sentences[] = "Post {$old} leaves the home page in \"{$lang}\": visitors see " . ( $falls_back ? "post {$page}" : 'the latest posts' ) . ' there instead, at ' . PLL()->links_model->home_url( $lang ) . '.';
+            }
         }
     }
     return $sentences;
