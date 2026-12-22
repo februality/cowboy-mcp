@@ -479,7 +479,7 @@ class Cowboy_MCP_Rollback {
 	public static function strings_changed( string $lang, array $texts, array $before, array $after ): void {
 		if ( self::$pending !== null ) {
 			$more  = count( $texts ) - 3;
-			$names = array_map( static fn( $text ) => '"' . wp_html_excerpt( Cowboy_MCP_Privacy::mask_text( $text ), 40, '...' ) . '"', array_slice( $texts, 0, 3 ) );
+			$names = array_map( static fn( $text ) => '"' . Cowboy_MCP_Polylang::short_text( Cowboy_MCP_Privacy::mask_text( $text ), 40 ) . '"', array_slice( $texts, 0, 3 ) );
 			self::$pending = array_merge( self::$pending, [
 				'object_id'    => $lang,
 				'object_label' => "Site texts in {$lang}: " . implode( ', ', $names ) . ( $more > 0 ? " and {$more} more" : '' ),
@@ -2270,7 +2270,12 @@ class Cowboy_MCP_Rollback {
 
 	public static function undo( int $change_id, bool $force = false, string $actor = 'mcp' ): array|WP_Error {
 		$undo = static fn() => self::undo_row( $change_id, $force, $actor );
-		if ( 'i18n_strings' === ( self::get_row( $change_id )['object_type'] ?? '' ) && Cowboy_MCP_Polylang::active() ) {
+		$row  = self::get_row( $change_id );
+		$type = $row['object_type'] ?? '';
+		if ( 'option' === $type ) {
+			return Cowboy_MCP_Polylang::with_option( (string) $row['object_id'], $undo );
+		}
+		if ( 'i18n_strings' === $type && Cowboy_MCP_Polylang::active() ) {
 			// A row holds all texts of the language: none may be saved between the conflict check and the restore.
 			Cowboy_MCP_Tools::boot_domains();
 			return cowboy_mcp_i18n_strings_locked( $undo );
@@ -2435,6 +2440,10 @@ class Cowboy_MCP_Rollback {
 		}
 		if ( in_array( $type, [ 'plugin_files', 'theme_files' ], true ) && $row['action'] === 'update' ) {
 			$note = 'Files restored to the previous version. Database changes made by the update (migrations) are NOT reverted — restore the pre-update checkpoint if the update ran migrations.';
+		}
+
+		if ( 'i18n_strings' === $type ) {
+			$note = Cowboy_MCP_Polylang::$strings_warning;
 		}
 
 		if ( $verification['verified'] === false ) {

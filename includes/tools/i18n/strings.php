@@ -41,35 +41,47 @@ function cowboy_mcp_i18n_strings(): array|WP_Error {
 /**
  * A plugin's wpml-config.xml can make Polylang list the value of any option, and a translation then replaces that value
  * for visitors. So neither listed nor translated is what the option tools do not show: the values of sensitive options,
- * protected ones included, and secrets inside other options. By text, as Polylang stores translations.
+ * protected ones included, and secrets inside other options. By text, as Polylang stores translations, and only what
+ * Polylang translates in the option: the same text elsewhere, like the site title, stays.
  *
  * @return array<string,true>|WP_Error By md5 of the text.
  */
 function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
     $hidden = [];
-    $walk   = static function ( mixed $value, mixed $shown ) use ( &$walk, &$hidden ): void {
-        if ( is_array( $value ) || is_object( $value ) ) {
-            foreach ( (array) $value as $key => $item ) {
-                $walk( $item, is_array( $shown ) ? $shown[ $key ] ?? null : null );
-            }
-        } elseif ( is_scalar( $value ) && ( null === $shown || str_contains( (string) $shown, '[REDACTED]' ) ) ) {
-            $hidden[ md5( (string) $value ) ] = true;
-        }
-    };
     $loaded = $GLOBALS['l10n']['pll_string'] ?? null;
     unset( $GLOBALS['l10n']['pll_string'] ); // With it Polylang answers with translated values.
     try {
-        foreach ( $GLOBALS['wp_filter'] as $hook => $filter ) {
-            if ( ! str_starts_with( (string) $hook, 'option_' ) || ! cowboy_mcp_i18n_is_translated_option( $filter ) ) {
+        foreach ( array_keys( $GLOBALS['wp_filter'] ) as $hook ) {
+            $option      = str_starts_with( (string) $hook, 'option_' ) ? substr( $hook, strlen( 'option_' ) ) : '';
+            $translators = '' === $option ? [] : Cowboy_MCP_Polylang::option_translators( $option );
+            if ( ! $translators ) {
                 continue;
             }
-            $option = substr( $hook, strlen( 'option_' ) );
-            if ( null !== Cowboy_MCP_Rollback::$batch_id && did_action( "update_option_{$option}" ) ) {
-                // Polylang read the option when the request began.
-                return new WP_Error( 'strings_outdated', "The option \"{$option}\" was changed earlier in this batch, and Polylang lists its new text only from the next request on. Call this tool after the batch, not in the same batch." );
+            // Polylang has the value as it was when the request began. A filter added since may have changed it.
+            $values    = [ get_option( $option ) ];
+            $values[]  = maybe_unserialize( wp_load_alloptions()[ $option ] ?? wp_cache_get( $option, 'options' ) );
+            $sensitive = Cowboy_MCP_Security::is_sensitive_option( $option );
+            $changed   = null !== Cowboy_MCP_Rollback::$batch_id && did_action( "update_option_{$option}" );
+            foreach ( $translators as $translator ) {
+                // Which keys it translates and which texts it listed are private. Unknown keys count as the whole option.
+                [ $keys, $listed ] = ( fn() => [ $this->keys ?? true, $this->hashes ?? [] ] )->call( $translator );
+                $now               = [];
+                foreach ( $values as $value ) {
+                    $shown = $sensitive ? null : Cowboy_MCP_Security::redact_option_value( $value );
+                    foreach ( cowboy_mcp_i18n_option_texts( $value, $shown, $keys, $option ) as [ $name, $text, $secret ] ) {
+                        $now[ "{$text}|{$name}" ] = true;
+                        if ( $secret ) {
+                            $hidden[ md5( $text ) ] = true;
+                        }
+                    }
+                }
+                foreach ( $changed ? PLL_Admin_Strings::get_strings() : [] as $entry ) {
+                    $text = "{$entry['string']}|{$entry['name']}";
+                    if ( ! isset( $now[ $text ] ) && in_array( md5( "{$text}|{$entry['context']}" ), $listed, true ) ) {
+                        return new WP_Error( 'strings_outdated', "The option \"{$option}\" has changed while this batch was running, and Polylang lists its new text only from the next request on. Call this tool after the batch, not in the same batch." );
+                    }
+                }
             }
-            $value = get_option( $option );
-            $walk( $value, Cowboy_MCP_Security::is_sensitive_option( $option ) ? null : Cowboy_MCP_Security::redact_option_value( $value ) );
         }
     } finally {
         if ( null !== $loaded ) {
@@ -79,16 +91,28 @@ function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
     return $hidden;
 }
 
-/** Whether Polylang translates the option this hook filters. */
-function cowboy_mcp_i18n_is_translated_option( WP_Hook $filter ): bool {
-    foreach ( $filter->callbacks as $callbacks ) {
-        foreach ( $callbacks as $callback ) {
-            if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof PLL_Translate_Option ) {
-                return true;
-            }
+/**
+ * The texts of an option that Polylang translates, by the rules of PLL_Translate_Option: only the keys it was given, `*`
+ * in a key stands for anything, and without keys everything below.
+ *
+ * @param mixed $shown The value as the option tools show it, null when they show nothing.
+ * @param mixed $keys  Nested keys, or anything else for all.
+ * @return array[] [ name, text, whether it is hidden ] each.
+ */
+function cowboy_mcp_i18n_option_texts( mixed $value, mixed $shown, mixed $keys, string $name ): array {
+    if ( ! is_array( $value ) && ! is_object( $value ) ) {
+        return is_scalar( $value ) ? [ [ $name, (string) $value, null === $shown || str_contains( (string) $shown, '[REDACTED]' ) ] ] : [];
+    }
+    $value   = (array) $value;
+    $matcher = new PLL_Format_Util();
+    $texts   = [];
+    foreach ( is_array( $keys ) && $keys ? $keys : array_fill_keys( array_keys( $value ), $keys ) as $key => $below ) {
+        $found = isset( $value[ $key ] ) ? [ $key ] : array_filter( array_keys( $value ), static fn( $any ) => $matcher->matches( (string) $any, (string) $key ) );
+        foreach ( $found as $any ) {
+            array_push( $texts, ...cowboy_mcp_i18n_option_texts( $value[ $any ], is_array( $shown ) ? $shown[ $any ] ?? null : null, $below, (string) $any ) );
         }
     }
-    return false;
+    return $texts;
 }
 
 /** Whether a text holds a token, a key or an address with a password in it. */
@@ -237,7 +261,7 @@ function cowboy_mcp_i18n_find_string( mixed $wanted, array $strings ): string|WP
         return new WP_Error( 'unknown_string', 'no such text is listed. Take name or string exactly as wp_i18n_list_strings gives them. Texts of themes and plugins, and values of settings that Cowboy MCP protects or keeps hidden, are translated in wp-admin under Languages > Translations.' );
     }
     if ( count( $found ) > 1 ) {
-        $texts = array_map( static fn( array $entry ) => '"' . wp_html_excerpt( cowboy_mcp_i18n_shown( $entry['string'] ), 80, '...' ) . '"', array_values( $found ) );
+        $texts = array_map( static fn( array $entry ) => '"' . Cowboy_MCP_Polylang::short_text( cowboy_mcp_i18n_shown( $entry['string'] ), 80 ) . '"', array_values( $found ) );
         $more  = count( $texts ) - 20;
         return new WP_Error( 'ambiguous_string', 'several texts match: ' . implode( ', ', array_slice( $texts, 0, 20 ) ) . ( $more > 0 ? " and {$more} more" : '' ) . '. Say which one with string, the text itself.' );
     }
@@ -298,7 +322,7 @@ function cowboy_mcp_i18n_update_strings( array $args ): array|WP_Error {
             return new WP_Error( 'save_failed', 'WordPress could not store the translations. Nothing was changed.' );
         }
         Cowboy_MCP_Rollback::strings_changed( $args['language'], array_column( $changed, 'string' ), $plan['state'], $now );
-        return $report;
+        return $report + array_filter( [ 'warning' => Cowboy_MCP_Polylang::$strings_warning ] );
     } );
 }
 

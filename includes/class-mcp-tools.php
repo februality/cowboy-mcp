@@ -419,7 +419,7 @@ class Cowboy_MCP_Tools {
             if ( 'read_only' === $scope_mode ) {
                 $message = "This credential is read-only; {$name} is not a read-only tool.";
             } elseif ( 'drafts' === $scope_mode ) {
-                $message = "This credential is drafts-only: it can create drafts and propose changes to live posts as draft copies, but {$name} " . ( empty( $scope_annotations['readOnlyHint'] ) ? 'changes the live site.' : 'serves only changes to the live site.' );
+                $message = "This credential is drafts-only: it can create drafts and propose changes to live posts as draft copies, but {$name} changes the live site.";
             } else {
                 $message = "This credential's scope does not include {$name}.";
             }

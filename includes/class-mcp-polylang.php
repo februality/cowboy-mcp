@@ -521,12 +521,67 @@ class Cowboy_MCP_Polylang {
 		return $mo;
 	}
 
+	/** A site text cut for a message or a label. It keeps its tags: a text can be nothing but an image. */
+	public static function short_text( string $text, int $max ): string {
+		return mb_strlen( $text ) > $max ? mb_substr( $text, 0, $max ) . '...' : $text;
+	}
+
+	/** What went wrong around the last save_strings(), although it stored the texts. */
+	public static ?string $strings_warning = null;
+
 	/** Store the translated site texts of a language as Polylang does. Returns stored_strings() after it. */
 	public static function save_strings( string $lang, PLL_MO $mo ): ?array {
+		self::$strings_warning = null;
 		$mo->export_to_db( PLL()->model->languages->get( $lang ) ); // It also drops Polylang's own copy.
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's action: cache plugins clear their pages on it.
-		do_action( 'pll_save_strings_translations' );
+		try {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's action: cache plugins clear their pages on it.
+			do_action( 'pll_save_strings_translations' );
+		} catch ( Throwable $e ) { // The texts are live by now: the change has to be journaled all the same.
+			$message               = Cowboy_MCP_Security::redact_option_value( $e->getMessage() );
+			self::$strings_warning = "The translations are stored, but another plugin failed when it was told about them ({$message}). Its cached pages may still show the old texts.";
+		}
 		return self::stored_strings( $lang );
+	}
+
+	/** The objects through which Polylang translates an option; none when it leaves that option alone. */
+	public static function option_translators( string $option ): array {
+		$found = [];
+		foreach ( self::active() ? $GLOBALS['wp_filter'][ "option_{$option}" ]->callbacks ?? [] : [] as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof PLL_Translate_Option ) {
+					$found[] = $callback['function'][0];
+				}
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Run $fn, which writes an option. When Polylang translates it, Polylang moves the translations of a changed text to
+	 * the new text, and for that rewrites the site texts of every language from what it read before. So then no other
+	 * request of ours may save texts meanwhile, and what it reads has to be what is stored now.
+	 */
+	public static function with_option( string $option, callable $fn ): mixed {
+		if ( ! self::option_translators( $option ) ) {
+			return $fn();
+		}
+		Cowboy_MCP_Tools::boot_domains();
+		return cowboy_mcp_i18n_strings_locked( static function () use ( $option, $fn ): mixed {
+			wp_cache_delete( $option, 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+			// Polylang drops its own copy only when it saves, so let it save without writing anything.
+			$write_nothing = static fn() => false;
+			add_filter( 'update_term_metadata', $write_nothing, PHP_INT_MAX );
+			try {
+				foreach ( PLL()->model->get_languages_list() as $language ) {
+					wp_cache_delete( $language->term_id, 'term_meta' );
+					( new PLL_MO() )->export_to_db( $language );
+				}
+			} finally {
+				remove_filter( 'update_term_metadata', $write_nothing, PHP_INT_MAX );
+			}
+			return $fn();
+		} );
 	}
 
 	/** Why the site texts of a language cannot be put back, null when they can. */

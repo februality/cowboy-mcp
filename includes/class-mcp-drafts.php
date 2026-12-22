@@ -25,9 +25,6 @@ class Cowboy_MCP_Drafts {
     /** Other non-read-only tools a drafts credential may call. */
     const OTHER_ALLOWED = [ 'wp_upload_media', 'wp_batch_execute', 'wp_undo_change' ];
 
-    /** Read-only tools a drafts credential may not call: they serve only work it cannot do. */
-    const DENIED_READS = [ 'wp_i18n_list_strings' ];
-
     /** Write tools that edit an existing post: tool => argument naming the target. */
     const WRITE_TARGETS = [
         'wp_update_post'                      => 'post_id',
@@ -153,7 +150,7 @@ class Cowboy_MCP_Drafts {
      */
     public static function tool_allowed( string $name, array $annotations ): bool {
         if ( ! empty( $annotations['readOnlyHint'] ) ) {
-            return ! in_array( $name, self::DENIED_READS, true );
+            return true;
         }
         if ( str_contains( $name, '/' ) ) {
             return false;

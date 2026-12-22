@@ -32,8 +32,10 @@ return [
                 return new WP_Error( 'option_blocked', "Option '{$opt}' is protected and cannot be modified via MCP.{$hint}" );
             }
 
-            update_option( $a['option_name'], $a['option_value'] );
-            return [ 'updated' => true, 'option_name' => $a['option_name'] ];
+            return Cowboy_MCP_Polylang::with_option( $opt, static function () use ( $a ): array {
+                update_option( $a['option_name'], $a['option_value'] );
+                return [ 'updated' => true, 'option_name' => $a['option_name'] ];
+            } );
         },
     ],
 ];
