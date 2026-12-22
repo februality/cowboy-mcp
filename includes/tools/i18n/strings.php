@@ -47,8 +47,9 @@ function cowboy_mcp_i18n_strings(): array|WP_Error {
  * @return array<string,true>|WP_Error By md5 of the text.
  */
 function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
-    $hidden = [];
-    $loaded = $GLOBALS['l10n']['pll_string'] ?? null;
+    $hidden  = [];
+    $entries = PLL_Admin_Strings::get_strings();
+    $loaded  = $GLOBALS['l10n']['pll_string'] ?? null;
     unset( $GLOBALS['l10n']['pll_string'] ); // With it Polylang answers with translated values.
     try {
         foreach ( array_keys( $GLOBALS['wp_filter'] ) as $hook ) {
@@ -57,7 +58,7 @@ function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
             if ( ! $translators ) {
                 continue;
             }
-            // Polylang has the value as it was when the request began. A filter added since may have changed it.
+            // Polylang listed the value as it was when the request began. A filter added since may have changed it.
             $values    = [ get_option( $option ) ];
             $values[]  = maybe_unserialize( wp_load_alloptions()[ $option ] ?? wp_cache_get( $option, 'options' ) );
             $sensitive = Cowboy_MCP_Security::is_sensitive_option( $option );
@@ -75,9 +76,14 @@ function cowboy_mcp_i18n_hidden_strings(): array|WP_Error {
                         }
                     }
                 }
-                foreach ( $changed ? PLL_Admin_Strings::get_strings() : [] as $entry ) {
+                foreach ( $changed || $sensitive ? $entries : [] as $entry ) {
                     $text = "{$entry['string']}|{$entry['name']}";
-                    if ( ! isset( $now[ $text ] ) && in_array( md5( "{$text}|{$entry['context']}" ), $listed, true ) ) {
+                    if ( ! in_array( md5( "{$text}|{$entry['context']}" ), $listed, true ) ) {
+                        continue;
+                    }
+                    if ( $sensitive ) { // Whatever became of the option since.
+                        $hidden[ md5( (string) $entry['string'] ) ] = true;
+                    } elseif ( ! isset( $now[ $text ] ) ) {
                         return new WP_Error( 'strings_outdated', "The option \"{$option}\" has changed while this batch was running, and Polylang lists its new text only from the next request on. Call this tool after the batch, not in the same batch." );
                     }
                 }
