@@ -106,6 +106,7 @@ class Cowboy_MCP_Rollback {
 		'wp_delete_post'        => [ 'type' => 'post', 'action' => 'delete', 'id_arg' => 'post_id' ],
 		'wp_restore_revision'   => [ 'type' => 'post', 'action' => 'update', 'parent_of_arg' => 'revision_id' ],
 		'wp_elementor_update_template'      => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'template_id' ],
+		'wp_elementor_update_page'          => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
 		'wp_elementor_update_global_styles' => [ 'type' => 'post', 'action' => 'update' ], // kit id resolved below
 		'wp_beaver_update_layout'           => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
 		'wp_beaver_update_settings'         => [ 'type' => 'option', 'action' => 'update', 'static_id' => '_fl_builder_settings' ],
@@ -585,11 +586,7 @@ class Cowboy_MCP_Rollback {
 			}
 			// Polylang may have written the same change to the translations: keep those it did change.
 			$siblings = $capture['siblings'] ?? [];
-			$changed  = array_filter(
-				self::sibling_states( $capture['type'], $capture['object_id'], array_keys( $siblings ) ),
-				static fn( array $state, int $sibling ): bool => self::state_hash( $state ) !== self::state_hash( $siblings[ $sibling ] ),
-				ARRAY_FILTER_USE_BOTH
-			);
+			$changed  = self::changed_siblings( $capture['type'], $capture['object_id'], $siblings );
 			if ( $changed ) {
 				$capture['before']['siblings'] = array_intersect_key( $siblings, $changed );
 				$after['siblings']             = $changed;
@@ -1057,6 +1054,37 @@ class Cowboy_MCP_Rollback {
 		return $states;
 	}
 
+	/** Of the translations in $siblings (their states before a save), those that are different now, as they are now. */
+	private static function changed_siblings( string $type, string $id, array $siblings ): array {
+		return array_filter(
+			self::sibling_states( $type, $id, array_keys( $siblings ) ),
+			static fn( array $state, int $sibling ): bool => self::state_hash( $state ) !== self::state_hash( $siblings[ $sibling ] ),
+			ARRAY_FILTER_USE_BOTH
+		);
+	}
+
+	/**
+	 * Run a save, and put the object and its translations back when it returns an error: a failed call gets no journal
+	 * row, so nobody could undo what it wrote before it failed. Also while undo is switched off.
+	 */
+	public static function or_put_back( string $type, string $id, callable $save ): mixed {
+		$before   = self::snapshot( $type, $id );
+		$siblings = self::sibling_states( $type, $id, self::sibling_ids( $type, $id ) );
+		$result   = $save();
+		if ( ! is_wp_error( $result ) ) {
+			return $result;
+		}
+		$changed = array_intersect_key( $siblings, self::changed_siblings( $type, $id, $siblings ) );
+		try {
+			$back = self::restore( $type, $id, $before + ( $changed ? [ 'siblings' => $changed ] : [] ) );
+		} catch ( \Throwable $e ) {
+			$back = new WP_Error( 'undo_failed', $e->getMessage() );
+		}
+		return is_wp_error( $back )
+			? new WP_Error( $result->get_error_code(), $result->get_error_message() . ' It could not be put back as it was either: ' . $back->get_error_message() )
+			: $result;
+	}
+
 	/** The live state to compare with a journal row: the object, and the translations the change also wrote to. */
 	private static function current_state( array $row ): ?array {
 		if ( 'i18n_links' === $row['object_type'] ) { // Its id names one object; the row holds them all.
@@ -1489,11 +1517,15 @@ class Cowboy_MCP_Rollback {
 	 * Beaver Builder serves cached per-post CSS/JS; after restoring its layout
 	 * meta or global settings the cache must go or the old styles keep showing.
 	 * delete_all_asset_cache() on a non-BB post only globs and unlinks nothing.
-	 * Elementor's stylesheet of the post goes for the same reason.
+	 * Elementor's stylesheet of the post goes for the same reason, and what Elementor 4 keeps separately: the styles of
+	 * the post's atomic elements, and the global classes each page uses (also a page that shows this post as a template).
 	 */
 	private static function refresh_builder_cache( string $type, string $id ): void {
 		if ( $type === 'post' && class_exists( '\Elementor\Core\Files\CSS\Post' ) && get_post_meta( (int) $id, '_elementor_data', true ) ) {
 			\Elementor\Core\Files\CSS\Post::create( (int) $id )->delete();
+			foreach ( [ [ 'local', (int) $id ], [ 'global' ] ] as $path ) {
+				do_action( 'elementor/atomic-widgets/styles/clear', $path ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Elementor's own hook.
+			}
 		}
 		if ( ! class_exists( 'FLBuilderModel' ) ) {
 			return;

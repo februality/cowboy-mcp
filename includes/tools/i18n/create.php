@@ -27,7 +27,7 @@ const COWBOY_MCP_I18N_BUILDER_META = [
 
 /** Builder => its name, and the tool that changes a page's layout. */
 const COWBOY_MCP_I18N_BUILDERS = [
-    'elementor'      => [ 'Elementor', '' ],
+    'elementor'      => [ 'Elementor', 'wp_elementor_update_page' ],
     'beaver-builder' => [ 'Beaver Builder', 'wp_beaver_update_layout' ],
     'siteorigin'     => [ 'SiteOrigin', 'wp_siteorigin_edit_layout' ],
 ];
@@ -850,7 +850,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     }
     if ( $builder ) {
         [ $name, $tool ] = $builder;
-        $steps[]         = "The {$name} layout is a copy, still in the language of the source." . ( $tool && Cowboy_MCP_Tools::tool_permitted( $tool ) ? " Translate it with {$tool}." : '' );
+        $steps[]         = "The {$name} layout is a copy, still in the language of the source." . ( Cowboy_MCP_Tools::tool_permitted( $tool ) ? " Translate it with {$tool}." : '' );
     }
     if ( array_intersect( $copied['seo'], [ 'title', 'description', 'focus_keyword', 'og_title', 'og_description', 'twitter_title', 'twitter_description' ] ) ) {
         $steps[] = 'SEO texts were copied as they are. Translate them with wp_seo_update_meta.';

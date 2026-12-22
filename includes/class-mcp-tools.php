@@ -119,6 +119,7 @@ class Cowboy_MCP_Tools {
         'wp_i18n_set_language'       => 'cowboy_mcp_i18n_check_set_language',
         'wp_i18n_link_translations'  => 'cowboy_mcp_i18n_check_link',
         'wp_i18n_update_strings'     => 'cowboy_mcp_i18n_check_strings',
+        'wp_elementor_update_page'   => 'cowboy_mcp_elementor_check_page',
     ];
 
     /** Map from domain file path to category name. */
@@ -846,6 +847,10 @@ class Cowboy_MCP_Tools {
         if ( $name === 'wp_i18n_update_strings' ) {
             $preview['plan']        = cowboy_mcp_i18n_strings_report( $filtered_args, cowboy_mcp_i18n_strings_plan( $filtered_args )['items'] );
             $preview['description'] = "Would store translations of site texts in \"{$filtered_args['language']}\" as in plan: before and after.";
+        }
+        if ( $name === 'wp_elementor_update_page' ) {
+            $preview['plan']        = cowboy_mcp_elementor_page_plan( $filtered_args )['report'];
+            $preview['description'] = "Would change {$preview['plan']['updated']} element(s) of the Elementor layout of post #{$filtered_args['post_id']}.";
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
         if ( ( self::$tool_categories[ $name ] ?? '' ) === 'abilities' ) {

@@ -9,6 +9,8 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
     return [ 'tools' => [], 'handlers' => [] ];
 }
 
+require_once __DIR__ . '/page.php';
+
 /* ================================================================
  *  Helpers
  * ================================================================ */
@@ -241,6 +243,26 @@ return [
             ],
         ] ),
 
+        Cowboy_MCP_Tools::tool( 'wp_elementor_update_page', '[Elementor] Change the Elementor layout of a post or page: texts, links, images and other settings of single elements (updates), or the whole layout (elements). Pass exactly one of the two. Read the page with wp_elementor_get_page_content first (without summarize) for the element ids and the exact form of each setting. Elementor saves it: styles and the text search uses are renewed. Nothing is changed when any part of the call is refused, for example an unknown id, or an element Elementor cannot load. Undoable.', [
+            'post_id'  => [ 'type' => 'integer', 'description' => 'Post/page ID', 'required' => true ],
+            'updates'  => [ 'type' => 'array', 'description' => 'Up to 500 changes to single elements. Settings you name are replaced, all others stay. A list (tabs, icon list) is one setting: send the whole list. null removes a setting. A setting also named in __dynamic__ or __globals__ takes its value from there.', 'items' => [
+                'type'       => 'object',
+                'properties' => [
+                    'id'       => [ 'type' => 'string', 'description' => 'Element id' ],
+                    'settings' => [ 'type' => 'object', 'description' => 'Setting => new value, or null to remove it' ],
+                ],
+                'required'   => [ 'id', 'settings' ],
+            ] ],
+            'elements' => [ 'type' => 'array', 'description' => 'The whole new layout: Elementor element objects with id, elType, widgetType (widgets), settings, elements. Elements left out are deleted.', 'items' => [ 'type' => 'object' ] ],
+            'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit new raw HTML, custom code or script-capable values (e.g. the HTML widget, custom CSS). Default false; they run on the front end and can introduce stored XSS. Not needed for what the page already has.', 'default' => false ],
+        ], [
+            'title'           => 'Update Elementor Page',
+            'readOnlyHint'    => false,
+            'destructiveHint' => false,
+            'idempotentHint'  => true,
+            'openWorldHint'   => false,
+        ] ),
+
         Cowboy_MCP_Tools::tool( 'wp_elementor_get_global_styles', '[Elementor] Get global colors and typography from the active Elementor kit.', [], [
             'title'           => 'Get Global Styles',
             'readOnlyHint'    => true,
@@ -398,6 +420,13 @@ return [
                 'post_type' => $post->post_type,
                 'elements'  => $summarize ? cowboy_mcp_elementor_summarize( $data ) : $data,
             ];
+        },
+
+        /* ---------- Update Page ---------- */
+
+        'wp_elementor_update_page' => function ( array $a ): array|WP_Error {
+            $plan = cowboy_mcp_elementor_page_plan( $a );
+            return is_wp_error( $plan ) ? $plan : cowboy_mcp_elementor_save_page( $plan );
         },
 
         /* ---------- Get Global Styles ---------- */
