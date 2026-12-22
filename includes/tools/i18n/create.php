@@ -50,11 +50,22 @@ function cowboy_mcp_i18n_is_own_meta( string $key ): bool {
 }
 
 /**
- * Whether the source has a fixed publish date (a draft may have none). It is copied, a future one too: with Polylang's
- * date sync on, the next edit of a translation without it would take the source's schedule away.
+ * The source's publish date in GMT, or zeros when it has no fixed one, which only a draft or pending post may lack.
+ * Imports leave the column empty on published posts: the local date says it then.
+ */
+function cowboy_mcp_i18n_date_gmt( WP_Post $source ): string {
+    if ( '0000-00-00 00:00:00' !== $source->post_date_gmt || in_array( $source->post_status, [ 'draft', 'pending' ], true ) ) {
+        return $source->post_date_gmt;
+    }
+    return get_gmt_from_date( $source->post_date );
+}
+
+/**
+ * Whether the source has a fixed publish date. It is copied, a future one too: with Polylang's date sync on, the next
+ * edit of a translation without it would take the source's date or schedule away.
  */
 function cowboy_mcp_i18n_has_date( WP_Post $source ): bool {
-    return '0000-00-00 00:00:00' !== $source->post_date_gmt;
+    return '0000-00-00 00:00:00' !== cowboy_mcp_i18n_date_gmt( $source );
 }
 
 /* ================================================================
@@ -117,7 +128,8 @@ function cowboy_mcp_i18n_empty_error( array $args, WP_Post $source ): ?WP_Error 
         || ! post_type_supports( $type, 'title' ) || ! post_type_supports( $type, 'editor' ) || ! post_type_supports( $type, 'excerpt' ) ) {
         return null;
     }
-    return new WP_Error( 'empty_content', "The translation would have no title, content or excerpt, and WordPress does not save such a post. Post {$source->ID} has none to copy: pass at least a title." );
+    $none = $source->post_title . $source->post_content . $source->post_excerpt ? '' : " Post {$source->ID} has none to copy.";
+    return new WP_Error( 'empty_content', "The translation would have no title, content or excerpt, and WordPress does not save such a post.{$none} Pass at least a title." );
 }
 
 function cowboy_mcp_i18n_status_error( array $args, WP_Post $source ): ?WP_Error {
@@ -523,7 +535,7 @@ function cowboy_mcp_i18n_post_data( WP_Post $source, array $args ): array {
     }
     if ( cowboy_mcp_i18n_has_date( $source ) ) {
         $data['post_date']     = $source->post_date;
-        $data['post_date_gmt'] = $source->post_date_gmt;
+        $data['post_date_gmt'] = cowboy_mcp_i18n_date_gmt( $source );
     }
     return $data + cowboy_mcp_i18n_text( $source, $args );
 }
@@ -699,7 +711,8 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, array $args, array $copied
         $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id with wp_edit_blocks.';
     }
     if ( isset( $open['hidden_fields_left_out'] ) ) {
-        $steps[] = 'The hidden custom fields in hidden_fields_left_out were not copied. The owner should check them before the translation is published: a plugin may use one to restrict who can see the page.';
+        $when    = 'publish' === ( $args['status'] ?? 'draft' ) ? 'The translation is already live: the owner should check them now' : 'The owner should check them before the translation is published';
+        $steps[] = "The hidden custom fields in hidden_fields_left_out were not copied. {$when}: a plugin may use one to restrict who can see the page.";
     }
     $stand_in = cowboy_mcp_i18n_terms_for( $source, $args['language'] )[2];
     $synced   = cowboy_mcp_i18n_synced();
@@ -710,7 +723,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, array $args, array $copied
     if ( $synced ) {
         $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. Editing this translation changes them on the source and its other translations too, even on published ones.';
     }
-    if ( cowboy_mcp_i18n_has_date( $source ) && strtotime( $source->post_date_gmt . ' UTC' ) > time() ) {
+    if ( cowboy_mcp_i18n_has_date( $source ) && strtotime( cowboy_mcp_i18n_date_gmt( $source ) . ' UTC' ) > time() ) {
         $steps[] = "The source's publish date, {$source->post_date} (site time), is in the future, and the translation has the same one: when the owner publishes it, WordPress schedules it for that moment.";
     }
     if ( 'private' === $source->post_status ) {
