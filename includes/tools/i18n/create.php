@@ -131,7 +131,7 @@ function cowboy_mcp_i18n_check_source( string $kind, array $args ): array|WP_Err
         return $unusable;
     }
     if ( null === $own ) {
-        return new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
+        return Cowboy_MCP_Polylang::unavailable_error( $kind, [ $id ] ) ?? new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
     }
     $group = Cowboy_MCP_Polylang::members( $kind, $id );
     $other = $group[ $own ] ?? $id;

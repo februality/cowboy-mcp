@@ -264,6 +264,40 @@ class Cowboy_MCP_Polylang {
 		}
 	}
 
+	/**
+	 * Refuses to go near a language that exists but that Polylang's list leaves out (switched off, not deleted). links()
+	 * does not see who is in one, so neither a change nor its undo could tell what became of them.
+	 *
+	 * @param int[]    $ids    Objects that may not be in such a language.
+	 * @param int[]    $groups Objects whose group may not name an existing object under one.
+	 * @param string[] $wanted Object => the language it is about to get.
+	 */
+	public static function unavailable_error( string $kind, array $ids, array $groups = [], array $wanted = [] ): ?WP_Error {
+		$model = PLL()->model->$kind;
+		$off   = static fn( string $lang ) => '' !== $lang && ! in_array( $lang, pll_languages_list(), true ) && get_term_by( 'slug', $lang, 'language' );
+		$error = static fn( string $what, string $lang ) => new WP_Error( 'language_unavailable', "{$what}, but \"{$lang}\" exists but is not active in Polylang. Nothing was changed. The language has to be active in Polylang for this: ask the owner to activate it, then try again." );
+		foreach ( $ids as $id ) {
+			$lang = (string) ( $model->get_object_term( $id, $model->get_tax_language() )->slug ?? '' );
+			$lang = 'term' === $kind ? (string) preg_replace( '/^pll_/', '', $lang ) : $lang;
+			if ( $off( $lang ) ) {
+				return $error( ucfirst( $kind ) . " {$id} is in \"{$lang}\"", $lang );
+			}
+		}
+		foreach ( $groups as $id ) {
+			foreach ( $model->get_raw_translations( $id ) as $lang => $member ) {
+				if ( is_numeric( $member ) && self::exists( $kind, (int) $member ) && $off( (string) $lang ) ) {
+					return $error( "The translation group of {$kind} {$id} names {$kind} {$member} as its \"{$lang}\" translation", $lang );
+				}
+			}
+		}
+		foreach ( $wanted as $id => $lang ) {
+			if ( self::exists( $kind, $id ) && $off( (string) $lang ) ) {
+				return $error( "This would put {$kind} {$id} back into \"{$lang}\"", $lang );
+			}
+		}
+		return null;
+	}
+
 	/** Whether an object has a group that is its own, and not that of others which does not name it. */
 	private static function has_own_group( string $kind, int $id ): bool {
 		return in_array( $id, self::named( $kind, $id ), true );

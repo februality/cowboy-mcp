@@ -2276,6 +2276,13 @@ class Cowboy_MCP_Rollback {
 		if ( 'i18n_links' === $type && ! Cowboy_MCP_Polylang::active() ) {
 			return new WP_Error( 'undo_unsupported', 'Polylang is not active; activate it, then undo again.' );
 		}
+		if ( 'i18n_links' === $type ) { // Before the conflict check, which would offer to force it.
+			$ids         = (array) ( $row['before_state']['ids'] ?? [] );
+			$unavailable = Cowboy_MCP_Polylang::unavailable_error( (string) $row['before_state']['kind'], $ids, $ids, (array) $row['before_state']['languages'] );
+			if ( $unavailable ) {
+				return $unavailable;
+			}
+		}
 
 		// ── Conflict check: has the object changed since this edit? ──
 		if ( $type === 'db_rows' ) {

@@ -59,6 +59,13 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
         $plan['detached'][ (int) $id ] = $before['groups'][ (int) $id ] ? 0 : Cowboy_MCP_Polylang::attached_to( $kind, (int) $id );
     }
     $plan['detached'] = array_filter( $plan['detached'] );
+
+    // Of the groups that change. One to be unlinked counts also when links() shows it on its own.
+    $changed     = array_filter( $plan['ids'], static fn( $id ) => $before['languages'][ $id ] !== $after['languages'][ $id ] || $before['groups'][ $id ] !== $after['groups'][ $id ] );
+    $unavailable = Cowboy_MCP_Polylang::unavailable_error( $kind, [], array_unique( array_merge( $changed, array_map( 'intval', $args['unlink'] ?? [] ), array_keys( $plan['strays'] ) ) ) );
+    if ( $unavailable ) {
+        return $unavailable;
+    }
     if ( 'post' === $kind ) {
         foreach ( $after['groups'] as $id => $group ) {
             $after['groups'][ $id ] = $group ?: array_filter( [ (string) $after['languages'][ $id ] => $id ], 'strlen', ARRAY_FILTER_USE_KEY );
@@ -149,6 +156,10 @@ function cowboy_mcp_i18n_add( string $kind, mixed $id, string $argument, array &
     $object = cowboy_mcp_i18n_resolve( $kind, $id, $argument );
     if ( is_wp_error( $object ) ) {
         return $object;
+    }
+    $unavailable = Cowboy_MCP_Polylang::unavailable_error( $kind, [ $object['id'] ] );
+    if ( $unavailable ) {
+        return $unavailable;
     }
     if ( isset( $objects[ $object['id'] ] ) ) {
         return new WP_Error( 'invalid_params', ucfirst( $kind ) . " {$object['id']} is named twice." );
