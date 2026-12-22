@@ -1432,8 +1432,8 @@ class Cowboy_MCP_Rollback {
 	private static function restore_translated_row( int $post_id, array $columns ): bool {
 		global $wpdb;
 		$live = get_post( $post_id );
-		// Not captured for a draft without a fixed date: it gets the current time on every save.
-		$columns += [ 'post_date' => current_time( 'mysql' ) ];
+		// Not captured for a draft without a fixed date. Such a date stays; a fixed one the edit copied here goes.
+		$columns += [ 'post_date' => '0000-00-00 00:00:00' === $live->post_date_gmt ? $live->post_date : current_time( 'mysql' ) ];
 		if ( $columns['post_name'] !== $live->post_name ) { // Another post may have taken it since.
 			$columns['post_name'] = wp_unique_post_slug( $columns['post_name'], $post_id, $columns['post_status'], $columns['post_type'], (int) $columns['post_parent'] );
 		}
@@ -1474,8 +1474,9 @@ class Cowboy_MCP_Rollback {
 			return $result;
 		}
 		$live_id = (int) $result;
+		$written = true;
 		if ( ! $translation ) { // What the filters of that save changed.
-			self::write_columns( $wpdb->posts, 'ID', $live_id, array_intersect_key( $columns, array_flip( [ 'post_title', 'post_content', 'post_excerpt', 'post_content_filtered', 'post_parent' ] ) ) );
+			$written = self::write_columns( $wpdb->posts, 'ID', $live_id, array_intersect_key( $columns, array_flip( [ 'post_title', 'post_content', 'post_excerpt', 'post_content_filtered', 'post_parent' ] ) ) );
 			clean_post_cache( $live_id );
 		}
 		$i18n = $state['_volatile']['i18n'] ?? null;
@@ -1513,7 +1514,8 @@ class Cowboy_MCP_Rollback {
 			wp_set_object_terms( $live_id, $state['terms'][ $tax ] ?? [], $tax );
 		}
 		clean_post_cache( $live_id );
-		return true;
+		// Meta and terms are restored either way: a re-created post has none yet.
+		return $written ? true : new WP_Error( 'undo_failed', 'its row could not be written' );
 	}
 
 	/**
