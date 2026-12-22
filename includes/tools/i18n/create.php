@@ -156,6 +156,7 @@ function cowboy_mcp_i18n_check_post( array $args ): array|WP_Error {
     }
     return cowboy_mcp_i18n_empty_error( $args, $source )
         ?? cowboy_mcp_i18n_status_error( $args, $source )
+        ?? cowboy_mcp_i18n_parent_error( $source, $args['language'] )
         ?? cowboy_mcp_i18n_content_error( $args, $source )
         ?? cowboy_mcp_i18n_seo_error( $args )
         ?? $args;
@@ -191,6 +192,21 @@ function cowboy_mcp_i18n_status_error( array $args, WP_Post $source ): ?WP_Error
         return new WP_Error( 'confirmation_required', 'Safe mode is on, and this would put the translation live at once. Resend with confirm: true, or create a draft for the owner to review.' );
     }
     return null;
+}
+
+/**
+ * While Polylang syncs the page parent, saving a translation that has none takes the parent away from the source too.
+ * So a translation is not made before its parent has one.
+ */
+function cowboy_mcp_i18n_parent_error( WP_Post $source, string $lang ): ?WP_Error {
+    if ( ! in_array( 'post_parent', (array) PLL()->options['sync'], true ) || ! $source->post_parent || cowboy_mcp_i18n_parent_for( $source, $lang ) ) {
+        return null;
+    }
+    $parent = get_post( $source->post_parent );
+    if ( ! $parent ) {
+        return null;
+    }
+    return new WP_Error( 'parent_not_translated', "Post {$source->ID} is under {$parent->post_type} {$parent->ID} \"{$parent->post_title}\", which has no \"{$lang}\" translation, and Polylang keeps the page parent the same in all translations: saving a translation at the top level would move the source there too. Translate the parent first with this tool (source_id {$parent->ID})." );
 }
 
 /** The agent's content may not carry script unless it says so; block attributes may keep what the source has in its own. */

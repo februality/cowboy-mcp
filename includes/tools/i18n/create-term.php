@@ -50,6 +50,13 @@ function cowboy_mcp_i18n_check_term( array $args ): array|WP_Error {
         }
     }
 
+    // Polylang syncs term parents on every save: at the top level by default, the next one would take the source along.
+    if ( ! isset( $args['parent'] ) && $source->parent && is_taxonomy_hierarchical( $source->taxonomy ) && ! cowboy_mcp_i18n_term_parent_for( $source, $lang ) ) {
+        $above = get_term( $source->parent, $source->taxonomy );
+        $named = $above instanceof WP_Term ? " \"{$above->name}\"" : '';
+        return new WP_Error( 'parent_not_translated', "The parent of term {$source->term_id}, term {$source->parent}{$named}, has no \"{$lang}\" translation. Translate the parent first with this tool (source_id {$source->parent}), or pass parent (a \"{$lang}\" term, or 0 for the top level): Polylang keeps term parents the same in all translations, so it may then move the source there too, to the top level for 0, when the translation is next saved." );
+    }
+
     $clash = cowboy_mcp_i18n_term_clash( $source, $args );
     if ( $clash ) {
         $own = (string) Cowboy_MCP_Polylang::language( 'term', $clash->term_id );
@@ -141,15 +148,6 @@ function cowboy_mcp_i18n_term_data( WP_Term $source, array $args ): array {
     return [ $name, $fields ];
 }
 
-/** The source's parent when it has no translation and the agent named no other. */
-function cowboy_mcp_i18n_untranslated_parent( WP_Term $source, array $args ): array {
-    if ( isset( $args['parent'] ) || ! $source->parent || cowboy_mcp_i18n_term_parent_for( $source, $args['language'] ) ) {
-        return [];
-    }
-    $parent = get_term( $source->parent, $source->taxonomy );
-    return $parent instanceof WP_Term ? [ 'untranslated_parent' => [ 'id' => $parent->term_id, 'name' => $parent->name ] ] : [];
-}
-
 /**
  * What came along from the source ($new given), or would.
  *
@@ -181,7 +179,7 @@ function cowboy_mcp_i18n_term_plan( array $args ): array {
         'name'        => $name,
         'parent'      => $data['parent'],
         'would_copy'  => cowboy_mcp_i18n_term_copied( $source, $args ),
-    ] + cowboy_mcp_i18n_untranslated_parent( $source, $args );
+    ];
 }
 
 /* ================================================================
@@ -242,14 +240,14 @@ function cowboy_mcp_i18n_create_term( array $args ): array|WP_Error {
 
         $term   = get_term( $new, $source->taxonomy );
         $copied = cowboy_mcp_i18n_term_copied( $source, $args, $new );
-        $open   = cowboy_mcp_i18n_untranslated_parent( $source, $args );
         return cowboy_mcp_i18n_member( 'term', $new ) + [
             'taxonomy'     => $term->taxonomy,
             'parent'       => $term->parent,
             'language'     => $lang,
             'translations' => cowboy_mcp_i18n_describe_group( 'term', $new ),
             'copied'       => $copied,
-        ] + $open + [ 'next_steps' => cowboy_mcp_i18n_term_next_steps( $source, $term, $copied, $open ) ];
+            'next_steps'   => cowboy_mcp_i18n_term_next_steps( $source, $term, $copied ),
+        ];
     } catch ( \Throwable $e ) {
         if ( ! $new && ! $filtered ) {
             cowboy_mcp_i18n_reset_term_filters( $source->taxonomy, $lang, $data['parent'] );
@@ -304,15 +302,11 @@ function cowboy_mcp_i18n_term_moves( WP_Term $source, WP_Term $new ): ?int {
 }
 
 /** What is left to do, in plain sentences. */
-function cowboy_mcp_i18n_term_next_steps( WP_Term $source, WP_Term $new, array $copied, array $open ): array {
+function cowboy_mcp_i18n_term_next_steps( WP_Term $source, WP_Term $new, array $copied ): array {
     $steps = [];
-    if ( isset( $open['untranslated_parent'] ) ) {
-        $steps[] = "The parent of the source, term {$source->parent}, has no translation in this language, so this term is at the top level. Translate the parent with this tool, then set it here with wp_update_term (parent).";
-    }
     $moves = cowboy_mcp_i18n_term_moves( $source, $new );
     if ( null !== $moves ) {
-        $steps[] = 'Polylang gives translations the same parent: saving this term as it is (wp_update_term, or in wp-admin) would move term ' . $source->term_id . ( $moves ? " under term {$moves}" : ' to the top level' ) . '.'
-            . ( isset( $open['untranslated_parent'] ) ? ' Set the parent before changing anything else here.' : '' );
+        $steps[] = 'Polylang gives translations the same parent: saving this term as it is (wp_update_term, or in wp-admin) would move term ' . $source->term_id . ( $moves ? " under term {$moves}" : ' to the top level' ) . '.';
     }
     if ( in_array( 'description', $copied['fields'], true ) ) {
         $steps[] = 'Still in the language of the source: description. Translate it with wp_update_term.'
