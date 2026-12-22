@@ -22,6 +22,22 @@ const COWBOY_MCP_SITEKIT_DIMENSIONS = [ 'adSourceName', 'city', 'country', 'date
 /** Most rows of one GA4 report. Also more than the days in 16 months. */
 const COWBOY_MCP_SITEKIT_REPORT_ROWS = 1000;
 
+/**
+ * With "Mask personal details" on: the dimensions that can hold an email address or phone number, and the
+ * Cowboy_MCP_Privacy method each goes through. The others are dates or from a fixed list of values.
+ */
+const COWBOY_MCP_SITEKIT_MASKED = [
+	'page'                => 'mask_url_text',
+	'pagePath'            => 'mask_url_text',
+	'landingPage'         => 'mask_url_text',
+	'query'               => 'mask_text',
+	'pageTitle'           => 'mask_text',
+	'eventName'           => 'mask_text',
+	'sessionCampaignName' => 'mask_text',
+	'sessionSource'       => 'mask_text',
+	'adSourceName'        => 'mask_text',
+];
+
 /** Named date ranges, in days, ending yesterday. */
 const COWBOY_MCP_SITEKIT_PERIODS = [ 'last-7-days' => 7, 'last-28-days' => 28, 'last-90-days' => 90 ];
 
@@ -255,6 +271,16 @@ function cowboy_mcp_sitekit_error( WP_Error|WP_REST_Response $e, string $module 
 	return new WP_Error( 'sitekit_error', trim( cowboy_mcp_sitekit_clean_message( $message ) . ' ' . $hint ) );
 }
 
+/** A result row's dimensions with personal details masked, when the site asks for that. */
+function cowboy_mcp_sitekit_mask( array $row ): array {
+	if ( Cowboy_MCP_Privacy::enabled() ) {
+		foreach ( array_intersect_key( COWBOY_MCP_SITEKIT_MASKED, $row ) as $key => $method ) {
+			$row[ $key ] = Cowboy_MCP_Privacy::$method( (string) $row[ $key ] );
+		}
+	}
+	return $row;
+}
+
 /** A YYYY-MM-DD string that is a real day, or null. */
 function cowboy_mcp_sitekit_date( mixed $value ): ?string {
 	// The shape first: createFromFormat() throws on a NUL byte.
@@ -406,18 +432,13 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 		return $data;
 	}
 
-	$mask = Cowboy_MCP_Privacy::enabled();
 	$rows = [];
 	foreach ( $data as $found ) {
 		$keys = (array) ( $found['keys'] ?? [] );
 		if ( count( $keys ) !== count( $a['dimensions'] ) ) {
 			continue; // Not a row of this report.
 		}
-		$row = array_combine( $a['dimensions'], $keys );
-		if ( $mask && isset( $row['query'] ) ) {
-			$row['query'] = Cowboy_MCP_Privacy::mask_text( $row['query'] );
-		}
-		$rows[] = $row + [
+		$rows[] = cowboy_mcp_sitekit_mask( array_combine( $a['dimensions'], $keys ) ) + [
 			'clicks'      => (int) ( $found['clicks'] ?? 0 ),
 			'impressions' => (int) ( $found['impressions'] ?? 0 ),
 			'ctr'         => round( (float) ( $found['ctr'] ?? 0 ), 4 ),
@@ -543,7 +564,7 @@ function cowboy_mcp_sitekit_report_row( array $found, array $dimensions, array $
 	if ( count( $keys ) !== count( $dimensions ) || count( $values ) !== count( $metrics ) || array_filter( $values, 'is_numeric' ) !== $values ) {
 		return null;
 	}
-	$row = array_combine( $dimensions, array_map( 'strval', $keys ) );
+	$row = cowboy_mcp_sitekit_mask( array_combine( $dimensions, array_map( 'strval', $keys ) ) );
 	if ( isset( $row['date'] ) ) {
 		$row['date'] = (string) preg_replace( '/\A(\d{4})(\d{2})(\d{2})\z/', '$1-$2-$3', $row['date'] );
 	}
