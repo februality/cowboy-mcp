@@ -60,6 +60,9 @@ const COWBOY_MCP_SITEKIT_NAMES = [ 'search-console' => 'Search Console', 'analyt
  */
 const COWBOY_MCP_SITEKIT_NO_CREDENTIAL = 'missing_required_scopes';
 
+/** Dimensions Site Kit shares with other admins only since 1.191.0; the person who connected can always use them. */
+const COWBOY_MCP_SITEKIT_SHARED_SINCE_1191 = [ 'landingPage', 'sessionCampaignName', 'sessionSource' ];
+
 /**
  * Google turned down a credential Site Kit did send: a reason from Google's API, or the OAuth error of
  * a failed token refresh (Core/Authentication/Clients/OAuth_Client_Base.php, get_error_message()).
@@ -119,7 +122,7 @@ function cowboy_mcp_sitekit_get( string $module, string $datapoint, array $param
 		return new WP_Error( 'invalid_params', 'This Site Kit data is not available through Cowboy MCP.' );
 	}
 	$response = cowboy_mcp_sitekit_request( "modules/{$module}/data/{$datapoint}", $params );
-	return $response->is_error() ? cowboy_mcp_sitekit_error( $response, $module ) : cowboy_mcp_sitekit_data( $response );
+	return $response->is_error() ? cowboy_mcp_sitekit_error( $response, $module, (array) ( $params['dimensions'] ?? [] ) ) : cowboy_mcp_sitekit_data( $response );
 }
 
 /** Read one of Site Kit's status routes. */
@@ -246,13 +249,20 @@ function cowboy_mcp_sitekit_clean_message( string $message ): string {
 }
 
 /** Turn a failed Site Kit read into Site Kit's message plus what the human should do about it. */
-function cowboy_mcp_sitekit_error( WP_Error|WP_REST_Response $e, string $module ): WP_Error {
+function cowboy_mcp_sitekit_error( WP_Error|WP_REST_Response $e, string $module, array $dimensions = [] ): WP_Error {
 	$error   = $e instanceof WP_REST_Response ? ( $e->as_error() ?? new WP_Error() ) : $e;
 	$code    = (string) $error->get_error_code();
 	$message = $error->get_error_message();
 	$data    = (array) $error->get_error_data();
 	$status  = (int) ( $data['status'] ?? 0 );
 	$name    = COWBOY_MCP_SITEKIT_NAMES[ $module ] ?? 'This module';
+
+	// Site Kit gives this code only for a shared request (Analytics_4/Report/Request.php). Its message often
+	// leaves the name out, so it is replaced.
+	$unshared = array_intersect( $dimensions, COWBOY_MCP_SITEKIT_SHARED_SINCE_1191 );
+	if ( 'invalid_analytics_4_report_dimensions' === $code && $unshared ) {
+		return new WP_Error( 'sitekit_error', 'With shared access, this Site Kit version does not allow ' . implode( ', ', $unshared ) . '. Update Site Kit to 1.191.0 or later, or ask the person who connected Google Analytics.' );
+	}
 
 	// These two carry a 403 or 500 of their own, so they go before any rule on the status.
 	if ( 'module_not_active' === $code ) {
