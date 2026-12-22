@@ -140,7 +140,8 @@ function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
 
 /**
  * Every object of these types with its language and translation group, read in bulk: asking
- * Polylang object by object is too slow on a large site. Draft copies are left out.
+ * Polylang object by object is too slow on a large site. Left out: draft copies, and unsynced
+ * patterns (their text is copied into a page, never shown from the pattern).
  *
  * @return array{0: array<int,string>, 1: array<int,string>, 2: array<int,int>, 3: array<int,array>}
  *         id => status ('' for a term), by ascending id; id => language; id => group row; group row => language => id.
@@ -162,7 +163,9 @@ function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
     if ( 'post' === $kind ) {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
         $copies = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value + 0 > 0 AND meta_value + 0 <> post_id", Cowboy_MCP_Drafts::META_COPY_OF ) );
-        foreach ( $copies as $id ) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $unsynced = $wpdb->get_col( "SELECT m.post_id FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type = 'wp_block' AND m.meta_key = 'wp_pattern_sync_status' AND m.meta_value = 'unsynced'" );
+        foreach ( array_merge( $copies, $unsynced ) as $id ) {
             unset( $objects[ (int) $id ] );
         }
     }

@@ -41,7 +41,7 @@ return [
         ),
         Cowboy_MCP_Tools::tool(
             'wp_i18n_untranslated',
-            '[Multilingual] What still needs translating, per language: for posts and pages or for terms, the number missing and a page of them (id, title or name, language, link). Each translation group is listed once, by its default-language version when that one has the wanted status, else by its oldest version that does. translation_not_published counts published or private content whose translation is still a draft, pending or scheduled; such a translation is not missing. A missing item with `existing` has a translation that is in the trash or an unfinished auto-draft (its status says which): restore a trashed one instead of creating another. Synced patterns (wp_block) are listed because a translated page keeps showing the text of the original pattern until the pattern is translated and the page uses that version. Content that has no language is counted apart in no_language and is not in the missing counts. without_default_language counts listed groups that lack a default-language version (ask for that language to see them). Items are ordered by id. Once you translate items they leave the list, so start again at offset 0 instead of moving on. Read-only.',
+            '[Multilingual] What still needs translating, per language: for posts and pages or for terms, the number missing and a page of them (id, title or name, language, link). Each translation group is listed once, by its default-language version when that one has the wanted status, else by its oldest version that does. translation_not_published counts published or private content whose translation is still a draft, pending or scheduled; such a translation is not missing. A missing item with `existing` has a translation that is in the trash or an unfinished auto-draft (its status says which): restore a trashed one instead of creating another. Synced patterns (wp_block) are listed because a translated page keeps showing the text of the original pattern until the pattern is translated and the page uses that version. Unsynced patterns are left out: their text is copied into a page. Content that has no language is counted apart in no_language and is not in the missing counts. without_default_language counts listed groups that lack a default-language version (ask for that language to see them). Items are ordered by id. Once you translate items they leave the list, so start again at offset 0 instead of moving on. Read-only.',
             [
                 'object_type' => [ 'type' => 'string', 'description' => 'post (posts, pages and custom post types) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
                 'post_type'   => [ 'type' => 'string', 'description' => 'Only this post type (default, also with "any": every translated one)' ],
@@ -60,7 +60,7 @@ return [
             if ( ! cowboy_mcp_i18n_languages() ) {
                 return [ 'languages' => [], 'default_language' => null, 'note' => COWBOY_MCP_I18N_NO_LANGUAGES ];
             }
-            $types     = cowboy_mcp_i18n_types( 'post' );
+            $types     = Cowboy_MCP_Privacy::listable_post_types( cowboy_mcp_i18n_types( 'post' ) );
             $languages = [];
             foreach ( PLL()->model->languages->get_list() as $language ) {
                 $languages[] = [
