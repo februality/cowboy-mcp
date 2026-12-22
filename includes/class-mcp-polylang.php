@@ -142,8 +142,9 @@ class Cowboy_MCP_Polylang {
 			$group[ $lang ] = $id;
 			self::drop_strays( $kind, $member );
 			'term' === $kind ? pll_save_term_translations( $group ) : pll_save_post_translations( $group );
-			return;
+			break;
 		}
+		PLL()->model->clean_languages_cache(); // It holds each language's front page, which may be this one again.
 	}
 
 	/**

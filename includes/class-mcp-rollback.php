@@ -1126,7 +1126,13 @@ class Cowboy_MCP_Rollback {
 			$what = $row_only ? 'was not fully restored (its row could not be written), and' : 'was restored, but';
 			return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} {$what} these translations were not: " . implode( ', ', $failed ) );
 		};
-		return $exact ? Cowboy_MCP_Polylang::without_sync( $apply ) : $apply();
+		$run = static fn() => $exact ? Cowboy_MCP_Polylang::without_sync( $apply ) : $apply();
+		if ( ! isset( $state['_volatile']['i18n']['lang'] ) || ! Cowboy_MCP_Polylang::active() || null !== self::snapshot( $type, $id ) ) {
+			return $run();
+		}
+		// It comes back and joins its translations again (relink()). Take the lock before anything is written: when
+		// another request holds it for too long, the undo is refused and can be repeated.
+		return cowboy_mcp_i18n_locked( 'term' === $type ? 'term' : 'post', array_map( 'intval', array_values( (array) $state['_volatile']['i18n']['translations'] ) ), $run, 'term' === $type ? (string) strstr( $id, ':', true ) : '' );
 	}
 
 	/** $translation: the object is a translation of the edited one, see restore_post() and restore_term(). */

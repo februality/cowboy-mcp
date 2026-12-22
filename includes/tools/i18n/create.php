@@ -479,13 +479,18 @@ function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
  * linked to them as they are by then. Agents send calls side by side, and each rewrites whole groups. Posts share one
  * lock, since linking touches several groups. Terms take turns per taxonomy: two sources can also ask for one name, and
  * WordPress would give both the same term. One lock per call (MySQL before 5.7.5 drops the first when a session takes
- * another). Where the database has no such locks, $fn runs without one.
+ * another), so a call inside $fn only runs its own. Where the database has no such locks, $fn runs without one.
  *
- * @param int[] $ids Terms: all of one taxonomy.
+ * @param int[]  $ids      Terms: all of one taxonomy.
+ * @param string $taxonomy The taxonomy of a term that is not there at the moment.
  */
-function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn ): mixed {
+function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn, string $taxonomy = '' ): mixed {
     global $wpdb;
-    $key = '';
+    static $held = false;
+    if ( $held ) {
+        return $fn();
+    }
+    $key = $taxonomy;
     foreach ( 'term' === $kind ? $ids : [] as $id ) {
         $term = get_term( $id );
         $key  = $key ?: ( $term instanceof WP_Term ? $term->taxonomy : '' );
@@ -498,6 +503,7 @@ function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn ): mixed
     if ( '0' === (string) $got ) {
         return new WP_Error( 'busy', 'Another request is changing translations right now. Try again in a moment.' );
     }
+    $held = true;
     try {
         $seen = [];
         while ( $ids ) { // Everyone their groups name, also who is not really in them.
@@ -508,6 +514,7 @@ function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn ): mixed
         }
         return $fn();
     } finally {
+        $held = false;
         if ( '1' === (string) $got ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- an advisory lock, not data
             $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( SHA1( CONCAT( DATABASE(), %s ) ) )', $name ) );
