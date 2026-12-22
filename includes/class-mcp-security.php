@@ -495,12 +495,13 @@ class Cowboy_MCP_Security {
         // end tags are counted apart, because the parser adds the end tags that are missing.
         $open = self::script_capable_count( self::without_end_tags( $html ) );
         $all  = new WP_HTML_Tag_Processor( $html );
+        $seen = 0; // An index: array_shift() renumbers the whole list each time.
         while ( $all->next_tag() ) {
-            if ( array_shift( $tags ) !== $all->get_tag() ) {
+            if ( ( $tags[ $seen++ ] ?? null ) !== $all->get_tag() ) {
                 return [ $html ];
             }
         }
-        return ! $tags && [ $open, self::script_capable_count( $html ) - $open ] === $risk ? $parts : [ $html ];
+        return count( $tags ) === $seen && [ $open, self::script_capable_count( $html ) - $open ] === $risk ? $parts : [ $html ];
     }
 
     /** Whether script_parts() can tell the parts of a fragment: its parser came with WordPress 6.7. */
