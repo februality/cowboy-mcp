@@ -624,7 +624,7 @@ return [
                 'references'      => cowboy_mcp_media_references( $attachment_id ),
                 'trash_dir'       => $target,
                 'files'           => [],
-            ];
+            ] + array_intersect_key( (array) Cowboy_MCP_Rollback::snapshot( 'media', (string) $attachment_id ), [ '_volatile' => true ] ); // Its language and translations, if it has any.
 
             $moved = [];
             foreach ( $files as $rel ) {

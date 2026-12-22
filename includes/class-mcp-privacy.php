@@ -286,6 +286,13 @@ class Cowboy_MCP_Privacy {
                     if ( null !== $state ) {
                         $row['before_state'] = [ 'post_type' => $post_type, 'hidden' => self::hidden_text( $post_type ) ];
                     }
+                    continue;
+                }
+                foreach ( (array) ( $state['siblings'] ?? [] ) as $sibling => $translation ) {
+                    $post_type = $translation['post']['post_type'] ?? null;
+                    if ( in_array( $post_type, self::gated_post_types(), true ) ) {
+                        $row['before_state']['siblings'][ $sibling ] = [ 'post_type' => $post_type, 'hidden' => self::hidden_text( $post_type ) ];
+                    }
                 }
             } elseif ( ! $masked ) {
                 continue;

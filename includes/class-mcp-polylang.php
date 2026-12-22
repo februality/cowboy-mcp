@@ -88,6 +88,24 @@ class Cowboy_MCP_Polylang {
 		}
 	}
 
+	/**
+	 * Run $fn so that terms are stored as given, and return its result. Polylang otherwise swaps a term of another
+	 * language for its translation, or drops it, on every save; a post can still hold one from before.
+	 */
+	public static function with_exact_terms( callable $fn ): mixed {
+		$check    = [ self::active() ? PLL()->posts ?? null : null, 'set_object_terms' ];
+		$priority = $check[0] ? has_action( 'set_object_terms', $check ) : false;
+		if ( false === $priority ) {
+			return $fn();
+		}
+		remove_action( 'set_object_terms', $check, $priority );
+		try {
+			return $fn();
+		} finally {
+			add_action( 'set_object_terms', $check, $priority, 4 );
+		}
+	}
+
 	/** Inside without_sync(): take off again what Polylang's copy() methods put back. Elsewhere: nothing. */
 	public static function redetach(): void {
 		if ( self::$sync_objects ) {

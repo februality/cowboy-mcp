@@ -69,6 +69,15 @@ class Cowboy_MCP_Rollback {
 	 */
 	private const LINK_META = [ '_cowboy_mcp_draft_copy', '_dp_has_rewrite_republish_copy' ];
 
+	/**
+	 * Post meta Elementor (read in 4.4.4) generates when a page is viewed. Not post data: snapshots leave it out, and a
+	 * restore deletes it so that Elementor makes it anew. GENERATED_META is its cache, emptied when content is saved;
+	 * GENERATED_STATE is what it notes about the content: data migrations done (one key per kind of data) and global
+	 * classes used, plus the page as Markdown.
+	 */
+	private const GENERATED_META  = [ '_elementor_css', '_elementor_element_cache', '_elementor_page_assets' ];
+	private const GENERATED_STATE = '/^_elementor_(migrations_state_.+|used_global_class|global_class_usage_indexed|markdown_cache)$/';
+
 	/** Real columns of {$wpdb->comments}; get_comment( …, ARRAY_A ) adds children, populated_children, post_fields. */
 	private const COMMENT_COLUMNS = [
 		'comment_ID', 'comment_post_ID', 'comment_author', 'comment_author_email', 'comment_author_url',
@@ -363,6 +372,7 @@ class Cowboy_MCP_Rollback {
 
 			$object_id = self::extract_id( $tool, $strategy, $args );
 			$before    = null;
+			$siblings  = [];
 			if ( $strategy['action'] !== 'create' ) {
 				if ( $object_id === null ) {
 					$handle = [
@@ -377,6 +387,7 @@ class Cowboy_MCP_Rollback {
 				if ( $strategy['type'] === 'user' && $before !== null && ! empty( $args['reassign_to'] ) ) {
 					$before['reassigned_to'] = (int) $args['reassign_to'];
 				}
+				$siblings = self::sibling_states( $strategy['type'], $object_id, self::sibling_ids( $strategy['type'], $object_id ) );
 			}
 
 			$handle = [
@@ -386,6 +397,7 @@ class Cowboy_MCP_Rollback {
 				'object_id'    => $object_id ?? '',
 				'object_label' => self::object_label( $strategy['type'], $object_id, $before, $args ),
 				'before'       => $before,
+				'siblings'     => $siblings,
 				'rows'         => [],
 				'reason'       => null,
 				'result_id'    => $strategy['result_id'] ?? null,
@@ -495,6 +507,17 @@ class Cowboy_MCP_Rollback {
 			$after = self::snapshot( $capture['type'], $capture['object_id'] );
 			if ( $capture['object_label'] === null ) {
 				$capture['object_label'] = self::object_label( $capture['type'], $capture['object_id'], $after, [] );
+			}
+			// Polylang may have written the same change to the translations: keep those it did change.
+			$siblings = $capture['siblings'] ?? [];
+			$changed  = array_filter(
+				self::sibling_states( $capture['type'], $capture['object_id'], array_keys( $siblings ) ),
+				static fn( array $state, int $sibling ): bool => self::state_hash( $state ) !== self::state_hash( $siblings[ $sibling ] ),
+				ARRAY_FILTER_USE_BOTH
+			);
+			if ( $changed ) {
+				$capture['before']['siblings'] = array_intersect_key( $siblings, $changed );
+				$after['siblings']             = $changed;
 			}
 			return self::insert_row( [
 				'tool'         => $capture['tool'],
@@ -673,22 +696,17 @@ class Cowboy_MCP_Rollback {
 				}
 				$meta = get_post_meta( (int) $id );
 				unset( $meta['_edit_lock'], $meta['_edit_last'] ); // volatile; false conflicts
-				$meta = array_diff_key( $meta, array_flip( self::PING_META ), array_flip( self::LINK_META ) );
-				$terms = [];
-				foreach ( get_object_taxonomies( $post['post_type'] ) as $tax ) {
-					$t = wp_get_object_terms( (int) $id, $tax, [ 'fields' => 'ids' ] );
-					if ( ! is_wp_error( $t ) && $t ) {
-						sort( $t );
-						$terms[ $tax ] = array_map( 'intval', $t );
-					}
-				}
-				return [ 'post' => $post, 'meta' => $meta, 'terms' => $terms ];
+				$meta  = array_diff_key( $meta, array_flip( self::PING_META ), array_flip( self::LINK_META ), self::generated_meta( $meta ) );
+				$terms = self::post_terms( (int) $id, array_diff( get_object_taxonomies( $post['post_type'] ), self::polylang_taxonomies() ) );
+				return self::with_i18n( 'post', $post['post_type'], (int) $id, [ 'post' => $post, 'meta' => $meta, 'terms' => $terms ] );
 
 			case 'tec_event': {
 				$post = self::snapshot( 'post', $id );
 				if ( $post === null ) {
 					return null;
 				}
+				$i18n = $post['_volatile'] ?? []; // At the top, where state_hash() leaves it out.
+				unset( $post['_volatile'] );
 				$volatile     = array_intersect_key( $post['meta'], array_flip( self::TEC_VOLATILE_META ) );
 				$post['meta'] = array_diff_key( $post['meta'], $volatile );
 				$tables       = [];
@@ -698,7 +716,7 @@ class Cowboy_MCP_Rollback {
 				}
 				$series = array_values( array_unique( array_map( 'intval', array_column( $tables['tec_series_relationships'] ?? [], 'series_post_id' ) ) ) );
 				sort( $series );
-				return [ 'post' => $post, 'tables' => $tables, 'series' => $series, '_volatile' => [ 'meta' => $volatile, 'tables' => $vol_tables ] ];
+				return [ 'post' => $post, 'tables' => $tables, 'series' => $series, '_volatile' => [ 'meta' => $volatile, 'tables' => $vol_tables ] + $i18n ];
 			}
 
 			case 'acf_value':
@@ -741,7 +759,7 @@ class Cowboy_MCP_Rollback {
 				$objects = get_objects_in_term( $tid, $tax );
 				$objects = is_wp_error( $objects ) ? [] : array_map( 'intval', $objects );
 				sort( $objects );
-				return [ 'term' => $term, 'tt' => $tt, 'meta' => get_term_meta( $tid ), 'objects' => $objects ];
+				return self::with_i18n( 'term', $tax, $tid, [ 'term' => $term, 'tt' => $tt, 'meta' => get_term_meta( $tid ), 'objects' => $objects ] );
 			}
 
 			case 'comment': {
@@ -872,6 +890,104 @@ class Cowboy_MCP_Rollback {
 		return null;
 	}
 
+	/** The part of a post's meta that Elementor generates. */
+	private static function generated_meta( array $meta ): array {
+		return array_filter(
+			$meta,
+			static fn( $key ): bool => in_array( $key, self::GENERATED_META, true ) || preg_match( self::GENERATED_STATE, (string) $key ),
+			ARRAY_FILTER_USE_KEY
+		);
+	}
+
+	/** @return array<string,int[]> The post's term ids, sorted, for the taxonomies it has terms in. */
+	private static function post_terms( int $id, array $taxonomies ): array {
+		$terms = [];
+		foreach ( $taxonomies as $tax ) {
+			$t = wp_get_object_terms( $id, $tax, [ 'fields' => 'ids' ] );
+			if ( ! is_wp_error( $t ) && $t ) {
+				sort( $t );
+				$terms[ $tax ] = array_map( 'intval', $t );
+			}
+		}
+		return $terms;
+	}
+
+	/* ── Translations (Polylang) ───────────────────────────── */
+
+	/** Where Polylang keeps languages and groups. Without it, a taxonomy of that name is the site's own. */
+	private static function polylang_taxonomies(): array {
+		return Cowboy_MCP_Polylang::active() ? Cowboy_MCP_Polylang::TAXONOMIES : [];
+	}
+
+	/**
+	 * Add a translated object's language and group, for relink() when an undo re-creates it. `_volatile`,
+	 * because linking a translation is not an edit of this object.
+	 */
+	private static function with_i18n( string $kind, string $type, int $id, array $state ): array {
+		if ( Cowboy_MCP_Polylang::translates( $kind, $type ) ) {
+			$state['_volatile']['i18n'] = [
+				'lang'         => Cowboy_MCP_Polylang::language( $kind, $id ),
+				'translations' => Cowboy_MCP_Polylang::group( $kind, $id ),
+			];
+		}
+		return $state;
+	}
+
+	/**
+	 * Ids of the object's translations. Polylang also reports a group for a draft copy of a linked post, without the
+	 * copy in it: those are the live post's translations, not the copy's.
+	 *
+	 * @return int[]
+	 */
+	private static function sibling_ids( string $type, string $id ): array {
+		if ( ! in_array( $type, [ 'post', 'media', 'term' ], true ) ) {
+			return [];
+		}
+		$object = (int) ( 'term' === $type ? substr( (string) strrchr( $id, ':' ), 1 ) : $id );
+		$group  = Cowboy_MCP_Polylang::group( 'term' === $type ? 'term' : 'post', $object );
+		return in_array( $object, $group, true ) ? array_diff( $group, [ $object ] ) : [];
+	}
+
+	/** A translation's id in the form snapshot() and restore() take. */
+	private static function sibling_object_id( string $type, string $id, int $sibling ): string {
+		return 'term' === $type ? strstr( $id, ':', true ) . ":$sibling" : (string) $sibling;
+	}
+
+	/**
+	 * Snapshots of translations by id, without what changes on its own: modified dates, comment counts, the posts in a
+	 * category. An id that no longer exists is left out.
+	 *
+	 * @param int[] $siblings
+	 * @return array<int,array>
+	 */
+	private static function sibling_states( string $type, string $id, array $siblings ): array {
+		$states = [];
+		foreach ( $siblings as $sibling ) {
+			$state = self::snapshot( $type, self::sibling_object_id( $type, $id, (int) $sibling ) );
+			if ( null === $state ) {
+				continue;
+			}
+			$state = self::verifiable( $state );
+			if ( 'term' === $type ) {
+				unset( $state['objects'], $state['tt']['count'] );
+			} else {
+				$state['post'] = self::post_columns_only( $state['post'] );
+				unset( $state['post']['comment_count'] );
+			}
+			$states[ (int) $sibling ] = $state;
+		}
+		return $states;
+	}
+
+	/** The live state to compare with a journal row: the object, and the translations the change also wrote to. */
+	private static function current_state( array $row ): ?array {
+		$state = self::snapshot( $row['object_type'], $row['object_id'] );
+		if ( isset( $row['before_state']['siblings'] ) ) {
+			$state['siblings'] = self::sibling_states( $row['object_type'], $row['object_id'], array_keys( $row['before_state']['siblings'] ) );
+		}
+		return $state;
+	}
+
 	/** A Redirection group's module id (1 WordPress, 2 Apache, 3 Nginx), or null when the group is gone. */
 	private static function redirect_group_module( int $group_id ): ?int {
 		global $wpdb;
@@ -917,6 +1033,35 @@ class Cowboy_MCP_Rollback {
 		if ( class_exists( 'Cowboy_MCP_Tools' ) ) {
 			Cowboy_MCP_Tools::boot_domains(); // domain helper functions (file paths etc.)
 		}
+		$siblings = (array) ( $state['siblings'] ?? [] );
+		if ( $siblings ) {
+			unset( $state['siblings'] );
+			$state = $state ?: null; // Only translations: the object itself did not exist.
+		}
+		$apply = static function () use ( $type, $id, $state, $siblings ) {
+			$restored = self::restore_object( $type, $id, $state );
+			if ( is_wp_error( $restored ) ) {
+				return $restored;
+			}
+			foreach ( $siblings as $sibling => $sibling_state ) {
+				$sibling_id = self::sibling_object_id( $type, $id, (int) $sibling );
+				if ( null === self::snapshot( $type, $sibling_id ) ) {
+					continue; // Deleted since: undoing an edit never brings it back.
+				}
+				$r = self::restore_object( $type, $sibling_id, $sibling_state );
+				if ( is_wp_error( $r ) ) {
+					return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was restored, but its translation #{$sibling} was not: " . $r->get_error_message() );
+				}
+			}
+			return $restored;
+		};
+		// Each language gets its own values back, so Polylang must not copy them across. An existing event is the
+		// exception: its row does not hold its translations, and Polylang's copying is what brings them back.
+		$exact = null === $state || $siblings || ( isset( $state['_volatile']['i18n'] ) && ! ( 'tec_event' === $type && get_post( (int) $id ) ) );
+		return $exact ? Cowboy_MCP_Polylang::without_sync( static fn() => Cowboy_MCP_Polylang::with_exact_terms( $apply ) ) : $apply();
+	}
+
+	private static function restore_object( string $type, string $id, ?array $state ): bool|WP_Error {
 		switch ( $type ) {
 			case 'option':
 				if ( $state === null ) {
@@ -1238,8 +1383,12 @@ class Cowboy_MCP_Rollback {
 	 * Beaver Builder serves cached per-post CSS/JS; after restoring its layout
 	 * meta or global settings the cache must go or the old styles keep showing.
 	 * delete_all_asset_cache() on a non-BB post only globs and unlinks nothing.
+	 * Elementor's stylesheet of the post goes for the same reason.
 	 */
 	private static function refresh_builder_cache( string $type, string $id ): void {
+		if ( $type === 'post' && class_exists( '\Elementor\Core\Files\CSS\Post' ) && get_post_meta( (int) $id, '_elementor_data', true ) ) {
+			\Elementor\Core\Files\CSS\Post::create( (int) $id )->delete();
+		}
 		if ( ! class_exists( 'FLBuilderModel' ) ) {
 			return;
 		}
@@ -1266,8 +1415,11 @@ class Cowboy_MCP_Rollback {
 			return $deleted ? true : new WP_Error( 'undo_failed', "Could not delete post #{$post_id}." );
 		}
 		$postarr = $state['post'];
-		if ( get_post( $post_id ) ) {
+		$existed = (bool) get_post( $post_id );
+		if ( $existed ) {
 			$postarr['ID'] = $post_id;
+			// Without this, WordPress drops the date when the live post is a draft that has none.
+			$postarr['edit_date'] = '0000-00-00 00:00:00' !== ( $postarr['post_date_gmt'] ?? '' );
 			$result = wp_update_post( wp_slash( $postarr ), true );
 		} else {
 			unset( $postarr['ID'] );
@@ -1278,11 +1430,14 @@ class Cowboy_MCP_Rollback {
 			return $result;
 		}
 		$live_id = (int) $result;
+		if ( ! $existed ) { // First, because Polylang swaps terms for those of the post's language.
+			Cowboy_MCP_Polylang::relink( 'post', $live_id, $state['_volatile']['i18n'] ?? [] );
+		}
 
 		// Meta: clear current, re-add captured (values are stored serialized-raw arrays).
 		// The ping queue stays as core left it (journal rows from before 1.7.5 still carry
-		// it), and so do the draft-copy links (LINK_META).
-		$meta = array_diff_key( (array) $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ) );
+		// it), and so do the draft-copy links (LINK_META). Generated data only goes.
+		$meta = array_diff_key( (array) $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ), self::generated_meta( $state['meta'] ) );
 		foreach ( array_keys( get_post_meta( $live_id ) ) as $k ) {
 			if ( ! in_array( $k, self::PING_META, true ) && ! in_array( $k, self::LINK_META, true ) ) {
 				delete_post_meta( $live_id, $k );
@@ -1293,9 +1448,18 @@ class Cowboy_MCP_Rollback {
 				add_post_meta( $live_id, $k, self::slash_deep( maybe_unserialize( $v ) ) );
 			}
 		}
+		if ( isset( $meta['_elementor_data'] ) ) {
+			// Elementor has just noted the current user as its last editor, which decides whether it trusts the content.
+			delete_post_meta( $live_id, '_elementor_data_last_editor' );
+			foreach ( (array) ( $meta['_elementor_data_last_editor'] ?? [] ) as $v ) {
+				add_post_meta( $live_id, '_elementor_data_last_editor', $v );
+			}
+		}
 
-		// Terms: restore per-taxonomy assignments exactly.
-		foreach ( get_object_taxonomies( $postarr['post_type'] ?? 'post' ) as $tax ) {
+		// Terms: restore per-taxonomy assignments exactly. An existing post keeps its language and group; one that is
+		// re-created has them from relink() above, or from a row of 1.7.11 or earlier, which holds them as terms.
+		$keep = array_diff( self::polylang_taxonomies(), $existed ? [] : array_keys( $state['terms'] ) );
+		foreach ( array_diff( get_object_taxonomies( $postarr['post_type'] ?? 'post' ), $keep ) as $tax ) {
 			wp_set_object_terms( $live_id, $state['terms'][ $tax ] ?? [], $tax );
 		}
 		clean_post_cache( $live_id );
@@ -1415,7 +1579,7 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 
-		$restored = self::restore_post( $post_id, $state['post'] ); // clears every meta key, volatile ones included
+		$restored = self::restore_post( $post_id, $state['post'] + [ '_volatile' => $state['_volatile'] ?? [] ] ); // clears every meta key, volatile ones included
 		if ( ! is_wp_error( $restored ) ) {
 			foreach ( (array) ( $state['_volatile']['meta'] ?? [] ) as $k => $values ) {
 				foreach ( (array) $values as $v ) {
@@ -1547,6 +1711,8 @@ class Cowboy_MCP_Rollback {
 			$wpdb->insert( $wpdb->terms, $state['term'] );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$wpdb->insert( $wpdb->term_taxonomy, $state['tt'] );
+			clean_term_cache( $tid, $tax );
+			Cowboy_MCP_Polylang::relink( 'term', $tid, $state['_volatile']['i18n'] ?? [] ); // Before posts get it back: Polylang refuses a term of another language.
 		} else {
 			$r = wp_update_term( $tid, $tax, wp_slash( [
 				'name'        => $state['term']['name'],
@@ -1566,7 +1732,7 @@ class Cowboy_MCP_Rollback {
 				add_term_meta( $tid, $k, wp_slash( maybe_unserialize( $v ) ) );
 			}
 		}
-		foreach ( $state['objects'] as $object_id ) {
+		foreach ( $state['objects'] ?? [] as $object_id ) { // A translation's row has none.
 			wp_set_object_terms( (int) $object_id, [ $tid ], $tax, true );
 		}
 		clean_term_cache( $tid, $tax );
@@ -1685,6 +1851,7 @@ class Cowboy_MCP_Rollback {
 			}
 			return new WP_Error( 'undo_failed', "Could not reinsert attachment #{$attachment_id}." );
 		}
+		Cowboy_MCP_Polylang::relink( 'post', $attachment_id, $state['_volatile']['i18n'] ?? [] );
 		foreach ( (array) ( $state['meta'] ?? [] ) as $key => $values ) {
 			foreach ( (array) $values as $value ) {
 				add_post_meta( $attachment_id, $key, wp_slash( maybe_unserialize( $value ) ) );
@@ -1965,7 +2132,7 @@ class Cowboy_MCP_Rollback {
 			$current_hash = self::state_hash( $current );
 			$pre_undo     = null; // redo state built by swapping old/new below
 		} else {
-			$pre_undo     = self::snapshot( $type, $id );
+			$pre_undo     = self::current_state( $row );
 			$current_hash = self::state_hash( $pre_undo );
 		}
 		// The creation of a drafts-only connection's draft copy is hashed without
@@ -1978,8 +2145,7 @@ class Cowboy_MCP_Rollback {
 			? $row['object_label']
 			: ( Cowboy_MCP_Privacy::journal_rows( [ $row ] )[0]['object_label'] ?? $row['object_label'] );
 		if ( ! $force && $row['after_hash'] !== null && $row['after_hash'] !== '' && $current_hash !== $row['after_hash']
-			&& ! self::legacy_ping_hash_matches( $type, $pre_undo, (string) $row['after_hash'] )
-			&& ! ( $copy_of > 0 && hash_equals( (string) $row['after_hash'], self::draft_copy_hash( $pre_undo ) ) ) ) {
+			&& ! self::legacy_hash_matches( $row, $pre_undo, $copy_of > 0 ) ) {
 			return new WP_Error(
 				'undo_conflict',
 				"Conflict: '{$label}' ({$type} {$id}) has been modified since change #{$change_id} was made. "
@@ -2012,11 +2178,11 @@ class Cowboy_MCP_Rollback {
 		if ( $copy_of > 0 && is_array( $pre_undo ) ) {
 			// The original's link to the copy is not post state (LINK_META), so a redo would
 			// re-create the copy with nothing pointing at it; mark it for undo_policy(). `_volatile` is never hashed or compared.
-			$pre_undo['_volatile'] = [ 'draft_copy_of' => $copy_of ];
+			$pre_undo['_volatile']['draft_copy_of'] = $copy_of;
 		}
 		$after_undo      = $type === 'db_rows'
 			? [ 'values' => self::db_rows_current_values( $row['before_state']['rows'] ?? [] ) ]
-			: self::snapshot( $type, $id );
+			: self::current_state( $row );
 		$verification    = self::verify_restore( $type, $row['before_state'], $after_undo, (string) $row['action'] );
 		$redo_supported = ! ( $type === 'media' && $redo_action === 'delete' );
 		$redo_reason    = 'Re-creating a deleted attachment is not supported.';
@@ -2350,6 +2516,47 @@ class Cowboy_MCP_Rollback {
 		return false;
 	}
 
+	/**
+	 * A post as 1.7.11 and earlier captured it: with its language and group, which are terms to WordPress, and with the
+	 * data Elementor generates. Both come from the row's before-state when it is given (no tool edits them), else from
+	 * the live post. $generated: 'all', 'state' (the change emptied Elementor's cache) or 'none' (first viewed since).
+	 */
+	private static function legacy_snapshot( string $type, string $id, ?array $before = null, string $generated = 'all' ): ?array {
+		$state = in_array( $type, [ 'post', 'media', 'tec_event' ], true ) ? self::snapshot( $type, $id ) : null;
+		if ( null === $state ) {
+			return null;
+		}
+		$event = 'tec_event' === $type;
+		$post  = $event ? $state['post'] : $state;
+		$old   = $event ? ( $before['post'] ?? null ) : $before;
+		if ( 'none' !== $generated ) {
+			$meta          = self::generated_meta( $old['meta'] ?? get_post_meta( (int) $id ) );
+			$post['meta'] += 'state' === $generated ? array_diff_key( $meta, array_flip( self::GENERATED_META ) ) : $meta;
+		}
+		$taxonomies     = array_intersect( self::polylang_taxonomies(), get_object_taxonomies( $post['post']['post_type'] ) );
+		$post['terms'] += array_intersect_key( $old['terms'] ?? self::post_terms( (int) $id, $taxonomies ), array_flip( $taxonomies ) );
+		return $event ? [ 'post' => $post ] + $state : $post;
+	}
+
+	/** Whether the object is as the change left it, going by the hashes older releases made. */
+	private static function legacy_hash_matches( array $row, ?array $live, bool $draft_copy ): bool {
+		$type   = (string) $row['object_type'];
+		$hash   = (string) $row['after_hash'];
+		$states = [ $live ];
+		foreach ( [ null, $row['before_state'] ] as $before ) {
+			foreach ( [ 'all', 'state', 'none' ] as $generated ) {
+				$states[] = self::legacy_snapshot( $type, (string) $row['object_id'], $before, $generated );
+			}
+		}
+		foreach ( array_filter( $states ) as $state ) {
+			if ( hash_equals( $hash, self::state_hash( $state ) ) || self::legacy_ping_hash_matches( $type, $state, $hash )
+				|| ( $draft_copy && hash_equals( $hash, self::draft_copy_hash( $state ) ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** sha256 of canonical JSON; null (absent object) → ABSENT_HASH sentinel. */
 	public static function state_hash( ?array $state ): string {
 		if ( $state === null ) {
@@ -2448,7 +2655,11 @@ class Cowboy_MCP_Rollback {
 			unset( $state['post']['post_modified'], $state['post']['post_modified_gmt'] );
 			// Before-states journaled by 1.7.4 and earlier still include the ping queue.
 			if ( isset( $state['meta'] ) && is_array( $state['meta'] ) ) {
-				$state['meta'] = array_diff_key( $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ) );
+				$state['meta'] = array_diff_key( $state['meta'], array_flip( self::PING_META ), array_flip( self::LINK_META ), self::generated_meta( $state['meta'] ) );
+			}
+			// Those of 1.7.11 and earlier hold a post's language and group as terms.
+			if ( isset( $state['terms'] ) && is_array( $state['terms'] ) ) {
+				$state['terms'] = array_diff_key( $state['terms'], array_flip( self::polylang_taxonomies() ) );
 			}
 			// A draft with no fixed date (zero post_date_gmt) gets post_date = now on every save.
 			if ( ( $state['post']['post_date_gmt'] ?? '' ) === '0000-00-00 00:00:00' ) {
@@ -2656,6 +2867,9 @@ class Cowboy_MCP_Rollback {
 		if ( in_array( $object_type, [ 'post', 'media' ], true ) && is_array( $state['meta'] ?? null ) && class_exists( 'Cowboy_MCP_Privacy' ) ) {
 			// The post tools' meta rule: a form submission's or sent email's secret-bearing meta stays out.
 			$state['meta'] = Cowboy_MCP_Privacy::post_meta_for_agents( $state['meta'], is_scalar( $state['post']['post_type'] ?? null ) ? (string) $state['post']['post_type'] : '' );
+		}
+		foreach ( (array) ( $state['siblings'] ?? [] ) as $sibling => $sibling_state ) {
+			$state['siblings'][ $sibling ] = self::preview_state( $sibling_state, $object_type, (string) $sibling );
 		}
 		$state = Cowboy_MCP_Audit_Log::redact_sensitive( $state );
 		array_walk_recursive( $state, function ( &$v, $k ) {
