@@ -148,14 +148,6 @@ function cowboy_mcp_i18n_describe_group( string $kind, int $id ): array {
 }
 
 /**
- * Every object of these types with its language and translation group, read in bulk: asking
- * Polylang object by object is too slow on a large site. Left out: draft copies, and unsynced
- * patterns (their text is copied into a page, never shown from the pattern).
- *
- * @return array{0: array<int,string>, 1: array<int,string>, 2: array<int,int>, 3: array<int,array>}
- *         id => status ('' for a term), by ascending id; id => language; id => group row; group row => language => id.
- */
-/**
  * The id of a post's or term's translation, 0 when there is none. A group can still name one that was deleted while
  * Polylang was off, or from the database: that counts as none.
  */
@@ -165,6 +157,54 @@ function cowboy_mcp_i18n_translation( string $kind, int $id, string $lang ): int
     return $object instanceof WP_Term || $object instanceof WP_Post ? $other : 0;
 }
 
+/**
+ * What saving an object as it is now would move to another parent. Polylang gives the translations of a term the same
+ * parents on every save, and those of a post while the owner syncs the page parent; it also puts a saved post under the
+ * translation of its parent. These are its own conditions.
+ *
+ * @return string[] One phrase per object that would move, the saved one included.
+ */
+function cowboy_mcp_i18n_moves( string $kind, int $id ): array {
+    $get       = static fn( int $id ) => 'term' === $kind ? get_term( $id ) : get_post( $id );
+    $parent_of = static fn( $object ) => 'term' === $kind ? $object->parent : $object->post_parent;
+    $in_lang   = static fn( int $parent, string $lang ) => (int) ( Cowboy_MCP_Polylang::group( $kind, $parent )[ $lang ] ?? 0 );
+    $saved     = $get( $id );
+    if ( 'term' === $kind && ! is_taxonomy_hierarchical( $saved->taxonomy ) ) {
+        return [];
+    }
+    $to   = [];
+    $own  = Cowboy_MCP_Polylang::language( $kind, $id );
+    $here = $parent_of( $saved );
+    if ( 'post' === $kind && $here && $own && Cowboy_MCP_Polylang::translates( 'post', (string) get_post_type( $here ) ) ) {
+        $to[ $id ] = $here = $in_lang( $here, $own );
+    }
+    $synced = 'term' === $kind || in_array( 'post_parent', (array) PLL()->options['sync'], true );
+    foreach ( $synced ? array_diff( Cowboy_MCP_Polylang::group( $kind, $id ), [ $id ] ) : [] as $lang => $other ) {
+        $parent = $here ? $in_lang( $here, $lang ) : 0;
+        if ( $parent || ! $here ) { // Polylang leaves a translation alone where the parent has none.
+            $to[ $other ] = $parent;
+        }
+    }
+    $moves = [];
+    foreach ( $to as $moved => $parent ) {
+        $object = $get( $moved );
+        if ( ! $object || is_wp_error( $object ) || $parent_of( $object ) === $parent ) {
+            continue;
+        }
+        $gone    = $parent && ! ( $get( $parent ) instanceof WP_Term || $get( $parent ) instanceof WP_Post );
+        $moves[] = "{$kind} {$moved} " . ( $parent ? "under {$kind} {$parent}" . ( $gone ? ' (which no longer exists)' : '' ) : 'to the top level' );
+    }
+    return $moves;
+}
+
+/**
+ * Every object of these types with its language and translation group, read in bulk: asking
+ * Polylang object by object is too slow on a large site. Left out: draft copies, and unsynced
+ * patterns (their text is copied into a page, never shown from the pattern).
+ *
+ * @return array{0: array<int,string>, 1: array<int,string>, 2: array<int,int>, 3: array<int,array>}
+ *         id => status ('' for a term), by ascending id; id => language; id => group row; group row => language => id.
+ */
 function cowboy_mcp_i18n_scan( string $kind, array $types ): array {
     global $wpdb;
     $in = implode( ',', array_fill( 0, count( $types ), '%s' ) );

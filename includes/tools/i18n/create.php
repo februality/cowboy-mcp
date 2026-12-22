@@ -567,7 +567,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
             'language'     => $lang,
             'translations' => cowboy_mcp_i18n_describe_group( 'post', $new ),
             'copied'       => $copied,
-        ] + $open + [ 'next_steps' => cowboy_mcp_i18n_next_steps( $source, $args, $copied, $open ) ];
+        ] + $open + [ 'next_steps' => cowboy_mcp_i18n_next_steps( $source, $new, $args, $copied, $open ) ];
     } catch ( \Throwable $e ) {
         $left = cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang, static fn() => [ cowboy_mcp_i18n_unmark( $mark, $last ), $saves ] );
         return new WP_Error( 'create_failed', 'The translation was not created: ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ) . ( $left ?: ' Nothing was left behind.' ) );
@@ -794,8 +794,12 @@ function cowboy_mcp_i18n_term_row_left( int $id ): bool {
 }
 
 /** What is left to do, in plain sentences. */
-function cowboy_mcp_i18n_next_steps( WP_Post $source, array $args, array $copied, array $open ): array {
-    $steps   = [];
+function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, array $copied, array $open ): array {
+    $steps = [];
+    $moves = cowboy_mcp_i18n_moves( 'post', $new );
+    if ( $moves ) {
+        $steps[] = 'Polylang gives translations the same parent on this site: saving this translation as it is (with a tool, or in wp-admin) would move ' . implode( ', ', $moves ) . '.';
+    }
     $builder = COWBOY_MCP_I18N_BUILDERS[ $copied['builder'] ?? '' ] ?? null;
     $text    = array_values( array_diff( array_intersect( $copied['fields'], [ 'title', 'content', 'excerpt' ] ), $builder ? [ 'content' ] : [] ) );
     if ( $text ) {

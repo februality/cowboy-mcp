@@ -320,36 +320,10 @@ function cowboy_mcp_i18n_reset_term_filters( string $taxonomy, string $lang, int
     }
 }
 
-/**
- * The other members of the group that would move when the new term is saved. Polylang gives the translations of a term
- * the same parents on every save; this is its own condition.
- *
- * @return string[] One phrase per term that would move.
- */
-function cowboy_mcp_i18n_term_moves( WP_Term $new ): array {
-    if ( ! is_taxonomy_hierarchical( $new->taxonomy ) ) {
-        return [];
-    }
-    $moves = [];
-    foreach ( Cowboy_MCP_Polylang::group( 'term', $new->term_id ) as $lang => $id ) {
-        $term = $id === $new->term_id ? null : get_term( $id, $new->taxonomy );
-        if ( ! $term instanceof WP_Term ) {
-            continue;
-        }
-        $parent = $new->parent ? (int) ( Cowboy_MCP_Polylang::group( 'term', $new->parent )[ $lang ] ?? 0 ) : 0;
-        if ( ( $new->parent && ! $parent ) || $parent === $term->parent ) {
-            continue;
-        }
-        $to      = $parent ? "under term {$parent}" . ( get_term( $parent ) instanceof WP_Term ? '' : ' (which no longer exists)' ) : 'to the top level';
-        $moves[] = "term {$term->term_id} {$to}";
-    }
-    return $moves;
-}
-
 /** What is left to do, in plain sentences. */
 function cowboy_mcp_i18n_term_next_steps( WP_Term $source, WP_Term $new, array $copied ): array {
     $steps = [];
-    $moves = cowboy_mcp_i18n_term_moves( $new );
+    $moves = cowboy_mcp_i18n_moves( 'term', $new->term_id );
     if ( $moves ) {
         $steps[] = 'Polylang gives translations the same parent: saving this term as it is (wp_update_term, or in wp-admin) would move ' . implode( ', ', $moves ) . '.';
     }
