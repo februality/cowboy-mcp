@@ -394,12 +394,20 @@ class Cowboy_MCP_Security {
 
     /**
      * How many script-capable constructs a fragment holds, counted the way a browser
-     * reads it: entities decoded (including semicolon-less numeric ones, which
-     * browsers accept and html_entity_decode() does not) and the tab / newline / NUL
-     * characters URL parsers drop removed first. Used both absolutely (agent-written
-     * strings) and comparatively (a replace may not add any to a document).
+     * reads it (see browser_text()). Used both absolutely (agent-written strings) and
+     * comparatively (a replace may not add any to a document).
      */
     public static function script_capable_count( string $html ): int {
+        return max( (int) preg_match_all( self::SCRIPT_CAPABLE, $html ), (int) preg_match_all( self::SCRIPT_CAPABLE, self::browser_text( $html ) ) );
+    }
+
+    /**
+     * A fragment with its entities decoded (including semicolon-less numeric ones and
+     * control characters, which browsers accept and html_entity_decode() does not) and
+     * without the tabs, newlines and other control characters URL parsers drop. Vertical
+     * tab and form feed stay: SCRIPT_CAPABLE takes them for spaces.
+     */
+    private static function browser_text( string $html ): string {
         $text = (string) preg_replace_callback(
             '/&#(x[0-9a-f]+|\d+);?/i',
             static function ( array $m ): string {
@@ -410,8 +418,7 @@ class Cowboy_MCP_Security {
             $html
         );
         $text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-        $text = str_replace( [ "\t", "\n", "\r", "\0" ], '', $text );
-        return max( (int) preg_match_all( self::SCRIPT_CAPABLE, $html ), (int) preg_match_all( self::SCRIPT_CAPABLE, $text ) );
+        return (string) preg_replace( '/[\x00-\x0A\x0D-\x1F]+/', '', $text );
     }
 
     /** Tags whose content a browser reads in another way than the parser below, depending on its version and settings. */
@@ -538,7 +545,7 @@ class Cowboy_MCP_Security {
     public static function value_risk( string $value, string $key = '' ): int {
         $n = self::script_capable_count( $value );
         if ( preg_match( '/(?:^|_)(?:url|href|link|src|action)$/i', $key ) ) {
-            $flat = strtolower( (string) preg_replace( '/[\x00-\x20]+/', '', html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+            $flat = strtolower( (string) preg_replace( '/[\x00-\x20]+/', '', self::browser_text( $value ) ) );
             if ( str_starts_with( $flat, 'javascript:' ) || str_starts_with( $flat, 'vbscript:' ) || str_starts_with( $flat, 'data:text/html' ) ) {
                 $n++;
             }
