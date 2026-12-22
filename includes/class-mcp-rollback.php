@@ -2893,13 +2893,18 @@ class Cowboy_MCP_Rollback {
 		$sql = "SELECT id FROM %i WHERE object_type IN ( {$in( $types )} ) AND object_id IN ( {$in( $ids )} ) AND undo_of IS NOT NULL AND id > %d ORDER BY id DESC LIMIT 50";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- only placeholders are put in
 		$undos = $wpdb->get_col( $wpdb->prepare( $sql, self::table(), ...$types, ...array_merge( $ids, [ (int) $row['id'] ] ) ) );
+		$before = PHP_INT_MAX;
 		foreach ( $undos as $id ) {
+			if ( $id >= $before ) {
+				continue; // Later than the state the chain has got to.
+			}
 			$undo   = self::get_row( (int) $id );
 			$undone = $undo && self::is_as_left( $undo, $state_of( $undo ) ) ? self::get_row( (int) $undo['undo_of'] ) : null;
-			// What an undo could not put back may be someone else's.
+			// The last undo before that state left it, or something else did. And what an undo could not put back may be someone else's.
 			if ( ! $undone || ! self::verify_restore( $undone['object_type'], $undone['before_state'], self::with_live_siblings( $undone, $state_of( $undone ) ), (string) $undone['action'] )['verified'] ) {
-				continue;
+				return false;
 			}
+			$before = (int) $undone['id'];
 			$time   = self::modified_time( $undone['object_type'], $undone['before_state'] );
 			$states = [ $undone['object_type'] => $undone['before_state'] ];
 			if ( 'tec_event' === $undone['object_type'] && $undone['before_state'] ) { // It holds the post, too.
