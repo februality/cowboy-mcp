@@ -367,7 +367,7 @@ function cowboy_mcp_sitekit_check_page( array $args ): array|WP_Error {
 			return new WP_Error( 'not_found', "Post #{$id} not found." );
 		}
 		if ( 'publish' !== get_post_status( $post ) || ! is_post_publicly_viewable( $post ) ) {
-			return new WP_Error( 'invalid_params', "Post #{$id} is not published on a public address, so Google has no data for it." );
+			return new WP_Error( 'invalid_params', "Post #{$id} is not published on a public address, so Google cannot see it." );
 		}
 		$args['_url'] = (string) get_permalink( $post );
 		// A link-out plugin can point a post elsewhere, and only the path reaches Google Analytics.
@@ -838,7 +838,8 @@ function cowboy_mcp_sitekit_opportunities( array $lighthouse ): array {
 		$details = (array) ( $audit['details'] ?? [] );
 		$ms      = (float) ( $details['overallSavingsMs'] ?? 0 );
 		if ( $ms <= 0 ) {
-			$times = array_diff_key( (array) ( $audit['metricSavings'] ?? [] ), [ 'CLS' => 0 ] ); // CLS is not a time.
+			// CLS is not a time. Site Kit's Google client renames the keys (`cLS`, `lCP`), so case is ignored.
+			$times = array_diff_key( array_change_key_case( (array) ( $audit['metricSavings'] ?? [] ), CASE_UPPER ), [ 'CLS' => 0 ] );
 			$ms    = $times ? (float) max( $times ) : 0;
 		}
 		$savings = array_filter( [
@@ -887,14 +888,28 @@ function cowboy_mcp_sitekit_pagespeed_failure( array $lighthouse ): ?string {
 	if ( is_numeric( $lighthouse['categories']['performance']['score'] ?? null ) ) {
 		return null;
 	}
-	$reasons = array_merge( (array) ( $lighthouse['runWarnings'] ?? [] ), array_column( (array) ( $lighthouse['audits'] ?? [] ), 'errorMessage' ) );
+	// The failed audit's own error says why, a performance one before any other; a run warning is the last resort.
+	// Site Kit's model objects give every audit an `errorMessage`, null when it had none.
+	$audits      = (array) ( $lighthouse['audits'] ?? [] );
+	$ids         = array_filter( array_column( (array) ( $lighthouse['categories']['performance']['auditRefs'] ?? [] ), 'id' ), 'is_string' );
+	$performance = array_intersect_key( $audits, array_flip( $ids ) );
+	$reasons     = array_merge( array_column( array_merge( $performance, $audits ), 'errorMessage' ), (array) ( $lighthouse['runWarnings'] ?? [] ) );
+	$reasons     = array_filter( $reasons, static fn( mixed $reason ): bool => is_string( $reason ) && '' !== trim( $reason ) );
 	return (string) ( reset( $reasons ) ?: 'Google sent no performance score' );
 }
 
-/** What to add to a failed run's message when Google may simply not be able to open the page. */
-function cowboy_mcp_sitekit_reach_hint( string $message ): string {
+/**
+ * What to add to a failed run's message when Google may simply not have been able to open the page.
+ *
+ * @param string $code Lighthouse's error code, when the answer carries one; the message may not name it.
+ */
+function cowboy_mcp_sitekit_reach_hint( string $message, string $code = '' ): string {
+	$said = "{$code} {$message}";
+	if ( preg_match( '/NO_FCP|NO_LCP|NOT_HTML/', $said ) ) {
+		return ''; // Google opened the page; the trouble is what it found there.
+	}
 	$local = Cowboy_MCP_Security::host_looks_local( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-	if ( ! $local && ! preg_match( '/lighthouse|DOCUMENT_REQUEST|DNS_FAILURE|NO_FCP|NOT_HTML/i', $message ) ) {
+	if ( ! $local && ! preg_match( '/DNS_FAILURE|(?:FAILED|ERRORED)_DOCUMENT_REQUEST/', $said ) ) {
 		return '';
 	}
 	return ( $local ? "This site's address looks local. " : '' ) . 'Google has to reach the page from outside, so a local, private or password-protected page cannot be tested.';
@@ -924,7 +939,7 @@ function cowboy_mcp_sitekit_pagespeed( array $a ): array|WP_Error {
 	$lighthouse = (array) ( $data['lighthouseResult'] ?? [] );
 	$failure    = cowboy_mcp_sitekit_pagespeed_failure( $lighthouse );
 	if ( null !== $failure ) {
-		return new WP_Error( 'sitekit_error', trim( 'PageSpeed Insights could not test this page: ' . cowboy_mcp_sitekit_clean_message( $failure ) . ' ' . cowboy_mcp_sitekit_reach_hint( $failure ) ) );
+		return new WP_Error( 'sitekit_error', trim( 'PageSpeed Insights could not test this page: ' . cowboy_mcp_sitekit_clean_message( $failure ) . ' ' . cowboy_mcp_sitekit_reach_hint( $failure, (string) ( $lighthouse['runtimeError']['code'] ?? '' ) ) ) );
 	}
 
 	$result = [ 'url' => $a['_url'], 'strategy' => $a['strategy'] ] + cowboy_mcp_sitekit_trim_pagespeed( $data );
