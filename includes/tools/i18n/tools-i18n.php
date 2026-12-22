@@ -20,6 +20,7 @@ $cowboy_mcp_i18n_ro = [
     'idempotentHint'  => true,
     'openWorldHint'   => false,
 ];
+$cowboy_mcp_i18n_confirm = [ 'type' => 'boolean', 'description' => 'Posts only, while safe mode is on: true to let a post that is not published take over the home page or posts page of its language. The refusal says what visitors would see.' ];
 $cowboy_mcp_i18n_links = [ 'readOnlyHint' => false ] + $cowboy_mcp_i18n_ro;
 
 return [
@@ -69,7 +70,7 @@ return [
                 'seo'                   => [ 'type' => 'object', 'description' => 'Posts only: translated SEO title and description, when a supported SEO plugin is active', 'properties' => [ 'title' => [ 'type' => 'string' ], 'description' => [ 'type' => 'string' ] ] ],
                 'status'                => [ 'type' => 'string', 'description' => 'Posts only. Default draft. publish needs a published source and a connection with full access, and confirm: true while safe mode is on.', 'enum' => [ 'draft', 'pending', 'publish' ] ],
                 'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Posts only: allow script-capable markup in content (default false)' ],
-                'confirm'               => [ 'type' => 'boolean', 'description' => 'Posts only, for status publish while safe mode is on: true to put the translation live' ],
+                'confirm'               => [ 'type' => 'boolean', 'description' => 'Posts only, while safe mode is on: true to put the translation live with status publish, or to let an unpublished one take over the home page or posts page of its language' ],
                 'name'                  => [ 'type' => 'string', 'description' => 'Terms only, and required for them: translated name' ],
                 'description'           => [ 'type' => 'string', 'description' => 'Terms only: translated description, stored as plain text' ],
                 'parent'                => [ 'type' => 'integer', 'description' => 'Terms only: a parent term in the target language, 0 for none (default: the translation of the source\'s parent)' ],
@@ -89,6 +90,7 @@ return [
                 'object_type' => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
                 'ids'         => [ 'type' => 'array', 'description' => 'Post IDs or term IDs, at most 50. Terms: all of one taxonomy.', 'items' => [ 'type' => 'integer' ], 'minItems' => 1, 'maxItems' => 50, 'required' => true ],
                 'language'    => [ 'type' => 'string', 'description' => 'Language slug, from wp_i18n_list_languages', 'required' => true ],
+                'confirm'     => $cowboy_mcp_i18n_confirm,
             ],
             [ 'title' => 'Set Language' ] + $cowboy_mcp_i18n_links
         ),
@@ -99,6 +101,7 @@ return [
                 'object_type'  => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
                 'translations' => [ 'type' => 'object', 'description' => 'Language slug => ID, at least two, for example {"en": 12, "de": 34}', 'additionalProperties' => [ 'type' => 'integer' ] ],
                 'unlink'       => [ 'type' => 'array', 'description' => 'IDs to take out of their translation group, at most 50. Terms: all of one taxonomy.', 'items' => [ 'type' => 'integer' ], 'minItems' => 1, 'maxItems' => 50 ],
+                'confirm'      => $cowboy_mcp_i18n_confirm,
             ],
             [ 'title' => 'Link Translations' ] + $cowboy_mcp_i18n_links
         ),

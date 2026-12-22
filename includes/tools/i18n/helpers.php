@@ -215,6 +215,44 @@ function cowboy_mcp_i18n_moves( string $kind, int $id, array $links = [] ): arra
 }
 
 /**
+ * What visitors lose when a post that is not published becomes the translation of the static front page or posts page.
+ * Polylang gives the home page of a language to that translation at once, published or not, and until there is one shows
+ * the latest posts there. A language without a posts page of its own loses nothing.
+ *
+ * @param array<int,array<string,int>> $groups The groups to be, by member. 0 is the post about to be made.
+ * @param string                       $status Status of that post.
+ * @return string[] One sentence per address.
+ */
+function cowboy_mcp_i18n_offline( array $groups, string $status = '' ): array {
+    $sentences = [];
+    foreach ( 'page' === get_option( 'show_on_front' ) ? [ 'page_on_front', 'page_for_posts' ] : [] as $option ) {
+        $page = (int) get_option( $option );
+        $now  = isset( $groups[ $page ] ) ? Cowboy_MCP_Polylang::members( 'post', $page ) : [];
+        foreach ( $now ? $groups[ $page ] : [] as $lang => $id ) {
+            $old  = $now[ $lang ] ?? 0;
+            $open = $old && is_post_publicly_viewable( $old );
+            if ( ( $old && $old === $id ) || ( $id && is_post_publicly_viewable( $id ) ) || ( 'page_on_front' === $option ? $old && ! $open : ! $open ) ) {
+                continue;
+            }
+            $who         = $id ? "Post {$id}" : 'The translation';
+            $unpublished = 'is not published (status ' . ( $id ? get_post_status( $id ) : $status ) . ')';
+            $sentences[] = 'page_on_front' === $option
+                ? "{$who} takes over the home page in \"{$lang}\" and {$unpublished}: visitors get \"not found\" at " . PLL()->links_model->home_url( $lang ) . ' until it is.'
+                : "{$who} takes over the list of posts in \"{$lang}\" and {$unpublished}: until it is, visitors see the own text of post {$old} at " . get_permalink( $old ) . ' instead of the posts.';
+        }
+    }
+    return $sentences;
+}
+
+/** Like publishing directly, that needs confirm: true under safe mode. */
+function cowboy_mcp_i18n_offline_error( array $offline, array $args, string $how ): ?WP_Error {
+    if ( ! $offline || ! empty( $args['confirm'] ) || empty( Cowboy_MCP_Tools::get_settings()['safe_mode'] ) ) {
+        return null;
+    }
+    return new WP_Error( 'confirmation_required', 'Safe mode is on. ' . implode( ' ', $offline ) . " {$how} with confirm: true if that is intended." );
+}
+
+/**
  * Every object of these types with its language and translation group, read in bulk: asking
  * Polylang object by object is too slow on a large site. Left out: draft copies, and unsynced
  * patterns (their text is copied into a page, never shown from the pattern).

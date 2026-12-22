@@ -169,7 +169,15 @@ function cowboy_mcp_i18n_check_post( array $args ): array|WP_Error {
         ?? cowboy_mcp_i18n_parent_error( $source, $args['language'] )
         ?? cowboy_mcp_i18n_content_error( $args, $source )
         ?? cowboy_mcp_i18n_seo_error( $args )
+        ?? cowboy_mcp_i18n_offline_error( cowboy_mcp_i18n_create_offline( $source, $args ), $args, 'Resend' )
         ?? $args;
+}
+
+/** What visitors would lose if this translation is made: see cowboy_mcp_i18n_offline(). */
+function cowboy_mcp_i18n_create_offline( WP_Post $source, array $args ): array {
+    $status = $args['status'] ?? 'draft';
+    $group  = Cowboy_MCP_Polylang::members( 'post', $source->ID );
+    return 'publish' === $status ? [] : cowboy_mcp_i18n_offline( array_fill_keys( $group, $group + [ $args['language'] => 0 ] ), $status );
 }
 
 /** WordPress saves no post without title, content and excerpt when its type supports all three. */
@@ -440,15 +448,17 @@ function cowboy_mcp_i18n_create_plan( array $args ): array {
     if ( 'term' === $args['object_type'] ) {
         return cowboy_mcp_i18n_term_plan( $args );
     }
-    $source = get_post( $args['source_id'] );
-    $hidden = cowboy_mcp_i18n_hidden_fields( $source );
+    $source  = get_post( $args['source_id'] );
+    $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
+    $offline = cowboy_mcp_i18n_create_offline( $source, $args );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
         'status'     => $args['status'] ?? 'draft',
         'would_copy' => cowboy_mcp_i18n_copied( $source, $args ),
     ] + cowboy_mcp_i18n_open_items( $source, $args )
-        + ( $hidden ? [ 'hidden_fields_to_check' => $hidden ] : [] );
+        + ( $hidden ? [ 'hidden_fields_to_check' => $hidden ] : [] )
+        + ( $offline ? [ 'next_steps' => $offline ] : [] );
 }
 
 /* ================================================================
@@ -532,6 +542,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
     $source = get_post( $args['source_id'] );
     $lang   = $args['language'];
     $status = $args['status'] ?? 'draft';
+    $steps  = cowboy_mcp_i18n_create_offline( $source, $args );
     $open   = cowboy_mcp_i18n_open_items( $source, $args );
 
     // When a save fails halfway, WordPress does not say which row it wrote. The last filter before ours is written gives
@@ -585,7 +596,7 @@ function cowboy_mcp_i18n_create_post( array $args ): array|WP_Error {
             'language'     => $lang,
             'translations' => cowboy_mcp_i18n_describe_group( 'post', $new ),
             'copied'       => $copied,
-        ] + $open + [ 'next_steps' => cowboy_mcp_i18n_next_steps( $source, $new, $args, $copied, $open ) ];
+        ] + $open + [ 'next_steps' => array_merge( $steps, cowboy_mcp_i18n_next_steps( $source, $new, $args, $copied, $open ) ) ];
     } catch ( \Throwable $e ) {
         $left = cowboy_mcp_i18n_take_back( 'post', $source->ID, $new, $lang, static fn() => [ cowboy_mcp_i18n_unmark( $mark, $last ), $saves ] );
         return new WP_Error( 'create_failed', 'The translation was not created: ' . wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ) . ( $left ?: ' Nothing was left behind.' ) );
