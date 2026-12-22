@@ -76,6 +76,10 @@ class Cowboy_MCP_Admin {
     /* ── One-time redirect to the connection page after activation ── */
 
     public static function maybe_redirect_after_activation(): void {
+        // WP-CLI fires admin_init for its plugin commands: a redirect would end the command before it did anything.
+        if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            return;
+        }
         if ( ! get_transient( 'cowboy_mcp_activation_redirect' ) ) {
             return;
         }
