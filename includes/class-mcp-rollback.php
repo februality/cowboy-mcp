@@ -1047,8 +1047,15 @@ class Cowboy_MCP_Rollback {
 			unset( $state['siblings'] );
 			$state = $state ?: null; // Only translations: the object itself did not exist.
 		}
-		$apply = static function () use ( $type, $id, $state, $siblings ) {
-			$restored = self::restore_object( $type, $id, $state );
+		// Each language gets its own values back, so Polylang must not copy them across. An existing event is the
+		// exception: its row does not hold its translations, and Polylang's copying is what brings them back.
+		$exact = null === $state || $siblings || ( isset( $state['_volatile']['i18n'] ) && ! ( 'tec_event' === $type && get_post( (int) $id ) ) );
+		// Terms are written back as they were. Not while an object is deleted: what WordPress then gives the posts of a
+		// deleted term is new, and Polylang has to pick it in each post's language.
+		$as_stored = static fn( callable $fn ) => $exact ? Cowboy_MCP_Polylang::with_exact_terms( $fn ) : $fn();
+		$apply     = static function () use ( $type, $id, $state, $siblings, $as_stored ) {
+			$object   = static fn() => self::restore_object( $type, $id, $state );
+			$restored = null === $state ? $object() : $as_stored( $object );
 			// Only its row could not be written back: everything else went through, so the translations follow.
 			$row_only = is_wp_error( $restored ) && ! empty( $restored->get_error_data()['row_only'] );
 			if ( is_wp_error( $restored ) && ! $row_only ) {
@@ -1060,7 +1067,7 @@ class Cowboy_MCP_Rollback {
 				if ( null === self::snapshot( $type, $sibling_id ) ) {
 					continue; // Deleted since: undoing an edit never brings it back.
 				}
-				$r = self::restore_object( $type, $sibling_id, $sibling_state, true );
+				$r = $as_stored( static fn() => self::restore_object( $type, $sibling_id, $sibling_state, true ) );
 				if ( is_wp_error( $r ) ) {
 					$failed[] = "#{$sibling} (" . $r->get_error_message() . ')';
 				}
@@ -1071,10 +1078,7 @@ class Cowboy_MCP_Rollback {
 			$what = $row_only ? 'was not fully restored (its row could not be written), and' : 'was restored, but';
 			return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} {$what} these translations were not: " . implode( ', ', $failed ) );
 		};
-		// Each language gets its own values back, so Polylang must not copy them across. An existing event is the
-		// exception: its row does not hold its translations, and Polylang's copying is what brings them back.
-		$exact = null === $state || $siblings || ( isset( $state['_volatile']['i18n'] ) && ! ( 'tec_event' === $type && get_post( (int) $id ) ) );
-		return $exact ? Cowboy_MCP_Polylang::without_sync( static fn() => Cowboy_MCP_Polylang::with_exact_terms( $apply ) ) : $apply();
+		return $exact ? Cowboy_MCP_Polylang::without_sync( $apply ) : $apply();
 	}
 
 	/** $translation: the object is a translation of the edited one, see restore_post() and restore_term(). */
