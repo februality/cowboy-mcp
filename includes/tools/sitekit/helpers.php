@@ -367,8 +367,47 @@ function cowboy_mcp_sitekit_check_page( array $args ): array|WP_Error {
 			return new WP_Error( 'invalid_params', "Post #{$id} is not published on a public address, so Google has no data for it." );
 		}
 		$args['_url'] = (string) get_permalink( $post );
+		// A link-out plugin can point a post elsewhere, and only the path reaches Google Analytics.
+		if ( is_wp_error( cowboy_mcp_own_site_url( $args['_url'] ) ) ) {
+			return new WP_Error( 'invalid_params', "Post #{$id}'s address is on another site, so there is no data for it here." );
+		}
 	}
 	return $args;
+}
+
+/** The `limit` argument, held between 1 and $max (default 50). */
+function cowboy_mcp_sitekit_check_limit( array $args, int $max ): int|WP_Error {
+	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
+	if ( false === $limit ) {
+		return new WP_Error( 'invalid_params', 'limit must be a whole number.' );
+	}
+	return min( $max, max( 1, $limit ) );
+}
+
+/**
+ * Whether the caller's `url` differs from this site's way of writing addresses by its trailing slash. Both
+ * sources match exactly, so the other spelling can return a small part of a page's numbers, or none.
+ */
+function cowboy_mcp_sitekit_other_slash( array $a ): bool {
+	if ( ! isset( $a['url'], $a['_url'] ) || null !== wp_parse_url( $a['_url'], PHP_URL_QUERY ) ) {
+		return false;
+	}
+	$path = (string) wp_parse_url( $a['_url'], PHP_URL_PATH );
+	$home = untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+	return untrailingslashit( $path ) !== $home && user_trailingslashit( $path ) !== $path;
+}
+
+/** How a page address is matched, for a result that may be missing some or all of that page's numbers. */
+function cowboy_mcp_sitekit_exact_note( string $matched, array $a ): string {
+	return "{$matched} exactly, trailing slash included" . ( isset( $a['post_id'] ) ? '.' : '; post_id gives the published address of a post or page.' );
+}
+
+/** Rows of an answer that couldn't be read: all of them, or $skipped out of $found. */
+function cowboy_mcp_sitekit_unread_note( string $source, int $skipped, int $found ): string {
+	if ( $skipped === $found ) {
+		return "{$source} returned {$found} rows that could not be read.";
+	}
+	return $skipped . ( 1 === $skipped ? ' row' : ' rows' ) . ' could not be read and ' . ( 1 === $skipped ? 'is' : 'are' ) . ' left out.';
 }
 
 /** PRE_DISPATCH for wp_sitekit_search_performance; the handler runs it again. */
@@ -396,11 +435,10 @@ function cowboy_mcp_sitekit_check_search( array $args ): array|WP_Error {
 		return new WP_Error( 'invalid_params', 'sort_by "date" needs rows by date. Add "date" to dimensions.' );
 	}
 
-	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
-	if ( false === $limit ) {
-		return new WP_Error( 'invalid_params', 'limit must be a whole number.' );
+	$args['limit'] = cowboy_mcp_sitekit_check_limit( $args, COWBOY_MCP_SITEKIT_SEARCH_ROWS );
+	if ( is_wp_error( $args['limit'] ) ) {
+		return $args['limit'];
 	}
-	$args['limit'] = min( COWBOY_MCP_SITEKIT_SEARCH_ROWS, max( 1, $limit ) );
 
 	$floor = filter_var( $args['min_impressions'] ?? 0, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 0 ] ] );
 	if ( false === $floor ) {
@@ -454,7 +492,8 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 	$column    = $a['sort_by'];
 	$direction = in_array( $column, [ 'position', 'date' ], true ) ? 1 : -1;
 	usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $column ] <=> $y[ $column ] ) );
-	$truncated = count( $rows ) > $a['limit'] || $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
+	$limited   = count( $rows ) > $a['limit'];
+	$truncated = $limited || $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
 	$rows      = array_slice( $rows, 0, $a['limit'] );
 
 	$result = [
@@ -472,21 +511,34 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 		'truncated'    => $truncated,
 	];
 	$notes = [];
-	if ( null !== $reached && $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS ) {
-		$notes[] = 'Google returned its maximum of ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . " rows, listed by date from the oldest, so these rows reach only up to {$reached}, and that day may be cut short. Use a shorter range or fewer dimensions to cover the rest.";
+	$full  = $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
+	if ( null !== $reached && $full ) {
+		$notes[] = 'Google returned its maximum of ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . " rows, listed by date from the oldest, so what it sent reaches only up to {$reached}, and that day may be cut short. Use a shorter range or fewer dimensions to cover the rest.";
+	} elseif ( $full && ( 'clicks' !== $column || $a['min_impressions'] > 0 ) ) {
+		$notes[] = 'Google returned only its top ' . number_format( COWBOY_MCP_SITEKIT_SEARCH_ROWS ) . ' rows by clicks, and sorting and min_impressions were applied to those: rows with fewer clicks are missing, however often they were seen. Name one page or use a shorter range to see more of them.';
+	}
+	if ( $limited && 'date' === $column && $rows ) {
+		$notes[] = 'Rows are listed by date from the oldest and reach only up to ' . $rows[ count( $rows ) - 1 ]['date'] . '. Use a shorter range, a higher limit or fewer dimensions to cover the rest.';
+	}
+	if ( $scanned > $usable ) {
+		$notes[] = cowboy_mcp_sitekit_unread_note( 'Search Console', $scanned - $usable, $scanned );
 	}
 	if ( ! $rows && $usable ) {
 		$notes[] = "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$usable} rows Search Console returned.";
-	} elseif ( ! $rows && $scanned ) {
-		$notes[] = "Search Console returned {$scanned} rows that could not be read.";
-	} elseif ( ! $rows ) {
+	} elseif ( ! $rows && ! $scanned ) {
 		$notes[] = 'No Search Console data for these dates and filters. Google keeps 16 months, and the last two or three days may be incomplete, so try a longer or more recent range.';
-		if ( isset( $a['_url'] ) ) {
-			$notes[] = 'Search Console matches the page address exactly, trailing slash included' . ( isset( $a['post_id'] ) ? '.' : '; post_id gives the published address of a post or page.' );
-			// Site Kit lowercases the filter (Core/Util/Google_URL_Normalizer). Percent-escapes are decoded
-			// after that, so their capitals don't matter.
-			$address = wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY );
-			if ( preg_match( '/[A-Z]/', (string) preg_replace( '/%[0-9A-Fa-f]{2}/', '', $address ) ) ) {
+	}
+	if ( isset( $a['_url'] ) ) {
+		if ( ( ! $rows && ! $scanned ) || cowboy_mcp_sitekit_other_slash( $a ) ) {
+			$notes[] = cowboy_mcp_sitekit_exact_note( 'Search Console matches the page address', $a );
+		}
+		// Site Kit lowercases the filter (Core/Util/Google_URL_Normalizer). Percent-escapes are decoded
+		// after that, so their capitals don't matter.
+		$address = wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY );
+		if ( preg_match( '/[A-Z]/', (string) preg_replace( '/%[0-9A-Fa-f]{2}/', '', $address ) ) ) {
+			if ( $rows ) {
+				$notes[] = 'Site Kit looks pages up in lowercase, so these numbers are for the lowercase spelling of this address. If that is another page, leave out url/post_id and add "page" to dimensions.';
+			} elseif ( ! $scanned ) {
 				$notes[] = 'Site Kit looks pages up in lowercase, so an address with capital letters can come back empty even when it has data. To find it, leave out url/post_id and add "page" to dimensions.';
 			}
 		}
@@ -530,11 +582,10 @@ function cowboy_mcp_sitekit_check_report( array $args ): array|WP_Error {
 		return new WP_Error( 'invalid_params', 'order_by must be one of the requested metrics or dimensions: ' . implode( ', ', $requested ) . '.' );
 	}
 
-	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
-	if ( false === $limit ) {
-		return new WP_Error( 'invalid_params', 'limit must be a whole number.' );
+	$args['limit'] = cowboy_mcp_sitekit_check_limit( $args, COWBOY_MCP_SITEKIT_REPORT_ROWS );
+	if ( is_wp_error( $args['limit'] ) ) {
+		return $args['limit'];
 	}
-	$args['limit'] = min( COWBOY_MCP_SITEKIT_REPORT_ROWS, max( 1, $limit ) );
 	return $args;
 }
 
@@ -549,6 +600,11 @@ function cowboy_mcp_sitekit_page_filter( string $url ): array {
 	$parts = wp_parse_url( $url );
 	$path  = $parts['path'] ?? '/';
 	$field = 'pagePath';
+	// The home page of a subfolder install is visited as "/folder/".
+	$home = (string) wp_parse_url( home_url(), PHP_URL_PATH );
+	if ( untrailingslashit( $home ) === $path ) {
+		$path = trailingslashit( $path );
+	}
 	if ( isset( $parts['query'] ) ) {
 		$path .= '?' . $parts['query'];
 		$field = 'pagePathPlusQueryString';
@@ -629,6 +685,10 @@ function cowboy_mcp_sitekit_report( array $a ): array|WP_Error {
 	}
 	// Google's count of all rows, which may be more than it was asked to send.
 	$total = max( count( $found ), (int) ( $data['rowCount'] ?? 0 ) );
+	$parsed = count( $rows );
+	// Asked before anything is cut. Days Site Kit filled in are all zeros, like days without visitors.
+	$zeros = $rows && $total <= count( $found )
+		&& ! array_filter( $rows, static fn( array $row ): bool => (bool) array_filter( array_intersect_key( $row, array_flip( $a['metrics'] ) ) ) );
 	if ( $by_day ) {
 		$direction = $is_metric ? -1 : 1;
 		usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $order ] <=> $y[ $order ] ) );
@@ -647,41 +707,55 @@ function cowboy_mcp_sitekit_report( array $a ): array|WP_Error {
 	if ( isset( $a['_url'] ) ) {
 		$result['url'] = $a['_url'];
 	}
+	$currency = $data['metadata']['currencyCode'] ?? null;
+	if ( $currency && in_array( 'totalAdRevenue', $a['metrics'], true ) ) {
+		$result['currency'] = (string) $currency;
+	}
 	$result += [
 		'rows'       => $rows,
 		'row_count'  => count( $rows ),
 		'total_rows' => $total,
 		'truncated'  => $truncated,
 	];
-	$notes = cowboy_mcp_sitekit_report_notes( $a, $result, count( $found ), (array) ( $data['metadata'] ?? [] ) );
+	$notes = cowboy_mcp_sitekit_report_notes( $a, $result, count( $found ), count( $found ) - $parsed, $zeros, (array) ( $data['metadata'] ?? [] ) );
 	if ( $notes ) {
 		$result['note'] = implode( ' ', $notes );
 	}
 	return $result;
 }
 
-/** What a reader of a GA4 report has to know so as not to take it for something it isn't. */
-function cowboy_mcp_sitekit_report_notes( array $a, array $result, int $found, array $metadata ): array {
+/**
+ * What a reader of a GA4 report has to know so as not to take it for something it isn't.
+ *
+ * @param int  $found   Rows in Google's answer.
+ * @param int  $skipped How many of them could not be read.
+ * @param bool $zeros   Whether every number in the whole report is zero.
+ */
+function cowboy_mcp_sitekit_report_notes( array $a, array $result, int $found, int $skipped, bool $zeros, array $metadata ): array {
 	$notes = [];
 	$rows  = $result['rows'];
 	if ( $result['truncated'] && $rows && 'date' === $a['order_by'] ) {
 		$reached = $rows[ count( $rows ) - 1 ]['date'];
 		$partial = [ 'date' ] === $a['dimensions'] ? '' : ', and that day may be cut short';
-		$notes[] = "Rows are listed by date from the oldest and reach only up to {$reached}{$partial}. Use a shorter range, a higher limit or fewer dimensions to cover the rest.";
+		$higher  = $a['limit'] < COWBOY_MCP_SITEKIT_REPORT_ROWS ? ', a higher limit' : '';
+		$notes[] = "Rows are listed by date from the oldest and reach only up to {$reached}{$partial}. Use a shorter range{$higher} or fewer dimensions to cover the rest.";
 	}
 
-	// Days Site Kit filled in are all zeros, like days without visitors: the two can't be told apart.
-	$zeros = [ 'date' ] === $a['dimensions'] && $rows && ! $result['truncated']
-		&& ! array_filter( $rows, static fn( array $row ): bool => (bool) array_filter( array_diff_key( $row, [ 'date' => 0 ] ) ) );
-	if ( ! $rows && $found ) {
-		$notes[] = "Site Kit returned {$found} rows that could not be read.";
-	} elseif ( ! $rows ) {
+	if ( $skipped ) {
+		$notes[] = cowboy_mcp_sitekit_unread_note( 'Site Kit', $skipped, $found );
+	}
+	if ( ! $found ) {
 		$notes[] = 'No Google Analytics data for these dates and filters. The last two days may be incomplete, and Analytics has nothing from before the property was set up.';
 	} elseif ( $zeros ) {
-		$notes[] = 'Every day is zero. Site Kit fills in days Google sent nothing for, so this may also mean there is no data for these dates and filters.';
+		$notes[] = ( [ 'date' ] === $a['dimensions'] ? 'Every day is zero. Site Kit fills in days Google sent nothing for, so this' : 'Every number is zero, which' ) . ' may also mean there is no data for these dates and filters.';
 	}
-	if ( isset( $a['_url'] ) && ( $zeros || ( ! $rows && ! $found ) ) ) {
-		$notes[] = 'Google Analytics matches the page path exactly, trailing slash included' . ( isset( $a['post_id'] ) ? '.' : '; post_id gives the published address of a post or page.' );
+	if ( isset( $a['_url'] ) ) {
+		if ( ! $found || $zeros || cowboy_mcp_sitekit_other_slash( $a ) ) {
+			$notes[] = cowboy_mcp_sitekit_exact_note( 'Google Analytics matches the page path', $a );
+		}
+		if ( null !== wp_parse_url( $a['_url'], PHP_URL_QUERY ) ) {
+			$notes[] = 'Only visits to exactly this address are counted: visits with extra parameters, such as utm_source or fbclid, are not.';
+		}
 	}
 
 	if ( ! empty( $metadata['subjectToThresholding'] ) ) {
