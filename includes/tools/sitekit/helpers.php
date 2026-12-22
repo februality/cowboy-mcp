@@ -11,6 +11,17 @@ const COWBOY_MCP_SITEKIT_STATUS_ROUTES = [ 'core/site/data/connection', 'core/us
 const COWBOY_MCP_SITEKIT_SEARCH_DIMENSIONS = [ 'query', 'page', 'country', 'device', 'date' ];
 const COWBOY_MCP_SITEKIT_SEARCH_SORT       = [ 'clicks', 'impressions', 'ctr', 'position', 'date' ];
 
+/**
+ * GA4 metrics and dimensions an agent may ask for: the lists Site Kit allows an admin it shares Analytics
+ * with (Modules/Analytics_4/Report/RequestHelpers.php), so a report works the same for every admin. Left
+ * out: audienceResourceName and the customEvent:* set.
+ */
+const COWBOY_MCP_SITEKIT_METRICS    = [ 'activeUsers', 'addToCarts', 'averageSessionDuration', 'bounceRate', 'keyEvents', 'ecommercePurchases', 'engagedSessions', 'engagementRate', 'eventCount', 'screenPageViews', 'screenPageViewsPerSession', 'sessions', 'sessionKeyEventRate', 'sessionsPerUser', 'totalAdRevenue', 'totalUsers' ];
+const COWBOY_MCP_SITEKIT_DIMENSIONS = [ 'adSourceName', 'city', 'country', 'date', 'deviceCategory', 'eventName', 'landingPage', 'newVsReturning', 'pagePath', 'pageTitle', 'sessionCampaignName', 'sessionDefaultChannelGroup', 'sessionDefaultChannelGrouping', 'sessionSource' ];
+
+/** Most rows of one GA4 report. Also more than the days in 16 months. */
+const COWBOY_MCP_SITEKIT_REPORT_ROWS = 1000;
+
 /** Named date ranges, in days, ending yesterday. */
 const COWBOY_MCP_SITEKIT_PERIODS = [ 'last-7-days' => 7, 'last-28-days' => 28, 'last-90-days' => 90 ];
 
@@ -463,4 +474,203 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 		$result['note'] = implode( ' ', $notes );
 	}
 	return $result;
+}
+
+/** PRE_DISPATCH for wp_sitekit_analytics_report; the handler runs it again. */
+function cowboy_mcp_sitekit_check_report( array $args ): array|WP_Error {
+	$args = cowboy_mcp_sitekit_check_range( $args );
+	$args = is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_check_page( $args );
+	if ( is_wp_error( $args ) ) {
+		return $args;
+	}
+
+	$lists = [
+		'metrics'    => [ 'metric', COWBOY_MCP_SITEKIT_METRICS, 10 ],
+		'dimensions' => [ 'dimension', COWBOY_MCP_SITEKIT_DIMENSIONS, 4 ],
+	];
+	foreach ( $lists as $key => [ $one, $allowed, $most ] ) {
+		$names = (array) ( $args[ $key ] ?? [] );
+		foreach ( $names as $name ) {
+			if ( ! in_array( $name, $allowed, true ) ) {
+				return new WP_Error( 'invalid_params', "Unknown {$one}. Allowed: " . implode( ', ', $allowed ) . '.' );
+			}
+		}
+		$args[ $key ] = array_values( array_unique( $names ) );
+		if ( count( $args[ $key ] ) > $most ) {
+			return new WP_Error( 'invalid_params', "A report takes {$most} {$key} at most." );
+		}
+	}
+	$args['metrics'] = $args['metrics'] ?: [ 'screenPageViews', 'sessions', 'totalUsers' ];
+
+	// Without an order the top rows come first; a report of days only reads as a timeline.
+	$args['order_by'] ??= [ 'date' ] === $args['dimensions'] ? 'date' : $args['metrics'][0];
+	$requested          = array_merge( $args['metrics'], $args['dimensions'] );
+	if ( ! in_array( $args['order_by'], $requested, true ) ) {
+		return new WP_Error( 'invalid_params', 'order_by must be one of the requested metrics or dimensions: ' . implode( ', ', $requested ) . '.' );
+	}
+
+	$limit = filter_var( $args['limit'] ?? 50, FILTER_VALIDATE_INT );
+	if ( false === $limit ) {
+		return new WP_Error( 'invalid_params', 'limit must be a whole number.' );
+	}
+	$args['limit'] = min( COWBOY_MCP_SITEKIT_REPORT_ROWS, max( 1, $limit ) );
+	return $args;
+}
+
+/**
+ * The GA4 filter for one page. Cowboy builds it itself instead of passing Site Kit's `url`: that one takes
+ * the site address off and matches the rest against pagePath, so in a subfolder install the folder is
+ * missing, and an address with a query never matches.
+ *
+ * @param string $url A page of this site, as cowboy_mcp_sitekit_check_page() returns it.
+ */
+function cowboy_mcp_sitekit_page_filter( string $url ): array {
+	$parts = wp_parse_url( $url );
+	$path  = $parts['path'] ?? '/';
+	$field = 'pagePath';
+	if ( isset( $parts['query'] ) ) {
+		$path .= '?' . $parts['query'];
+		$field = 'pagePathPlusQueryString';
+	}
+	// As a browser reports it: anything but printable ASCII percent-encoded.
+	return [ $field => (string) preg_replace_callback( '/[^\x21-\x7E]+/', static fn( array $m ): string => rawurlencode( $m[0] ), $path ) ];
+}
+
+/** One report row keyed by dimension and metric names; null when it isn't a row of this report. */
+function cowboy_mcp_sitekit_report_row( array $found, array $dimensions, array $metrics ): ?array {
+	$keys   = array_column( (array) ( $found['dimensionValues'] ?? [] ), 'value' );
+	$values = array_column( (array) ( $found['metricValues'] ?? [] ), 'value' );
+	if ( count( $keys ) !== count( $dimensions ) || count( $values ) !== count( $metrics ) || array_filter( $values, 'is_numeric' ) !== $values ) {
+		return null;
+	}
+	$row = array_combine( $dimensions, array_map( 'strval', $keys ) );
+	if ( isset( $row['date'] ) ) {
+		$row['date'] = (string) preg_replace( '/\A(\d{4})(\d{2})(\d{2})\z/', '$1-$2-$3', $row['date'] );
+	}
+	foreach ( $values as $i => $value ) {
+		$number                = $value + 0; // Google sends numbers as strings.
+		$row[ $metrics[ $i ] ] = is_float( $number ) ? round( $number, 4 ) : $number;
+	}
+	return $row;
+}
+
+/**
+ * A GA4 report through Site Kit.
+ *
+ * A report by date alone is special: Site Kit (Modules/Analytics_4/Report/Response.php) adds a zero row for
+ * every day Google left out and then returns the days in date order, whatever order and limit were asked.
+ * A day cut off by the limit would come back as zero, so all days are asked for, and order and limit are
+ * applied here.
+ *
+ * @param array $a Arguments as cowboy_mcp_sitekit_check_report() returns them.
+ */
+function cowboy_mcp_sitekit_report( array $a ): array|WP_Error {
+	$by_day = [ 'date' ] === $a['dimensions'];
+	$order  = $a['order_by'];
+	// A metric sorts highest first, a dimension ascending.
+	$is_metric = in_array( $order, $a['metrics'], true );
+
+	$params = [
+		'startDate' => $a['_start'],
+		'endDate'   => $a['_end'],
+		'metrics'   => $a['metrics'],
+		'limit'     => $by_day ? COWBOY_MCP_SITEKIT_REPORT_ROWS : $a['limit'],
+	];
+	if ( $a['dimensions'] ) {
+		$params['dimensions'] = $a['dimensions'];
+	}
+	if ( ! $by_day ) {
+		$params['orderby'] = [
+			( $is_metric ? [ 'metric' => [ 'metricName' => $order ] ] : [ 'dimension' => [ 'dimensionName' => $order ] ] )
+				+ [ 'desc' => $is_metric ],
+		];
+	}
+	if ( isset( $a['_url'] ) ) {
+		$params['dimensionFilters'] = cowboy_mcp_sitekit_page_filter( $a['_url'] );
+	}
+	$data = cowboy_mcp_sitekit_get( 'analytics-4', 'report', $params );
+	if ( is_wp_error( $data ) ) {
+		return $data;
+	}
+
+	// A report has rows only under metric headers. Without them, these are the days Site Kit filled in for an
+	// empty answer, with no numbers in them.
+	if ( empty( $data['metricHeaders'] ) ) {
+		unset( $data['rows'], $data['rowCount'] );
+	}
+	$found = (array) ( $data['rows'] ?? [] );
+	$rows  = [];
+	foreach ( $found as $one ) {
+		$row = cowboy_mcp_sitekit_report_row( (array) $one, $a['dimensions'], $a['metrics'] );
+		if ( null !== $row ) {
+			$rows[] = $row;
+		}
+	}
+	// Google's count of all rows, which may be more than it was asked to send.
+	$total = max( count( $found ), (int) ( $data['rowCount'] ?? 0 ) );
+	if ( $by_day ) {
+		$direction = $is_metric ? -1 : 1;
+		usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $order ] <=> $y[ $order ] ) );
+		$rows = array_slice( $rows, 0, $a['limit'] );
+	}
+	// Without a row count from Google, a full answer may have been cut.
+	$truncated = isset( $data['rowCount'] ) ? $total > count( $rows ) : count( $found ) >= $a['limit'];
+
+	$result = [
+		'start_date' => $a['_start'],
+		'end_date'   => $a['_end'],
+		'metrics'    => $a['metrics'],
+		'dimensions' => $a['dimensions'],
+		'order_by'   => $order,
+	];
+	if ( isset( $a['_url'] ) ) {
+		$result['url'] = $a['_url'];
+	}
+	$result += [
+		'rows'       => $rows,
+		'row_count'  => count( $rows ),
+		'total_rows' => $total,
+		'truncated'  => $truncated,
+	];
+	$notes = cowboy_mcp_sitekit_report_notes( $a, $result, count( $found ), (array) ( $data['metadata'] ?? [] ) );
+	if ( $notes ) {
+		$result['note'] = implode( ' ', $notes );
+	}
+	return $result;
+}
+
+/** What a reader of a GA4 report has to know so as not to take it for something it isn't. */
+function cowboy_mcp_sitekit_report_notes( array $a, array $result, int $found, array $metadata ): array {
+	$notes = [];
+	$rows  = $result['rows'];
+	if ( $result['truncated'] && $rows && 'date' === $a['order_by'] ) {
+		$reached = $rows[ count( $rows ) - 1 ]['date'];
+		$partial = [ 'date' ] === $a['dimensions'] ? '' : ', and that day may be cut short';
+		$notes[] = "Rows are listed by date from the oldest and reach only up to {$reached}{$partial}. Use a shorter range, a higher limit or fewer dimensions to cover the rest.";
+	}
+
+	// Days Site Kit filled in are all zeros, like days without visitors: the two can't be told apart.
+	$zeros = [ 'date' ] === $a['dimensions'] && $rows && ! $result['truncated']
+		&& ! array_filter( $rows, static fn( array $row ): bool => (bool) array_filter( array_diff_key( $row, [ 'date' => 0 ] ) ) );
+	if ( ! $rows && $found ) {
+		$notes[] = "Site Kit returned {$found} rows that could not be read.";
+	} elseif ( ! $rows ) {
+		$notes[] = 'No Google Analytics data for these dates and filters. The last two days may be incomplete, and Analytics has nothing from before the property was set up.';
+	} elseif ( $zeros ) {
+		$notes[] = 'Every day is zero. Site Kit fills in days Google sent nothing for, so this may also mean there is no data for these dates and filters.';
+	}
+	if ( isset( $a['_url'] ) && ( $zeros || ( ! $rows && ! $found ) ) ) {
+		$notes[] = 'Google Analytics matches the page path exactly, trailing slash included' . ( isset( $a['post_id'] ) ? '.' : '; post_id gives the published address of a post or page.' );
+	}
+
+	if ( ! empty( $metadata['subjectToThresholding'] ) ) {
+		$notes[] = 'Google may have left out rows with few users to protect their privacy, so rows can add up to less than the real total.';
+	}
+	if ( ! empty( $metadata['dataLossFromOtherRow'] ) ) {
+		$notes[] = 'Google had too many distinct values and gathered the smaller ones into a row named "(other)".';
+	}
+	if ( ! empty( $metadata['samplingMetadatas'] ) ) {
+		$notes[] = 'Google based these numbers on a sample of the data, so they are estimates.';
+	}
+	return $notes;
 }

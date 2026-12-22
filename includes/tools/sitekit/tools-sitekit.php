@@ -38,6 +38,22 @@ return [
 			],
 			[ 'title' => 'Search Console Performance' ] + $cowboy_mcp_sitekit_ro
 		),
+		Cowboy_MCP_Tools::tool(
+			'wp_sitekit_analytics_report',
+			"[Site Kit] A Google Analytics 4 report for this site or one page, through the Site Kit plugin: the metrics you ask for, optionally grouped by dimensions (none gives one row of totals; pagePath the top pages; sessionDefaultChannelGroup the traffic sources; date a row per day). Counts only visits on this site's domain. Rows are sorted by order_by (default the first metric, highest first; date alone defaults to oldest first). total_rows is how many rows the report has and truncated is true when not all are returned. bounceRate, engagementRate and sessionKeyEventRate are 0 to 1, averageSessionDuration is in seconds. Days follow the Analytics property's time zone and the last two may be incomplete. Read-only. If it fails for lack of access, wp_sitekit_status says what to do.",
+			[
+				'metrics'    => [ 'type' => 'array', 'description' => '1 to 10 (default ["screenPageViews","sessions","totalUsers"])', 'items' => [ 'type' => 'string', 'enum' => COWBOY_MCP_SITEKIT_METRICS ] ],
+				'dimensions' => [ 'type' => 'array', 'description' => 'Up to 4, what each row is grouped by (default none)', 'items' => [ 'type' => 'string', 'enum' => COWBOY_MCP_SITEKIT_DIMENSIONS ] ],
+				'period'     => [ 'type' => 'string', 'description' => 'Days ending yesterday (default last-28-days). Or give start_date and end_date', 'enum' => array_keys( COWBOY_MCP_SITEKIT_PERIODS ) ],
+				'start_date' => [ 'type' => 'string', 'description' => 'First day, YYYY-MM-DD (with end_date; at most 16 months)' ],
+				'end_date'   => [ 'type' => 'string', 'description' => 'Last day, YYYY-MM-DD, no later than yesterday' ],
+				'url'        => [ 'type' => 'string', 'description' => 'Only this page: a full address on this site' ],
+				'post_id'    => [ 'type' => 'integer', 'description' => 'Only this published post or page (instead of url)' ],
+				'order_by'   => [ 'type' => 'string', 'description' => 'One of the requested metrics (highest first) or dimensions (ascending; date is oldest first)' ],
+				'limit'      => [ 'type' => 'integer', 'description' => 'Rows to return (default 50)', 'minimum' => 1, 'maximum' => COWBOY_MCP_SITEKIT_REPORT_ROWS ],
+			],
+			[ 'title' => 'Analytics Report' ] + $cowboy_mcp_sitekit_ro
+		),
 	],
 
 	'handlers' => [
@@ -95,6 +111,10 @@ return [
 		'wp_sitekit_search_performance' => static function ( array $args ): array|WP_Error {
 			$args = cowboy_mcp_sitekit_check_search( $args ); // Also run by PRE_DISPATCH; repeated for direct callers.
 			return is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_search( $args );
+		},
+		'wp_sitekit_analytics_report' => static function ( array $args ): array|WP_Error {
+			$args = cowboy_mcp_sitekit_check_report( $args ); // Also run by PRE_DISPATCH; repeated for direct callers.
+			return is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_report( $args );
 		},
 	],
 ];
