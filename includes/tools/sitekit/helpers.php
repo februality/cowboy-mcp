@@ -90,14 +90,20 @@ function cowboy_mcp_sitekit_status_get( string $route ): array|WP_Error {
 		: cowboy_mcp_sitekit_data( $response );
 }
 
-/** The Google property a module reads. The route also returns the owner's id and other settings: only the property leaves here. */
-function cowboy_mcp_sitekit_property( string $module ): ?string {
+/**
+ * The Google property a module reads; null when none is set, WP_Error when Site Kit's settings can't be read.
+ * The route also returns the owner's id and other settings: only the property leaves here.
+ */
+function cowboy_mcp_sitekit_property( string $module ): string|WP_Error|null {
 	if ( ! isset( COWBOY_MCP_SITEKIT_DATA[ $module ] ) ) {
 		return null;
 	}
 	$response = cowboy_mcp_sitekit_request( "modules/{$module}/data/settings" );
-	$settings = $response->is_error() ? [] : cowboy_mcp_sitekit_data( $response );
-	$property = is_array( $settings ) ? ( $settings['propertyID'] ?? null ) : null;
+	$settings = $response->is_error() ? $response->as_error() : cowboy_mcp_sitekit_data( $response );
+	if ( is_wp_error( $settings ) ) {
+		return $settings;
+	}
+	$property = $settings['propertyID'] ?? null;
 	return is_scalar( $property ) && '' !== (string) $property ? (string) $property : null;
 }
 
@@ -136,24 +142,28 @@ function cowboy_mcp_sitekit_module_state( string $module, array $row, ?bool $con
 	$owner_id    = (int) ( $row['owner']['id'] ?? 0 );
 	$owner       = cowboy_mcp_sitekit_person( $owner_id );
 	$owner_text  = $owner ?? 'the Site Kit owner';
-	$has_owner   = $owner_id > 0 && get_current_user_id() !== $owner_id;
-	$role_shared = $has_owner && current_user_can( 'googlesitekit_read_shared_module_data', $module );
+	$other_owner = $owner_id > 0 && get_current_user_id() !== $owner_id;
+	$role_shared = $other_owner && current_user_can( 'googlesitekit_read_shared_module_data', $module );
 	$owner_lost  = ! empty( $row['recoverable'] ); // Shared, but the owner's Google connection is gone.
+	// An empty row means the module list could not be read: say nothing about the module's setup then.
+	$off        = $row && empty( $row['active'] );
+	$unfinished = $row && ! $off && empty( $row['connected'] ); // Site Kit shares only a module that is set up.
 
 	$access = match ( true ) {
-		$role_shared && ! $owner_lost => 'shared',
+		$role_shared && ! $owner_lost && ! $off && ! $unfinished => 'shared',
 		null === $connected           => 'unknown',
 		$connected                    => 'own',
 		default                       => 'none',
 	};
-	$fix = null;
-	if ( 'none' === $access ) {
-		$fix = match ( true ) {
-			$role_shared => "Connect Site Kit as this user, or ask {$owner_text} to reconnect it.",
-			$has_owner   => "Connect Site Kit as this user, or ask {$owner_text} to share it with Administrators.",
-			default      => 'Connect Site Kit as this user.',
-		};
-	}
+	$name = COWBOY_MCP_SITEKIT_NAMES[ $module ] ?? 'this module';
+	$fix  = match ( true ) {
+		$off              => "Turn on {$name} in Site Kit → Settings.",
+		$unfinished       => "Finish setting up {$name} in Site Kit.",
+		'none' !== $access => null,
+		$role_shared      => "Connect Site Kit as this user, or ask {$owner_text} to reconnect it.",
+		$other_owner      => "Connect Site Kit as this user, or ask {$owner_text} to share it with Administrators.",
+		default           => 'Connect Site Kit as this user.',
+	};
 	// An owner whose refresh was just refused is already "lost" here: Site Kit drops the connection at once.
 	$by_owner = 'shared' === $access || ( 'none' === $access && $role_shared );
 	return [
@@ -184,9 +194,12 @@ function cowboy_mcp_sitekit_clean_message( string $message ): string {
 	$message = trim( wp_strip_all_tags( $message ) );
 	$message = Cowboy_MCP_Security::redact_url_query( $message );
 	$message = (string) preg_replace( '#\bya29\.[\w.\-]+|\b1//[\w\-]+|\bGOCSPX-[\w\-]+#', '[REDACTED]', $message );
-	$message = (string) preg_replace( '/[^\s@<>"\'()]+@[^\s@<>"\'()]+/', '[email]', $message );
-	$message = Cowboy_MCP_Privacy::cut_text( $message, 400 );
-	return '' === $message ? 'Site Kit could not read this data.' : rtrim( $message, '. ' ) . '.';
+	$message = (string) preg_replace( '/[^\s@<>"\'()]+(?:@|%40)[^\s@<>"\'()]+/', '[email]', $message );
+	$message = trim( Cowboy_MCP_Privacy::cut_text( $message, 400 ) );
+	if ( '' === $message ) {
+		return 'Site Kit could not read this data.';
+	}
+	return preg_match( '/[.!?…。！？]["\')\]”’]*$/u', $message ) ? $message : $message . '.';
 }
 
 /** Turn a failed Site Kit read into Site Kit's message plus what the human should do about it. */

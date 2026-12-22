@@ -18,7 +18,7 @@ return [
 	'tools'    => [
 		Cowboy_MCP_Tools::tool(
 			'wp_sitekit_status',
-			"[Site Kit] Show what Google data this connection can read through the Site Kit plugin: whether the site and the current user are connected to Google, the Search Console and Analytics properties, and for Search Console, Analytics and PageSpeed Insights whether the module is on, who owns it and which access applies. access is `own` (this user connected Google), `shared` (the owner shared the module, so the owner's Google access is used), `none` (fix says what a person has to do in Site Kit) or `unknown` (could not be checked). Read-only. Call this first when a question needs Google data.",
+			"[Site Kit] Show what Google data this connection can read through the Site Kit plugin: whether the site and the current user are connected to Google, the Search Console and Analytics properties, and for Search Console, Analytics and PageSpeed Insights whether the module is on, who owns it and which access applies. access is `own` (this user connected Google), `shared` (the owner shared the module, so the owner's Google access is used), `none` or `unknown` (could not be checked); fix, when present, says what a person has to do in Site Kit. Read-only. Call this first when a question needs Google data.",
 			[],
 			[ 'title' => 'Site Kit Status' ] + $cowboy_mcp_sitekit_ro
 		),
@@ -51,18 +51,28 @@ return [
 			}
 
 			$status = [
-				'site_kit_version'        => GOOGLESITEKIT_VERSION,
-				'site_connected'          => ! empty( $site['connected'] ),
-				'user'                    => [
+				'site_kit_version' => GOOGLESITEKIT_VERSION,
+				'site_connected'   => ! empty( $site['connected'] ),
+				'user'             => [
 					'name'             => cowboy_mcp_sitekit_person( get_current_user_id() ),
 					'google_connected' => $connected,
 				],
-				'modules'                 => $modules,
-				'search_console_property' => cowboy_mcp_sitekit_property( 'search-console' ),
-				'analytics_property_id'   => cowboy_mcp_sitekit_property( 'analytics-4' ),
+				'modules'          => $modules,
 			];
+			$notes = [];
 			if ( null === $connected ) {
-				$status['note'] = 'Could not check whether this user is connected to Google: this version of Site Kit does not let Cowboy MCP tell it who the user is. Shared modules still work.';
+				$notes[] = 'Could not check whether this user is connected to Google: this version of Site Kit does not let Cowboy MCP tell it who the user is. Shared modules still work.';
+			}
+			foreach ( [ 'search-console' => 'search_console_property', 'analytics-4' => 'analytics_property_id' ] as $slug => $key ) {
+				$property = cowboy_mcp_sitekit_property( $slug );
+				if ( is_wp_error( $property ) ) { // Left out: null would read as "no property".
+					$notes[] = 'Could not read the ' . COWBOY_MCP_SITEKIT_NAMES[ $slug ] . ' property from Site Kit.';
+				} else {
+					$status[ $key ] = $property;
+				}
+			}
+			if ( $notes ) {
+				$status['note'] = implode( ' ', $notes );
 			}
 			return $status;
 		},
