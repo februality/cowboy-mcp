@@ -26,7 +26,7 @@ return [
     'tools'    => [
         Cowboy_MCP_Tools::tool(
             'wp_i18n_list_languages',
-            '[Multilingual] The languages of this Polylang site (slug, locale, name, default, published posts and pages), which post types and taxonomies are translated, and what Polylang keeps the same between translations. Call it before changing translated content: synced fields change on every translation when one is edited. Read-only.',
+            '[Multilingual] The languages of this Polylang site (slug, locale, name, default, published content of the translated types), which post types and taxonomies are translated, and what Polylang keeps the same between translations. Call it before changing translated content: synced fields change on every translation when one is edited. Read-only.',
             [],
             [ 'title' => 'List Languages' ] + $cowboy_mcp_i18n_ro
         ),
@@ -41,11 +41,11 @@ return [
         ),
         Cowboy_MCP_Tools::tool(
             'wp_i18n_untranslated',
-            '[Multilingual] What still needs translating, per language: for posts and pages or for terms, the number missing and a page of them (id, title or name, language, link). Each translation group is listed once, by its default-language version when it has one, else by its oldest. A translation that exists as a draft is not missing: translation_not_published counts them. A missing item with `existing` has a translation in the trash; restore that one instead of creating another. Content that has no language is counted apart in no_language and is not in the missing counts. without_default_language counts listed groups that lack a default-language version (ask for that language to see them). Items are ordered by id. Once you translate items they leave the list, so start again at offset 0 instead of moving on. Read-only.',
+            '[Multilingual] What still needs translating, per language: for posts and pages or for terms, the number missing and a page of them (id, title or name, language, link). Each translation group is listed once, by its default-language version when that one has the wanted status, else by its oldest version that does. translation_not_published counts published or private content whose translation is still a draft, pending or scheduled; such a translation is not missing. A missing item with `existing` has a translation that is in the trash or an unfinished auto-draft (its status says which): restore a trashed one instead of creating another. Synced patterns (wp_block) are listed because a translated page keeps showing the text of the original pattern until the pattern is translated and the page uses that version. Content that has no language is counted apart in no_language and is not in the missing counts. without_default_language counts listed groups that lack a default-language version (ask for that language to see them). Items are ordered by id. Once you translate items they leave the list, so start again at offset 0 instead of moving on. Read-only.',
             [
                 'object_type' => [ 'type' => 'string', 'description' => 'post (posts, pages and custom post types) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
-                'post_type'   => [ 'type' => 'string', 'description' => 'Only this post type (default: every translated public one)' ],
-                'taxonomy'    => [ 'type' => 'string', 'description' => 'Only this taxonomy, with object_type term (default: every translated public one)' ],
+                'post_type'   => [ 'type' => 'string', 'description' => 'Only this post type (default, also with "any": every translated one)' ],
+                'taxonomy'    => [ 'type' => 'string', 'description' => 'Only this taxonomy, with object_type term (default, also with "any": every translated one)' ],
                 'language'    => [ 'type' => 'string', 'description' => 'Language slug to report (default: every language except the default one)' ],
                 'status'      => [ 'type' => 'string', 'description' => 'Posts only: the status of the content to translate (default publish)', 'enum' => [ 'publish', 'draft', 'pending', 'private', 'future', 'any' ] ],
                 'limit'       => [ 'type' => 'integer', 'description' => 'Items per language (default 50)', 'minimum' => 1, 'maximum' => 500 ],
@@ -60,7 +60,7 @@ return [
             if ( ! cowboy_mcp_i18n_languages() ) {
                 return [ 'languages' => [], 'default_language' => null, 'note' => COWBOY_MCP_I18N_NO_LANGUAGES ];
             }
-            $types     = cowboy_mcp_i18n_public_types( 'post' );
+            $types     = cowboy_mcp_i18n_types( 'post' );
             $languages = [];
             foreach ( PLL()->model->languages->get_list() as $language ) {
                 $languages[] = [
@@ -78,7 +78,7 @@ return [
                 'languages'                   => $languages,
                 'default_language'            => (string) pll_default_language(),
                 'translated_post_types'       => $types,
-                'translated_taxonomies'       => cowboy_mcp_i18n_public_types( 'term' ),
+                'translated_taxonomies'       => cowboy_mcp_i18n_types( 'term' ),
                 'synced_between_translations' => $synced,
                 'sync_note'                   => ( $synced ? 'Editing one translation copies these to the others.' : 'No sync option is on in Polylang.' )
                     . ' Fields that other plugins mark to be copied (some SEO fields, for example) are still copied to the translations.',
@@ -122,7 +122,7 @@ return [
             if ( isset( $args[ $other_arg ] ) ) {
                 return new WP_Error( 'invalid_params', "{$other_arg} does not apply to object_type {$kind}; use {$type_arg}." );
             }
-            if ( isset( $args[ $type_arg ] ) ) {
+            if ( isset( $args[ $type_arg ] ) && 'any' !== $args[ $type_arg ] ) {
                 $type  = is_string( $args[ $type_arg ] ) ? sanitize_key( $args[ $type_arg ] ) : '';
                 $error = cowboy_mcp_i18n_type_error( $kind, $type );
                 if ( $error ) {
@@ -130,7 +130,7 @@ return [
                 }
                 $types = [ $type ];
             } else {
-                $types = cowboy_mcp_i18n_public_types( $kind );
+                $types = cowboy_mcp_i18n_types( $kind );
                 if ( 'post' === $kind ) {
                     $types = Cowboy_MCP_Privacy::listable_post_types( $types );
                 }
