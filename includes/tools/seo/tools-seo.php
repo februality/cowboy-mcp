@@ -207,17 +207,16 @@ function cowboy_mcp_seo_yoast_refresh( int $post_id ): bool {
     try {
         $container = YoastSEO()->classes;
         $builder   = $container->get( 'Yoast\WP\SEO\Builders\Indexable_Builder' );
+        $repo      = $container->get( 'Yoast\WP\SEO\Repositories\Indexable_Repository' );
+        // Without the existing row Yoast adds a second one, and keeps reading the first.
+        $indexable = $repo && method_exists( $repo, 'find_by_id_and_type' ) ? $repo->find_by_id_and_type( $post_id, 'post', false ) : false;
         if ( $builder && method_exists( $builder, 'build_for_id_and_type' ) ) {
-            $builder->build_for_id_and_type( $post_id, 'post' );
+            $builder->build_for_id_and_type( $post_id, 'post', $indexable );
             return true;
         }
-        $repo = $container->get( 'Yoast\WP\SEO\Repositories\Indexable_Repository' );
-        if ( $repo && $builder && method_exists( $repo, 'find_by_id_and_type' ) && method_exists( $builder, 'build' ) ) {
-            $indexable = $repo->find_by_id_and_type( $post_id, 'post', false );
-            if ( $indexable ) {
-                $builder->build( $indexable );
-                return true;
-            }
+        if ( $indexable && $builder && method_exists( $builder, 'build' ) ) {
+            $builder->build( $indexable );
+            return true;
         }
         return false;
     } catch ( \Throwable $e ) {
