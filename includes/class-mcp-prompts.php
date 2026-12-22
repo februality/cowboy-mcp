@@ -231,6 +231,9 @@ class Cowboy_MCP_Prompts {
                 ],
                 'render' => function ( array $args ) use ( $site_name, $site_url ): array {
                     $focus = $args['focus'] ?? 'all';
+                    $search_data = defined( 'GOOGLESITEKIT_VERSION' )
+                        ? "- Start from real search data: call `wp_sitekit_search_performance` (dimensions `page` and `query`, sort_by `impressions`, min_impressions 100) and take the pages with many impressions and a low CTR first.\n"
+                        : '';
 
                     return [
                         [
@@ -252,6 +255,7 @@ class Cowboy_MCP_Prompts {
                                     . "- Verify the site has `FORCE_SSL_ADMIN` / HTTPS.\n"
                                     . "\n"
                                     . "## Step 3: On-Page SEO Audit\n"
+                                    . $search_data
                                     . "- Query recent published posts: `wp_cli` with command `post list --post_status=publish --posts_per_page=20 --format=json`.\n"
                                     . "- For each post, check:\n"
                                     . "  - Title length (50-60 chars ideal)\n"
@@ -612,6 +616,9 @@ class Cowboy_MCP_Prompts {
                 ],
                 'render' => function ( array $args ) use ( $site_name ): array {
                     $area = $args['area'] ?? 'all';
+                    $pagespeed = defined( 'GOOGLESITEKIT_VERSION' )
+                        ? "- Measure real pages with `wp_sitekit_pagespeed` (the home page on mobile by default; 10 to 30 seconds per run).\n"
+                        : '';
 
                     return [
                         [
@@ -621,6 +628,7 @@ class Cowboy_MCP_Prompts {
                                 'text' => "Optimize performance for \"{$site_name}\". Focus area: **{$area}**.\n"
                                     . "\n"
                                     . "## Step 1: Performance Baseline\n"
+                                    . $pagespeed
                                     . "- Read `wordpress://site/info` for PHP version, memory limits.\n"
                                     . "- Read `wordpress://site/wp-config-summary` for cache and debug constants.\n"
                                     . "- Use `wp_cli` (command: `plugin list --format=json`) to identify caching and performance plugins.\n"
