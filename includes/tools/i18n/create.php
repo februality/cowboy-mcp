@@ -1,7 +1,8 @@
 <?php
 /**
  * wp_i18n_create_translation: a post or term in another language, linked to its source, that starts as a copy of it.
- * The checks, the lock and the clean-up here serve both; a term's own part is in create-term.php.
+ * The checks, the lock and the clean-up here serve both; a term's own part is in create-term.php. The lock also serves
+ * links.php.
  *
  * Who copies what of a post: Polylang copies the custom fields, page template, featured image, post format and terms, and
  * whatever other plugins ask it to; this file adds ACF's field references, page builder layouts and the SEO fields
@@ -102,6 +103,15 @@ function cowboy_mcp_i18n_kind_args_error( string $kind, array $args ): ?WP_Error
     return new WP_Error( 'invalid_params', implode( ', ', $named ) . " {$verb} only to {$other}s. Leave that out for a {$kind}." );
 }
 
+/** A post in the trash, or one nobody saved yet, is not worked on. */
+function cowboy_mcp_i18n_unusable_error( string $kind, int $id ): ?WP_Error {
+    return match ( 'post' === $kind ? get_post_status( $id ) : '' ) {
+        'trash'      => new WP_Error( 'invalid_status', "Post {$id} is in the trash. Restore it first." ),
+        'auto-draft' => new WP_Error( 'invalid_status', "Post {$id} is an unsaved new post." ),
+        default      => null,
+    };
+}
+
 /**
  * Whether the source can get a translation in this language.
  *
@@ -116,16 +126,16 @@ function cowboy_mcp_i18n_check_source( string $kind, array $args ): array|WP_Err
     $lang                           = $args['language'];
     $what                           = ucfirst( $kind );
 
-    $status = 'post' === $kind ? get_post( $id )->post_status : '';
-    if ( in_array( $status, [ 'trash', 'auto-draft' ], true ) ) {
-        return new WP_Error( 'invalid_source', 'trash' === $status ? "Post {$id} is in the trash. Restore it first." : "Post {$id} is an unsaved new post." );
+    $unusable = cowboy_mcp_i18n_unusable_error( $kind, $id );
+    if ( $unusable ) {
+        return $unusable;
     }
     if ( null === $own ) {
         return new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
     }
     $group = Cowboy_MCP_Polylang::group( $kind, $id );
     if ( ( $group[ $own ] ?? $id ) !== $id ) {
-        return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (action unlink) first." );
+        return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (unlink: [{$id}]) first." );
     }
     if ( $own === $lang ) {
         return new WP_Error( 'same_language', "{$what} {$id} is already in \"{$lang}\"." );
@@ -448,27 +458,27 @@ function cowboy_mcp_i18n_create_plan( array $args ): array {
 /** Handler of wp_i18n_create_translation. */
 function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
     $kind = 'term' === $args['object_type'] ? 'term' : 'post';
-    return cowboy_mcp_i18n_locked( $kind, (int) $args['source_id'], static function () use ( $args, $kind ): array|WP_Error {
+    return cowboy_mcp_i18n_locked( $kind, [ (int) $args['source_id'] ], static function () use ( $args, $kind ): array|WP_Error {
         $args = cowboy_mcp_i18n_check_create( $args );
         return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => 'term' === $kind ? cowboy_mcp_i18n_create_term( $args ) : cowboy_mcp_i18n_create_post( $args ) );
     } );
 }
 
 /**
- * Run $fn while no other request of ours creates a translation that could get in its way, reading the database as it is
- * by then. Agents send calls side by side. Each rewrites the whole group, so for posts they take turns per group. Terms
- * take turns per taxonomy, which covers the group too: two sources can ask for one name, and WordPress would give both
- * the same term. One lock per call (MySQL before 5.7.5 drops the first when a session takes another). Where the
- * database has no such locks, $fn runs without one.
+ * Run $fn while no other request of ours writes languages or translation groups, reading those of $ids and of everyone
+ * linked to them as they are by then. Agents send calls side by side, and each rewrites whole groups. Posts share one
+ * lock, since linking touches several groups. Terms take turns per taxonomy: two sources can also ask for one name, and
+ * WordPress would give both the same term. One lock per call (MySQL before 5.7.5 drops the first when a session takes
+ * another). Where the database has no such locks, $fn runs without one.
+ *
+ * @param int[] $ids Terms: all of one taxonomy.
  */
-function cowboy_mcp_i18n_locked( string $kind, int $id, callable $fn ): mixed {
+function cowboy_mcp_i18n_locked( string $kind, array $ids, callable $fn ): mixed {
     global $wpdb;
-    if ( 'term' === $kind ) {
+    $key = '';
+    foreach ( 'term' === $kind ? $ids : [] as $id ) {
         $term = get_term( $id );
-        $key  = $term instanceof WP_Term ? $term->taxonomy : $id;
-    } else {
-        $members = Cowboy_MCP_Polylang::group( $kind, $id );
-        $key     = $members ? min( $members ) : $id;
+        $key  = $key ?: ( $term instanceof WP_Term ? $term->taxonomy : '' );
     }
     $name  = '|' . ( 'term' === $kind ? $wpdb->term_taxonomy : $wpdb->posts ) . '|cowboy_mcp_i18n|' . $key;
     $quiet = $wpdb->suppress_errors( true );
@@ -476,10 +486,11 @@ function cowboy_mcp_i18n_locked( string $kind, int $id, callable $fn ): mixed {
     $got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( SHA1( CONCAT( DATABASE(), %s ) ), %d )', $name, 20 ) );
     $wpdb->suppress_errors( $quiet );
     if ( '0' === (string) $got ) {
-        return new WP_Error( 'busy', 'Another request is creating a translation right now. Try again in a moment.' );
+        return new WP_Error( 'busy', 'Another request is changing translations right now. Try again in a moment.' );
     }
     try {
-        cowboy_mcp_i18n_forget_group( $kind, $id );
+        array_map( static fn( $id ) => cowboy_mcp_i18n_forget_group( $kind, $id ), $ids );
+        array_map( static fn( $id ) => cowboy_mcp_i18n_forget_group( $kind, $id ), array_diff( cowboy_mcp_i18n_with_members( $kind, $ids ), $ids ) );
         return $fn();
     } finally {
         if ( '1' === (string) $got ) {

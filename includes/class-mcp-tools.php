@@ -116,6 +116,8 @@ class Cowboy_MCP_Tools {
         'wp_sitekit_analytics_report' => 'cowboy_mcp_sitekit_check_report',
         'wp_sitekit_pagespeed' => 'cowboy_mcp_sitekit_check_pagespeed',
         'wp_i18n_create_translation' => 'cowboy_mcp_i18n_check_create',
+        'wp_i18n_set_language'       => 'cowboy_mcp_i18n_check_set_language',
+        'wp_i18n_link_translations'  => 'cowboy_mcp_i18n_check_link',
     ];
 
     /** Map from domain file path to category name. */
@@ -834,6 +836,11 @@ class Cowboy_MCP_Tools {
             [ 'language' => $lang, 'source' => [ 'id' => $source_id ] ] = $preview['plan'];
             $of                     = isset( $preview['plan']['status'] ) ? "post #{$source_id} (status {$preview['plan']['status']})" : "term #{$source_id}";
             $preview['description'] = "Would create a \"{$lang}\" translation of {$of}, linked to it.";
+        }
+        // The multilingual writes to existing content: every language and group before and after.
+        if ( in_array( $name, [ 'wp_i18n_set_language', 'wp_i18n_link_translations' ], true ) ) {
+            $preview['plan']        = cowboy_mcp_i18n_links_report( $name, $filtered_args, cowboy_mcp_i18n_links_plan( $name, $filtered_args ) );
+            $preview['description'] = 'Would change languages and translation groups as in plan: before and after. Nothing else about the content changes.';
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
         if ( ( self::$tool_categories[ $name ] ?? '' ) === 'abilities' ) {

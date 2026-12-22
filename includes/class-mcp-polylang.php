@@ -145,6 +145,156 @@ class Cowboy_MCP_Polylang {
 		}
 	}
 
+	/**
+	 * Each object's language, and its group as stored: language => id, sorted, without members that no longer exist, and
+	 * empty for an object on its own. An object can carry the group of others that does not name it (a duplicate).
+	 *
+	 * @param int[] $ids
+	 * @return array{languages: array<int,?string>, groups: array<int,array<string,int>>}
+	 */
+	public static function links( string $kind, array $ids ): array {
+		$slugs = self::active() ? array_flip( pll_languages_list() ) : [];
+		$links = [ 'languages' => [], 'groups' => [] ];
+		foreach ( $ids as $id ) {
+			$exists = $slugs && self::exists( $kind, $id );
+			$group  = $exists ? self::live_group( $kind, array_intersect_key( PLL()->model->$kind->get_raw_translations( $id ), $slugs ) ) : [];
+
+			$links['languages'][ $id ] = $exists ? self::language( $kind, $id ) : null;
+			$links['groups'][ $id ]    = array_values( $group ) === [ $id ] ? [] : $group;
+		}
+		return $links;
+	}
+
+	/** A group without members that no longer exist, sorted by language. */
+	private static function live_group( string $kind, array $group ): array {
+		$group = array_filter( array_map( 'intval', $group ), static fn( $id ) => self::exists( $kind, $id ) );
+		ksort( $group );
+		return $group;
+	}
+
+	/**
+	 * Give objects these languages and groups, in the form links() returns them. Nothing else about them changes. Pass
+	 * every member of every group the change touches. Objects that no longer exist are passed over. When a step fails,
+	 * everything is put back, or the error names what could not be.
+	 */
+	public static function apply_links( string $kind, array $languages, array $groups ): bool|WP_Error {
+		$languages = array_filter( $languages, static fn( $id ) => self::exists( $kind, $id ), ARRAY_FILTER_USE_KEY );
+		$before    = self::links( $kind, array_keys( $languages ) );
+		$want      = [];
+		foreach ( $languages as $id => $lang ) {
+			if ( null !== $lang && $lang !== $before['languages'][ $id ] && ! in_array( $lang, pll_languages_list(), true ) ) {
+				return new WP_Error( 'language_gone', "The language \"{$lang}\" no longer exists on this site, so nothing was changed. The owner can add it again in wp-admin under Languages." );
+			}
+			$group       = self::live_group( $kind, $groups[ $id ] ?? [] );
+			$want[ $id ] = array_values( $group ) === [ $id ] ? [] : $group;
+		}
+
+		return self::without_sync( static function () use ( $kind, $languages, $want, $before ): bool|WP_Error {
+			$problem = self::try_links( $kind, $languages, $want );
+			if ( null === $problem ) {
+				return true;
+			}
+			self::try_links( $kind, $before['languages'], $before['groups'] );
+			$now  = self::links( $kind, array_keys( $languages ) );
+			$left = array_filter( array_keys( $languages ), static fn( $id ) => $now['languages'][ $id ] !== $before['languages'][ $id ] || $now['groups'][ $id ] !== $before['groups'][ $id ] );
+			return new WP_Error( 'links_failed', 'The languages and links could not be saved: ' . rtrim( $problem, '. ' ) . '. ' . ( $left
+				? "They could not all be put back. Left changed: {$kind} " . implode( ", {$kind} ", $left ) . '. Check them with wp_i18n_get_translations.'
+				: 'Nothing was changed.' ) );
+		} );
+	}
+
+	/** Write them and look again. Returns what went wrong, null when nothing did. */
+	private static function try_links( string $kind, array $languages, array $groups ): ?string {
+		try {
+			self::write_links( $kind, $languages, $groups );
+			$now = self::links( $kind, array_keys( $languages ) );
+			return $now['languages'] === $languages && $now['groups'] === $groups ? null : 'Polylang did not store them as asked.';
+		} catch ( \Throwable $e ) {
+			return wp_specialchars_decode( $e->getMessage(), ENT_QUOTES );
+		}
+	}
+
+	/**
+	 * Polylang's save_translations() takes unnamed members out one by one, but only those of the groups its named members
+	 * are in, and pll_set_*_language() rewrites the group an object carries, also when it is not a member. So everyone who
+	 * changes place leaves first, then languages are set, then groups are saved.
+	 */
+	private static function write_links( string $kind, array $languages, array $groups ): void {
+		$model    = PLL()->model->$kind;
+		$taxonomy = $model->get_tax_translations();
+		$now      = self::links( $kind, array_keys( $languages ) );
+		$changed  = array_filter( array_keys( $languages ), static fn( $id ) => $now['languages'][ $id ] !== $languages[ $id ] || $now['groups'][ $id ] !== $groups[ $id ] );
+		$row_of   = static fn( int $id ): int => (int) ( $model->get_object_term( $id, $taxonomy )->term_id ?? 0 );
+		$rows     = $during = $save = $shared = $heirs = $stay = $own = [];
+		foreach ( $changed as $id ) {
+			$rows[ $id ] = $row_of( $id );
+			// Polylang links an object only in its own language. A group can name one that has none, or another.
+			$during[ $id ] = array_search( $id, $groups[ $id ], true ) ?: $languages[ $id ];
+			if ( in_array( $id, $groups[ $id ], true ) ) {
+				$save[ wp_json_encode( $groups[ $id ] ) ] = $groups[ $id ];
+			}
+		}
+
+		// A group keeps the row most of its members are in already, with whatever other plugins store there.
+		foreach ( $save as $key => $group ) {
+			foreach ( $group as $lang => $id ) {
+				if ( $now['languages'][ $id ] === $lang && ( $now['groups'][ $id ][ $lang ] ?? 0 ) === $id ) {
+					$shared[ $key ][ $rows[ $id ] ][] = $id;
+				}
+			}
+		}
+		foreach ( $shared as $candidates ) {
+			uasort( $candidates, static fn( $a, $b ) => count( $b ) <=> count( $a ) );
+			foreach ( $candidates as $row => $members ) {
+				if ( ! in_array( $row, $heirs, true ) ) {
+					$heirs[] = $row;
+					$stay    = array_merge( $stay, $members );
+					break;
+				}
+			}
+		}
+
+		foreach ( array_diff( $changed, $stay ) as $id ) {
+			if ( ! $now['groups'][ $id ] || in_array( $id, $now['groups'][ $id ], true ) ) {
+				$model->delete_translation( $id );
+			} else {
+				wp_set_object_terms( $id, [], $taxonomy ); // The group does not name it, so it stays as it is.
+			}
+		}
+		foreach ( $during as $id => $lang ) {
+			if ( null !== $lang && $lang !== $now['languages'][ $id ] ) {
+				$model->set_language( $id, $lang );
+			}
+		}
+		foreach ( $save as $group ) {
+			// Polylang keeps the row of the first one.
+			uasort( $group, static fn( $a, $b ) => in_array( $b, $stay, true ) <=> in_array( $a, $stay, true ) );
+			$model->save_translations( reset( $group ), $group );
+		}
+		foreach ( $changed as $id ) {
+			$carries = $groups[ $id ] && ! in_array( $id, $groups[ $id ], true ); // A group that does not name it.
+			if ( $carries || ( ! $groups[ $id ] && null === $languages[ $id ] ) ) {
+				$own[] = $row_of( $id );
+				$row   = $carries ? $row_of( reset( $groups[ $id ] ) ) : 0;
+				wp_set_object_terms( $id, $row ? [ $row ] : [], $taxonomy );
+			} elseif ( 'term' === $kind && ! $row_of( $id ) ) {
+				$model->save_translations( $id ); // Polylang gives every term a group, one of its own when nothing is linked.
+			}
+			if ( ( $during[ $id ] ?? $now['languages'][ $id ] ) !== $languages[ $id ] ) {
+				$language = null === $languages[ $id ] ? [] : PLL()->model->languages->get( $languages[ $id ] )->get_tax_prop( $model->get_tax_language(), 'term_id' );
+				wp_set_object_terms( $id, $language, $model->get_tax_language() );
+			}
+		}
+
+		// Rows nobody is left in: they may still name an object that is gone.
+		foreach ( array_unique( array_filter( array_merge( $rows, $own ) ) ) as $row ) {
+			if ( ! array_filter( get_objects_in_term( $row, $taxonomy ), static fn( $id ) => self::exists( $kind, (int) $id ) ) ) {
+				wp_delete_term( $row, $taxonomy );
+			}
+		}
+		PLL()->model->clean_languages_cache(); // It holds each language's front page, which is a translation of the other.
+	}
+
 	private static function exists( string $kind, int $id ): bool {
 		return $id > 0 && ( 'term' === $kind ? get_term( $id ) instanceof WP_Term : get_post( $id ) instanceof WP_Post );
 	}

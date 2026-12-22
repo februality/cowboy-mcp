@@ -12,6 +12,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/create.php';
 require_once __DIR__ . '/create-term.php';
+require_once __DIR__ . '/links.php';
 
 $cowboy_mcp_i18n_ro = [
     'readOnlyHint'    => true,
@@ -19,6 +20,7 @@ $cowboy_mcp_i18n_ro = [
     'idempotentHint'  => true,
     'openWorldHint'   => false,
 ];
+$cowboy_mcp_i18n_links = [ 'readOnlyHint' => false ] + $cowboy_mcp_i18n_ro;
 
 return [
     'tools'    => [
@@ -79,6 +81,26 @@ return [
                 'idempotentHint'  => false,
                 'openWorldHint'   => false,
             ]
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_set_language',
+            '[Multilingual] Set the language of existing posts, pages or terms: for content that has none or the wrong one. Only the language changes: content, categories, parent and links to translations stay as they are. The categories and tags of a post that are still in another language are listed in terms_in_other_language. Refused when one of its translations is in that language already: unlink one of them first with wp_i18n_link_translations. One bad ID refuses the whole call. The result shows languages and translation groups before and after, and what follows from the change in next_steps (a new address, for example). Undoable with wp_undo_change.',
+            [
+                'object_type' => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
+                'ids'         => [ 'type' => 'array', 'description' => 'Post IDs or term IDs, at most 50. Terms: all of one taxonomy.', 'items' => [ 'type' => 'integer' ], 'minItems' => 1, 'maxItems' => 50, 'required' => true ],
+                'language'    => [ 'type' => 'string', 'description' => 'Language slug, from wp_i18n_list_languages', 'required' => true ],
+            ],
+            [ 'title' => 'Set Language' ] + $cowboy_mcp_i18n_links
+        ),
+        Cowboy_MCP_Tools::tool(
+            'wp_i18n_link_translations',
+            '[Multilingual] Link existing posts, pages or terms as translations of each other, or take some out of their translation group. Nothing is copied and no content changes. translations is the complete new group: name every version that belongs together, also those that are linked already. Members of their old groups that you leave out stay linked with each other, but no longer with these. Each ID must already be in the language it is named under (see wp_i18n_set_language), and all must be of one post type or taxonomy. unlink takes IDs out of their group; the rest of the group stays linked. The result shows every group before and after, and in next_steps what the next save of a linked post or term would copy or move. Undoable with wp_undo_change.',
+            [
+                'object_type'  => [ 'type' => 'string', 'description' => 'post (any post type, pages too) or term', 'enum' => [ 'post', 'term' ], 'required' => true ],
+                'translations' => [ 'type' => 'object', 'description' => 'Language slug => ID, at least two, for example {"en": 12, "de": 34}', 'additionalProperties' => [ 'type' => 'integer' ] ],
+                'unlink'       => [ 'type' => 'array', 'description' => 'IDs to take out of their translation group, at most 50. Terms: all of one taxonomy.', 'items' => [ 'type' => 'integer' ], 'minItems' => 1, 'maxItems' => 50 ],
+            ],
+            [ 'title' => 'Link Translations' ] + $cowboy_mcp_i18n_links
         ),
     ],
 
@@ -197,5 +219,9 @@ return [
         },
 
         'wp_i18n_create_translation' => 'cowboy_mcp_i18n_create',
+
+        'wp_i18n_set_language' => static fn( array $args ) => cowboy_mcp_i18n_change_links( 'wp_i18n_set_language', $args ),
+
+        'wp_i18n_link_translations' => static fn( array $args ) => cowboy_mcp_i18n_change_links( 'wp_i18n_link_translations', $args ),
     ],
 ];

@@ -190,6 +190,8 @@ class Cowboy_MCP_Rollback {
 		'wp_redirects_delete' => [ 'type' => 'redirect_row', 'action' => 'delete', 'id_arg' => 'redirect_id' ],
 
 		'wp_i18n_create_translation' => [ 'action' => 'create', 'result_id' => 'id', 'i18n_kind' => true ], // type resolved below
+		'wp_i18n_set_language'       => [ 'type' => 'i18n_links', 'action' => 'update' ], // the handler reports it: links_changed()
+		'wp_i18n_link_translations'  => [ 'type' => 'i18n_links', 'action' => 'update' ],
 	];
 
 	/**
@@ -379,6 +381,15 @@ class Cowboy_MCP_Rollback {
 				return $handle;
 			}
 
+			if ( $strategy['type'] === 'i18n_links' ) {
+				$handle = [
+					'tool' => $tool, 'type' => 'i18n_links', 'action' => 'update',
+					'object_id' => '', 'object_label' => null, 'before' => null, 'rows' => [], 'reason' => null,
+				];
+				self::$pending = $handle;
+				return $handle;
+			}
+
 			$object_id = self::extract_id( $tool, $strategy, $args );
 			$before    = null;
 			$siblings  = [];
@@ -435,6 +446,27 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
+	/**
+	 * Handler-assisted capture (wp_i18n_set_language, wp_i18n_link_translations): languages and groups before and after,
+	 * read while the handler holds its lock. A call that changed nothing reports nothing and gets no journal row.
+	 *
+	 * @param int[] $ids    Everyone the change touches, the object it is named after first.
+	 * @param array $before { languages, groups } as Cowboy_MCP_Polylang::links() returns them.
+	 * @param array $after  The same.
+	 */
+	public static function links_changed( string $kind, array $ids, array $before, array $after ): void {
+		if ( self::$pending !== null ) {
+			$who           = [ 'kind' => $kind, 'ids' => $ids ];
+			$more          = count( $ids ) - 3;
+			self::$pending = array_merge( self::$pending, [
+				'object_id'    => "{$kind}:{$ids[0]}",
+				'object_label' => "Languages and links of {$kind} #" . implode( ', #', array_slice( $ids, 0, 3 ) ) . ( $more > 0 ? " and {$more} more" : '' ),
+				'before'       => $who + $before,
+				'after'        => $who + $after,
+			] );
+		}
+	}
+
 	public static function discard( ?array $capture ): void {
 		self::$pending = null;
 		// A checkpoint id set by a handler that then failed must not be attributed
@@ -488,6 +520,18 @@ class Cowboy_MCP_Rollback {
 					'object_label' => $capture['object_label'],
 					'before_state' => [ 'rows' => $capture['rows'] ],
 					'after_hash'   => self::state_hash( [ 'values' => $news ] ),
+				] );
+			}
+
+			if ( $capture['type'] === 'i18n_links' ) {
+				return null === $capture['before'] ? null : self::insert_row( [
+					'tool'         => $capture['tool'],
+					'action'       => 'update',
+					'object_type'  => 'i18n_links',
+					'object_id'    => $capture['object_id'],
+					'object_label' => $capture['object_label'],
+					'before_state' => $capture['before'],
+					'after_hash'   => self::state_hash( $capture['after'] ),
 				] );
 			}
 
@@ -990,6 +1034,10 @@ class Cowboy_MCP_Rollback {
 
 	/** The live state to compare with a journal row: the object, and the translations the change also wrote to. */
 	private static function current_state( array $row ): ?array {
+		if ( 'i18n_links' === $row['object_type'] ) { // Its id names one object; the row holds them all.
+			$who = array_intersect_key( (array) $row['before_state'], [ 'kind' => 1, 'ids' => 1 ] );
+			return $who + Cowboy_MCP_Polylang::links( $who['kind'], $who['ids'] );
+		}
 		$state = self::snapshot( $row['object_type'], $row['object_id'] );
 		if ( isset( $row['before_state']['siblings'] ) ) {
 			$state['siblings'] = self::sibling_states( $row['object_type'], $row['object_id'], array_keys( $row['before_state']['siblings'] ) );
@@ -1102,6 +1150,9 @@ class Cowboy_MCP_Rollback {
 
 			case 'redirect_row':
 				return self::restore_redirect_row( (int) $id, $state );
+
+			case 'i18n_links':
+				return cowboy_mcp_i18n_locked( $state['kind'], $state['ids'], static fn() => cowboy_mcp_i18n_save_links( $state['kind'], $state ) );
 
 			case 'post':
 				$r = self::restore_post( (int) $id, $state, $translation );
@@ -2214,6 +2265,10 @@ class Cowboy_MCP_Rollback {
 			if ( null === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'redirection_items' ) ) ) ) {
 				return new WP_Error( 'undo_unsupported', "Redirection's rules table ({$wpdb->prefix}redirection_items) is missing, so nothing can be restored. Ask the owner to repair it in wp-admin › Tools › Redirection › Support (Plugin Status, \"Magic fix\"), then undo again." );
 			}
+		}
+
+		if ( 'i18n_links' === $type && ! Cowboy_MCP_Polylang::active() ) {
+			return new WP_Error( 'undo_unsupported', 'Polylang is not active; activate it, then undo again.' );
 		}
 
 		// ── Conflict check: has the object changed since this edit? ──

@@ -157,29 +157,46 @@ function cowboy_mcp_i18n_translation( string $kind, int $id, string $lang ): int
     return $object instanceof WP_Term || $object instanceof WP_Post ? $other : 0;
 }
 
+/** These objects and everyone linked to them, in that order. @return int[] */
+function cowboy_mcp_i18n_with_members( string $kind, array $ids ): array {
+    do {
+        $count = count( $ids );
+        $ids   = array_values( array_unique( array_merge( $ids, ...array_map( 'array_values', array_values( Cowboy_MCP_Polylang::links( $kind, $ids )['groups'] ) ) ) ) );
+    } while ( count( $ids ) > $count );
+    return $ids;
+}
+
 /**
  * What saving an object as it is now would move to another parent. Polylang gives the translations of a term the same
  * parents on every save, and those of a post while the owner syncs the page parent; it also puts a saved post under the
  * translation of its parent. These are its own conditions.
  *
+ * @param array $links Languages and groups to go by instead of the present ones, as Cowboy_MCP_Polylang::links() returns them.
  * @return string[] One phrase per object that would move, the saved one included.
  */
-function cowboy_mcp_i18n_moves( string $kind, int $id ): array {
+function cowboy_mcp_i18n_moves( string $kind, int $id, array $links = [] ): array {
     $get       = static fn( int $id ) => 'term' === $kind ? get_term( $id ) : get_post( $id );
     $parent_of = static fn( $object ) => 'term' === $kind ? $object->parent : $object->post_parent;
-    $in_lang   = static fn( int $parent, string $lang ) => (int) ( Cowboy_MCP_Polylang::group( $kind, $parent )[ $lang ] ?? 0 );
+    $lang_of   = static fn( int $id ) => array_key_exists( $id, $links['languages'] ?? [] ) ? $links['languages'][ $id ] : Cowboy_MCP_Polylang::language( $kind, $id );
+    $group_of  = static function ( int $id ) use ( $kind, $links, $lang_of ): array {
+        if ( ! isset( $links['groups'][ $id ] ) ) {
+            return Cowboy_MCP_Polylang::group( $kind, $id );
+        }
+        return $links['groups'][ $id ] + ( null === $lang_of( $id ) ? [] : [ $lang_of( $id ) => $id ] );
+    };
+    $in_lang   = static fn( int $parent, string $lang ) => (int) ( $group_of( $parent )[ $lang ] ?? 0 );
     $saved     = $get( $id );
     if ( 'term' === $kind && ! is_taxonomy_hierarchical( $saved->taxonomy ) ) {
         return [];
     }
     $to   = [];
-    $own  = Cowboy_MCP_Polylang::language( $kind, $id );
+    $own  = $lang_of( $id );
     $here = $parent_of( $saved );
     if ( 'post' === $kind && $here && $own && Cowboy_MCP_Polylang::translates( 'post', (string) get_post_type( $here ) ) ) {
         $to[ $id ] = $here = $in_lang( $here, $own );
     }
     $synced = 'term' === $kind || in_array( 'post_parent', (array) PLL()->options['sync'], true );
-    foreach ( $synced ? array_diff( Cowboy_MCP_Polylang::group( $kind, $id ), [ $id ] ) : [] as $lang => $other ) {
+    foreach ( $synced ? array_diff( $group_of( $id ), [ $id ] ) : [] as $lang => $other ) {
         $parent = $here ? $in_lang( $here, $lang ) : 0;
         if ( $parent || ! $here ) { // Polylang leaves a translation alone where the parent has none.
             $to[ $other ] = $parent;
