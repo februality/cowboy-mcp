@@ -37,9 +37,10 @@ function cowboy_mcp_i18n_check_link( array $args ): array|WP_Error {
  * What a call would do, or why it is refused. `languages` and `groups` are in the form Cowboy_MCP_Polylang::links()
  * returns. `ids` are the ones the call names, then everyone linked to them. `strays` are leftover entries it clears
  * away (Cowboy_MCP_Polylang::strays()), `offline` what visitors lose (cowboy_mcp_i18n_offline()), `left_home` what they
- * see instead of a page that is taken away (cowboy_mcp_i18n_left_home()).
+ * see instead of a page that is taken away (cowboy_mcp_i18n_left_home()). `detached` are duplicates to unlink from an
+ * object that is on its own: duplicate => that object.
  *
- * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array, offline: string[], left_home: string[]}|WP_Error
+ * @return array{kind: string, ids: int[], before: array{languages: array, groups: array}, after: array{languages: array, groups: array}, strays: array, detached: array<int,int>, offline: string[], left_home: string[]}|WP_Error
  */
 function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error {
     $kind  = $args['object_type'];
@@ -53,7 +54,11 @@ function cowboy_mcp_i18n_links_plan( string $tool, array $args ): array|WP_Error
     }
     [ 'before' => $before, 'after' => $after ] = $plan;
     $plan['strays']  = 'wp_i18n_set_language' === $tool && $after === $before ? [] : Cowboy_MCP_Polylang::strays( $kind, $plan['ids'] );
-    $plan['offline'] = $plan['left_home'] = [];
+    $plan['offline'] = $plan['left_home'] = $plan['detached'] = [];
+    foreach ( 'wp_i18n_link_translations' === $tool ? $args['unlink'] ?? [] : [] as $id ) {
+        $plan['detached'][ (int) $id ] = $before['groups'][ (int) $id ] ? 0 : Cowboy_MCP_Polylang::attached_to( $kind, (int) $id );
+    }
+    $plan['detached'] = array_filter( $plan['detached'] );
     if ( 'post' === $kind ) {
         foreach ( $after['groups'] as $id => $group ) {
             $after['groups'][ $id ] = $group ?: array_filter( [ (string) $after['languages'][ $id ] => $id ], 'strlen', ARRAY_FILTER_USE_KEY );
@@ -286,6 +291,9 @@ function cowboy_mcp_i18n_links_steps( array $args, array $plan, bool $other_term
             $steps[] = "The translation group of {$kind} {$id} also named {$kind} {$other}, which is not attached to that group. " . ( in_array( $other, $after['groups'][ $id ], true ) ? 'This call links the two.' : 'That link worked one way at most, and is removed.' );
         }
     }
+    foreach ( $plan['detached'] as $id => $other ) {
+        $steps[] = "Until now, {$kind} {$id} was attached to the group of {$kind} {$other} without being named in it (a duplicate, probably). It is detached; it had no translations in that group, so there is nothing for undo to restore.";
+    }
     $addresses = $saves = [];
     $new   = false;
     foreach ( $ids as $id ) {
@@ -350,15 +358,22 @@ function cowboy_mcp_i18n_change_links( string $tool, array $args ): array|WP_Err
             return $plan;
         }
         $report = cowboy_mcp_i18n_links_report( $tool, $args, $plan );
+        foreach ( array_keys( $plan['detached'] ) as $id ) {
+            Cowboy_MCP_Polylang::leave( $plan['kind'], $id );
+        }
         if ( $plan['after'] === $plan['before'] && ! $plan['strays'] ) {
             return $report;
         }
-        Cowboy_MCP_Polylang::free_duplicates( $plan['kind'], $plan['ids'] );
-        $saved = cowboy_mcp_i18n_save_links( $plan['kind'], $plan['after'] );
+        // The detached ones are done, and not for the journal: undo would take away a group that shows only now.
+        $rest          = static fn( array $of ) => array_diff_key( $of, $plan['detached'] );
+        $ids           = array_values( array_diff( $plan['ids'], array_keys( $plan['detached'] ) ) );
+        [ $was, $now ] = [ array_map( $rest, $plan['before'] ), array_map( $rest, $plan['after'] ) ];
+        Cowboy_MCP_Polylang::free_duplicates( $plan['kind'], $ids );
+        $saved = cowboy_mcp_i18n_save_links( $plan['kind'], $now );
         if ( is_wp_error( $saved ) ) {
             return $saved;
         }
-        Cowboy_MCP_Rollback::links_changed( $plan['kind'], $plan['ids'], $plan['before'], $plan['after'] );
+        Cowboy_MCP_Rollback::links_changed( $plan['kind'], $ids, $was, $now );
         return $report;
     } );
 }

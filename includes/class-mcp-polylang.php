@@ -135,12 +135,12 @@ class Cowboy_MCP_Polylang {
 			if ( $member === $id || ! self::exists( $kind, $member ) || self::language( $kind, $member ) !== $member_lang ) {
 				continue;
 			}
+			self::own_group( $kind, $member );
 			$group = self::members( $kind, $member );
 			if ( ( $group[ $lang ] ?? $id ) !== $id ) {
 				continue;
 			}
 			$group[ $lang ] = $id;
-			self::own_group( $kind, $member );
 			'term' === $kind ? pll_save_term_translations( $group ) : pll_save_post_translations( $group );
 			break;
 		}
@@ -223,26 +223,43 @@ class Cowboy_MCP_Polylang {
 
 	/**
 	 * Detach duplicates from the groups of objects that are on their own. Otherwise the next link of such an object would
-	 * take them along. Not for an undo, where the group they were attached to can come back.
+	 * take them along. Not for an undo, where the group they were attached to can come back. Whoever is named in the group
+	 * is no duplicate, also when Polylang's list leaves out the language, and nor is one that Polylang shows in another
+	 * group.
 	 *
 	 * @param int[] $ids
 	 */
 	public static function free_duplicates( string $kind, array $ids ): void {
 		foreach ( $ids as $id ) {
 			if ( self::has_own_group( $kind, $id ) && ! self::links( $kind, [ $id ] )['groups'][ $id ] ) {
-				$attached = array_map( 'intval', (array) get_objects_in_term( self::row( $kind, $id ), PLL()->model->$kind->get_tax_translations() ) );
-				foreach ( array_diff( $attached, self::named( $kind, $id ) ) as $duplicate ) {
-					self::leave( $kind, $duplicate );
+				$row = self::row( $kind, $id );
+				foreach ( array_map( 'intval', (array) get_objects_in_term( $row, PLL()->model->$kind->get_tax_translations() ) ) as $other ) {
+					if ( self::row( $kind, $other ) === $row && self::attached_to( $kind, $other ) ) {
+						self::leave( $kind, $other );
+					}
 				}
 			}
 		}
 	}
 
-	/** Detach an object from a group that does not name it. The group stays as it is. */
-	private static function leave( string $kind, int $id ): void {
+	/** An object of the group this one is attached to without being named in it, in any language (a duplicate). 0 for all others. */
+	public static function attached_to( string $kind, int $id ): int {
+		if ( in_array( $id, array_map( 'intval', array_filter( PLL()->model->$kind->get_raw_translations( $id ), 'is_numeric' ) ), true ) ) {
+			return 0;
+		}
+		foreach ( self::named( $kind, $id ) as $member ) {
+			if ( self::exists( $kind, $member ) && self::row( $kind, $member ) === self::row( $kind, $id ) ) {
+				return $member;
+			}
+		}
+		return 0;
+	}
+
+	/** Detach an object from the group Polylang shows for it, which does not name it. That group stays as it is, and so does another one the object is in. */
+	public static function leave( string $kind, int $id ): void {
 		$model = PLL()->model->$kind;
-		wp_set_object_terms( $id, [], $model->get_tax_translations() );
-		if ( 'term' === $kind && self::exists( $kind, $id ) ) {
+		wp_remove_object_terms( $id, self::row( $kind, $id ), $model->get_tax_translations() );
+		if ( 'term' === $kind && self::exists( $kind, $id ) && ! self::row( $kind, $id ) ) {
 			$model->save_translations( $id ); // Polylang gives every term a group, one of its own when nothing is linked.
 		}
 	}

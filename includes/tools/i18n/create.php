@@ -134,8 +134,14 @@ function cowboy_mcp_i18n_check_source( string $kind, array $args ): array|WP_Err
         return new WP_Error( 'source_no_language', "{$what} {$id} has no language, so nothing can be linked to it as a translation. Set its language with wp_i18n_set_language first." );
     }
     $group = Cowboy_MCP_Polylang::members( $kind, $id );
-    if ( ( $group[ $own ] ?? $id ) !== $id ) {
-        return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$group[ $own ]} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (unlink: [{$id}]) first." );
+    $other = $group[ $own ] ?? $id;
+    if ( $other === $id ) {
+        // Next to a single one in the same language, Polylang shows neither as a translation of the other.
+        $of    = Cowboy_MCP_Polylang::attached_to( $kind, $id );
+        $other = $of && ( count( $group ) > 1 || Cowboy_MCP_Polylang::language( $kind, $of ) !== $own ) ? $of : $id;
+    }
+    if ( $other !== $id ) {
+        return new WP_Error( 'source_group_mismatch', "{$what} {$id} is attached to the translations of {$kind} {$other} but is not one of them (a duplicate, probably). Detach it with wp_i18n_link_translations (unlink: [{$id}]) first." );
     }
     if ( $own === $lang ) {
         return new WP_Error( 'same_language', "{$what} {$id} is already in \"{$lang}\"." );
