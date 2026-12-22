@@ -47,6 +47,9 @@ const COWBOY_MCP_SITEKIT_PERIODS = [ 'last-7-days' => 7, 'last-28-days' => 28, '
  */
 const COWBOY_MCP_SITEKIT_SEARCH_ROWS = 1000;
 
+/** The devices PageSpeed Insights can test as. */
+const COWBOY_MCP_SITEKIT_STRATEGIES = [ 'mobile', 'desktop' ];
+
 /** Module names as Google writes them. */
 const COWBOY_MCP_SITEKIT_NAMES = [ 'search-console' => 'Search Console', 'analytics-4' => 'Google Analytics', 'pagespeed-insights' => 'PageSpeed Insights' ];
 
@@ -777,4 +780,171 @@ function cowboy_mcp_sitekit_report_notes( array $a, array $result, int $found, i
 		$notes[] = 'Google based these numbers on a sample of the data, so they are estimates.';
 	}
 	return $notes;
+}
+
+/** PRE_DISPATCH for wp_sitekit_pagespeed; the handler runs it again. */
+function cowboy_mcp_sitekit_check_pagespeed( array $args ): array|WP_Error {
+	$args = cowboy_mcp_sitekit_check_page( $args );
+	if ( is_wp_error( $args ) ) {
+		return $args;
+	}
+	$args['_url']     ??= home_url( '/' );
+	$args['strategy'] ??= 'mobile';
+	if ( ! in_array( $args['strategy'], COWBOY_MCP_SITEKIT_STRATEGIES, true ) ) {
+		return new WP_Error( 'invalid_params', 'Unknown strategy. Allowed: ' . implode( ', ', COWBOY_MCP_SITEKIT_STRATEGIES ) . '.' );
+	}
+	return $args;
+}
+
+/**
+ * Real-visitor (Chrome UX Report) numbers from a PageSpeed `loadingExperience`, or null without any. Google
+ * answers for the whole site when it has too little for the page: `of` says which. Its CLS percentile is
+ * the score times 100.
+ */
+function cowboy_mcp_sitekit_field_data( array $experience ): ?array {
+	$field = [];
+	foreach ( [ 'lcp' => 'LARGEST_CONTENTFUL_PAINT_MS', 'inp' => 'INTERACTION_TO_NEXT_PAINT', 'cls' => 'CUMULATIVE_LAYOUT_SHIFT_SCORE' ] as $key => $name ) {
+		$metric = (array) ( $experience['metrics'][ $name ] ?? [] );
+		if ( ! $metric ) {
+			continue;
+		}
+		$value = $metric['percentile'] ?? null;
+		if ( is_numeric( $value ) ) {
+			$value = 'cls' === $key ? round( $value / 100, 2 ) : (int) $value;
+		} else {
+			$value = null;
+		}
+		$field[ $key ] = [ 'value' => $value, 'category' => (string) ( $metric['category'] ?? '' ) ];
+	}
+	// `origin_fallback` in Google's answer; Site Kit's Google client hands it on as `originFallback`.
+	$site = ! empty( $experience['originFallback'] ) || ! empty( $experience['origin_fallback'] );
+	return $field ? [ 'of' => $site ? 'site' : 'page' ] + $field : null;
+}
+
+/**
+ * The failed audits that come with a saving, largest first. Lighthouse 13's "insight" audits give the time
+ * per metric (`metricSavings`) and the bytes in `details.debugData`; older "opportunity" audits give
+ * `details.overallSavingsMs` and `overallSavingsBytes`.
+ */
+function cowboy_mcp_sitekit_opportunities( array $lighthouse ): array {
+	$found = [];
+	foreach ( (array) ( $lighthouse['categories']['performance']['auditRefs'] ?? [] ) as $ref ) {
+		$id    = (string) ( $ref['id'] ?? '' );
+		$audit = (array) ( $lighthouse['audits'][ $id ] ?? [] );
+		$score = $audit['score'] ?? null;
+		if ( ! is_numeric( $score ) || $score >= 0.9 ) { // 0.9 and up passes; no score is informative only.
+			continue;
+		}
+		$details = (array) ( $audit['details'] ?? [] );
+		$ms      = (float) ( $details['overallSavingsMs'] ?? 0 );
+		if ( $ms <= 0 ) {
+			$times = array_diff_key( (array) ( $audit['metricSavings'] ?? [] ), [ 'CLS' => 0 ] ); // CLS is not a time.
+			$ms    = $times ? (float) max( $times ) : 0;
+		}
+		$savings = array_filter( [
+			'savings_ms'    => (int) round( $ms ),
+			'savings_bytes' => (int) round( (float) ( $details['overallSavingsBytes'] ?? $details['debugData']['wastedBytes'] ?? 0 ) ),
+		], static fn( int $saving ): bool => $saving > 0 );
+		if ( $savings ) {
+			$found[] = [ 'id' => $id, 'title' => (string) ( $audit['title'] ?? $id ) ] + $savings;
+		}
+	}
+	usort( $found, static fn( array $x, array $y ): int => [ $y['savings_ms'] ?? 0, $y['savings_bytes'] ?? 0 ] <=> [ $x['savings_ms'] ?? 0, $x['savings_bytes'] ?? 0 ] );
+	return array_slice( $found, 0, 10 );
+}
+
+/**
+ * A PageSpeed Insights answer cut down to what can be acted on. Lab times are milliseconds and CLS a score;
+ * a metric Lighthouse could not measure is null. Callers check cowboy_mcp_sitekit_pagespeed_failure() first.
+ *
+ * @return array{score: int, field: ?array, lab: array, opportunities: array}
+ */
+function cowboy_mcp_sitekit_trim_pagespeed( array $raw ): array {
+	$lighthouse = (array) ( $raw['lighthouseResult'] ?? [] );
+	$lab        = [];
+	foreach ( [ 'fcp' => 'first-contentful-paint', 'lcp' => 'largest-contentful-paint', 'tbt' => 'total-blocking-time', 'cls' => 'cumulative-layout-shift', 'speed_index' => 'speed-index' ] as $key => $id ) {
+		$value = $lighthouse['audits'][ $id ]['numericValue'] ?? null;
+		if ( is_numeric( $value ) ) {
+			$lab[ $key ] = 'cls' === $key ? round( (float) $value, 3 ) : (int) round( (float) $value );
+		} else {
+			$lab[ $key ] = null;
+		}
+	}
+	return [
+		'score'         => (int) round( 100 * (float) ( $lighthouse['categories']['performance']['score'] ?? 0 ) ),
+		'field'         => cowboy_mcp_sitekit_field_data( (array) ( $raw['loadingExperience'] ?? [] ) ),
+		'lab'           => $lab,
+		'opportunities' => cowboy_mcp_sitekit_opportunities( $lighthouse ),
+	];
+}
+
+/** Why a Lighthouse run gave no usable result; null when it did. A failed run has no score, which is not 0. */
+function cowboy_mcp_sitekit_pagespeed_failure( array $lighthouse ): ?string {
+	$code = (string) ( $lighthouse['runtimeError']['code'] ?? '' );
+	if ( '' !== $code && 'NO_ERROR' !== $code ) {
+		return (string) ( $lighthouse['runtimeError']['message'] ?? $code );
+	}
+	if ( is_numeric( $lighthouse['categories']['performance']['score'] ?? null ) ) {
+		return null;
+	}
+	$reasons = array_merge( (array) ( $lighthouse['runWarnings'] ?? [] ), array_column( (array) ( $lighthouse['audits'] ?? [] ), 'errorMessage' ) );
+	return (string) ( reset( $reasons ) ?: 'Google sent no performance score' );
+}
+
+/** What to add to a failed run's message when Google may simply not be able to open the page. */
+function cowboy_mcp_sitekit_reach_hint( string $message ): string {
+	$local = Cowboy_MCP_Security::host_looks_local( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	if ( ! $local && ! preg_match( '/lighthouse|DOCUMENT_REQUEST|DNS_FAILURE|NO_FCP|NOT_HTML/i', $message ) ) {
+		return '';
+	}
+	return ( $local ? "This site's address looks local. " : '' ) . 'Google has to reach the page from outside, so a local, private or password-protected page cannot be tested.';
+}
+
+/** Whether two addresses are one page: encoding, a trailing slash and a fragment aside. */
+function cowboy_mcp_sitekit_same_page( string $one, string $other ): bool {
+	$plain = static fn( string $url ): string => untrailingslashit( rawurldecode( (string) preg_replace( '/#.*/s', '', $url ) ) );
+	return $plain( $one ) === $plain( $other );
+}
+
+/**
+ * One PageSpeed Insights run through Site Kit. A run usually takes 10 to 30 seconds. Site Kit sets no time
+ * limit on its request to Google and retries a server error up to three times, so only the web server's or
+ * the MCP client's own limit ends a slow one.
+ *
+ * @param array $a Arguments as cowboy_mcp_sitekit_check_pagespeed() returns them.
+ */
+function cowboy_mcp_sitekit_pagespeed( array $a ): array|WP_Error {
+	$data = cowboy_mcp_sitekit_get( 'pagespeed-insights', 'pagespeed', [ 'url' => $a['_url'], 'strategy' => $a['strategy'] ] );
+	if ( is_wp_error( $data ) ) {
+		$message = $data->get_error_message();
+		// A message naming Site Kit is about access or setup: Google never tried to open the page.
+		$hint = str_contains( $message, 'Site Kit' ) ? '' : cowboy_mcp_sitekit_reach_hint( $message );
+		return new WP_Error( 'sitekit_error', trim( "{$message} {$hint}" ) );
+	}
+	$lighthouse = (array) ( $data['lighthouseResult'] ?? [] );
+	$failure    = cowboy_mcp_sitekit_pagespeed_failure( $lighthouse );
+	if ( null !== $failure ) {
+		return new WP_Error( 'sitekit_error', trim( 'PageSpeed Insights could not test this page: ' . cowboy_mcp_sitekit_clean_message( $failure ) . ' ' . cowboy_mcp_sitekit_reach_hint( $failure ) ) );
+	}
+
+	$result = [ 'url' => $a['_url'], 'strategy' => $a['strategy'] ] + cowboy_mcp_sitekit_trim_pagespeed( $data );
+	$notes  = [];
+	$tested = (string) ( $lighthouse['finalDisplayedUrl'] ?? $lighthouse['finalUrl'] ?? '' );
+	if ( '' !== $tested && ! cowboy_mcp_sitekit_same_page( $tested, $a['_url'] ) ) {
+		$result['tested_url'] = Cowboy_MCP_Privacy::enabled() ? Cowboy_MCP_Privacy::mask_url_text( $tested ) : $tested;
+		$notes[]              = 'Google ended up on another address, for example after a redirect: these numbers are for tested_url, not for url.';
+	}
+	$warnings = array_filter( (array) ( $lighthouse['runWarnings'] ?? [] ), 'is_string' );
+	if ( $warnings ) {
+		$result['warnings'] = array_map( 'cowboy_mcp_sitekit_clean_message', array_slice( array_values( $warnings ), 0, 3 ) );
+	}
+	if ( null === $result['field'] ) {
+		$notes[] = 'Google has no real-visitor data for this page or site, so there are only lab numbers, from one simulated visit.';
+	} elseif ( 'site' === $result['field']['of'] ) {
+		$notes[] = 'Google has too little real-visitor data for this page, so the field numbers are for the whole site.';
+	}
+	if ( $notes ) {
+		$result['note'] = implode( ' ', $notes );
+	}
+	return $result;
 }

@@ -54,6 +54,16 @@ return [
 			],
 			[ 'title' => 'Analytics Report' ] + $cowboy_mcp_sitekit_ro
 		),
+		Cowboy_MCP_Tools::tool(
+			'wp_sitekit_pagespeed',
+			"[Site Kit] Run one PageSpeed Insights test of a page of this site (default: the home page), through the Site Kit plugin. It takes 10 to 30 seconds. score is 0 to 100 (90 and up is good). lab is one simulated visit: fcp, lcp, tbt and speed_index in milliseconds, cls a score without a unit. field is what real Chrome visitors got over the last 28 days, at the 75th percentile: lcp and inp in milliseconds, cls a score without a unit, each with category FAST, AVERAGE or SLOW; field.of says whether these are the page's numbers or the whole site's, and field is null when Google has none. opportunities are up to 10 failed checks with a saving, largest first: savings_ms is Google's estimate for the load measure it helps most, savings_bytes what could be cut; estimates, which do not add up. Google has to reach the page from outside, so a local or password-protected site cannot be tested. Read-only. If it fails for lack of access, wp_sitekit_status says what to do.",
+			[
+				'url'      => [ 'type' => 'string', 'description' => 'The page: a full address on this site (default: the home page)' ],
+				'post_id'  => [ 'type' => 'integer', 'description' => 'A published post or page (instead of url)' ],
+				'strategy' => [ 'type' => 'string', 'description' => 'Device to test as (default mobile)', 'enum' => COWBOY_MCP_SITEKIT_STRATEGIES ],
+			],
+			[ 'title' => 'PageSpeed Test' ] + $cowboy_mcp_sitekit_ro
+		),
 	],
 
 	'handlers' => [
@@ -115,6 +125,10 @@ return [
 		'wp_sitekit_analytics_report' => static function ( array $args ): array|WP_Error {
 			$args = cowboy_mcp_sitekit_check_report( $args ); // Also run by PRE_DISPATCH; repeated for direct callers.
 			return is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_report( $args );
+		},
+		'wp_sitekit_pagespeed' => static function ( array $args ): array|WP_Error {
+			$args = cowboy_mcp_sitekit_check_pagespeed( $args ); // Also run by PRE_DISPATCH; repeated for direct callers.
+			return is_wp_error( $args ) ? $args : cowboy_mcp_sitekit_pagespeed( $args );
 		},
 	],
 ];
