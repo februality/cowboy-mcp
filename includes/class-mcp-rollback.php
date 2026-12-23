@@ -2539,6 +2539,17 @@ class Cowboy_MCP_Rollback {
 			$note = Cowboy_MCP_Polylang::$strings_warning;
 		}
 
+		$i18n = $row['before_state']['_volatile']['i18n'] ?? [];
+		if ( isset( $i18n['lang'] ) && ! array_diff_key( (array) $pre_undo, [ 'siblings' => 1 ] ) ) { // It was re-created.
+			[ $missing, $why ] = Cowboy_MCP_Polylang::not_put_back( 'term' === $type ? 'term' : 'post', (int) ( 'term' === $type ? substr( (string) strrchr( $id, ':' ), 1 ) : $id ), $i18n );
+			if ( $missing ) {
+				$note = trim( $note . ' ' . $why );
+				if ( null !== $verification['verified'] ) {
+					$verification = [ 'verified' => false, 'differences' => array_merge( $verification['differences'], $missing ) ];
+				}
+			}
+		}
+
 		if ( $verification['verified'] === false ) {
 			$note = trim( ( $note ? $note . ' ' : '' ) . 'Verification: the live state still differs from the captured before-state in '
 				. implode( ', ', $verification['differences'] ) . '. Inspect the object before relying on this undo.' );

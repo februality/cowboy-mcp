@@ -190,6 +190,34 @@ class Cowboy_MCP_Polylang {
 	}
 
 	/**
+	 * What relink() could not give a re-created object back: its language, or a link to a translation that still exists.
+	 * Translations its group has got since are no difference.
+	 *
+	 * @param array $i18n As for relink(), with a language.
+	 * @return array{0: string[], 1: string} "language" and "translations", as far as they apply, and what is wrong, as a sentence.
+	 */
+	public static function not_put_back( string $kind, int $id, array $i18n ): array {
+		$lang    = $i18n['lang'];
+		$now     = self::language( $kind, $id );
+		$others  = array_diff( array_map( 'intval', $i18n['translations'] ?? [] ), [ $id ], self::members( $kind, $id ) );
+		$missing = array_filter( $others, static fn( $member ) => self::exists( $kind, $member ) );
+		$says    = [];
+		if ( self::active() && $now !== $lang ) {
+			$says['language'] = ( null === $now ? 'has no language now' : "is in \"{$now}\" now" ) . ", not \"{$lang}\" as before";
+		}
+		if ( self::active() && $missing ) {
+			$says['translations'] = "is not linked to {$kind} " . implode( ", {$kind} ", $missing ) . ' as before';
+			$newer                = $now === $lang ? array_filter( array_map( static fn( $member ) => self::members( $kind, $member )[ $lang ] ?? 0, $missing ) ) : [];
+			if ( $newer ) {
+				$newer                 = reset( $newer );
+				$object                = cowboy_mcp_i18n_member( $kind, $newer );
+				$says['translations'] .= ': "' . ( $object['title'] ?? $object['name'] ?? '' ) . "\" ({$kind} {$newer}) is the \"{$lang}\" translation there now";
+			}
+		}
+		return [ array_keys( $says ), "The restored {$kind} {$id} " . implode( ', and ', $says ) . '.' ];
+	}
+
+	/**
 	 * Each object's language, and its group as stored: language => id, sorted, and empty for an object on its own. Left
 	 * out are members that no longer exist and those that are not attached to this group: Polylang before 3.8 leaves such
 	 * entries behind. An object can carry the group of others that does not name it (a duplicate). With fewer than two
