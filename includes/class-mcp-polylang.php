@@ -439,6 +439,9 @@ class Cowboy_MCP_Polylang {
 		foreach ( array_diff( $changed, $stay ) as $id ) {
 			if ( self::has_own_group( $kind, $id ) ) {
 				$model->delete_translation( $id );
+				if ( 'term' === $kind ) {
+					wp_delete_term( self::row( $kind, $id ), $taxonomy ); // The new group it just gave the term. Polylang 3.7 would leave it behind when the language changes.
+				}
 			} else {
 				wp_set_object_terms( $id, [], $taxonomy ); // The group does not name it, so it stays as it is.
 			}
