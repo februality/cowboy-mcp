@@ -97,7 +97,7 @@ function cowboy_mcp_i18n_has_data( int $id, string $key ): bool {
 function cowboy_mcp_i18n_is_data_field( WP_Post $source, string $key ): bool {
     if ( 'tribe_events' === $source->post_type ) {
         return isset( COWBOY_MCP_I18N_EVENT_FIELDS[ $key ] ) || '_EventOccurrencesCount' === $key // Pro's count for a repeating event.
-            || in_array( $key, Tribe__Events__Main::instance()->metaTags, true );
+            || ( class_exists( 'Tribe__Events__Main' ) && in_array( $key, Tribe__Events__Main::instance()->metaTags, true ) );
     }
     $product = 'product' === $source->post_type && function_exists( 'wc_get_product' ) ? wc_get_product( $source->ID ) : null;
     return $product && ( isset( COWBOY_MCP_I18N_PRODUCT_OWNER_FIELDS[ $key ] )
@@ -148,7 +148,7 @@ function cowboy_mcp_i18n_missing_data( WP_Post $source, int $new ): array {
 function cowboy_mcp_i18n_event_owner_data( int $source, int $new, bool $dates ): array {
     $owner = [];
     $code  = (string) get_post_meta( $source, '_EventCurrencyCode', true );
-    if ( '' !== $code && tribe_get_option( 'defaultCurrencyCode', 'USD' ) !== $code && ! cowboy_mcp_i18n_has_data( $new, '_EventCurrencyCode' ) ) {
+    if ( '' !== $code && function_exists( 'tribe_get_option' ) && tribe_get_option( 'defaultCurrencyCode', 'USD' ) !== $code && ! cowboy_mcp_i18n_has_data( $new, '_EventCurrencyCode' ) ) {
         $owner[] = COWBOY_MCP_I18N_EVENT_OWNER_FIELDS['_EventCurrencyCode'];
     }
     $link = cowboy_mcp_i18n_has_data( $source, '_EventShowMapLink' );
