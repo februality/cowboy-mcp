@@ -254,7 +254,7 @@ return [
                 'required'   => [ 'id', 'settings' ],
             ] ],
             'elements' => [ 'type' => 'array', 'description' => 'The whole new layout: Elementor element objects with id, elType, widgetType (widgets), settings, elements. Elements left out are deleted.', 'items' => [ 'type' => 'object' ] ],
-            'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit new raw HTML, custom code or script-capable values (e.g. the HTML widget, custom CSS). Default false; they run on the front end and can introduce stored XSS. Not needed for what the page already has.', 'default' => false ],
+            'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit new raw HTML, custom code or script-capable values (e.g. the HTML widget, custom CSS). Default false; they run on the front end and can introduce stored XSS. Not needed for what the page already has; before WordPress 6.7 it is, for changing a text that already contains a script or an iframe.', 'default' => false ],
         ], [
             'title'           => 'Update Elementor Page',
             'readOnlyHint'    => false,

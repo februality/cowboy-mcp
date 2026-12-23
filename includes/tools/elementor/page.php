@@ -717,11 +717,11 @@ function cowboy_mcp_elementor_editor_open( int $post_id ): bool {
 }
 
 /**
- * A stored layout without the ids Elementor makes up for new interactions, which are others every time. Numbers become
- * text: older versions store them so for a user without unfiltered_html.
+ * A stored layout without the ids Elementor makes up for new interactions, which are others every time. Numbers, true,
+ * false and null become text: for a user without unfiltered_html, Elementor up to 3.29 stores false as "" and true as "1".
  */
 function cowboy_mcp_elementor_comparable( array $elements ): array {
-    $text = static fn( $value ) => is_int( $value ) || is_float( $value ) ? (string) $value : $value;
+    $text = static fn( $value ) => is_scalar( $value ) || null === $value ? (string) $value : $value;
     return array_map( static fn( $el ) => [ 'interactions' => map_deep( cowboy_mcp_elementor_interactions( $el ), $text ), 'elements' => cowboy_mcp_elementor_comparable( $el['elements'] ?? [] ) ] + map_deep( array_diff_key( $el, [ 'elements' => 1 ] ), $text ), $elements );
 }
 
