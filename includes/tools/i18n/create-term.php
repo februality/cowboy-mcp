@@ -328,13 +328,14 @@ function cowboy_mcp_i18n_reset_term_filters( string $taxonomy, string $lang, int
 /** What is left to do, in plain sentences. */
 function cowboy_mcp_i18n_term_next_steps( WP_Term $source, WP_Term $new, array $copied ): array {
     $steps = [];
+    $edit  = Cowboy_MCP_Tools::tool_permitted( 'wp_update_term' );
     $moves = cowboy_mcp_i18n_moves( 'term', $new->term_id );
     if ( $moves ) {
-        $steps[] = 'Polylang gives translations the same parent: saving this term as it is (wp_update_term, or in wp-admin) would move ' . implode( ', ', $moves ) . '.';
+        $steps[] = 'Polylang gives translations the same parent: saving this term as it is (' . ( $edit ? 'wp_update_term, or ' : '' ) . 'in wp-admin) would move ' . implode( ', ', $moves ) . '.';
     }
     if ( in_array( 'description', $copied['fields'], true ) ) {
-        $steps[] = 'Still in the language of the source: description. Translate it with wp_update_term.'
-            . ( wp_strip_all_tags( $source->description ) !== $source->description ? ' wp_update_term stores plain text, so the markup in it is lost that way.' : '' );
+        $steps[] = 'Still in the language of the source: description. Translate it' . ( $edit ? ' with wp_update_term.' : '.' )
+            . ( $edit && wp_strip_all_tags( $source->description ) !== $source->description ? ' wp_update_term stores plain text, so the markup in it is lost that way.' : '' );
     }
     return $steps;
 }

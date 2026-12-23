@@ -25,6 +25,15 @@ const COWBOY_MCP_I18N_BUILDER_META = [
     'siteorigin'     => [ 'panels_data' ],
 ];
 
+/** Taxonomy => the tool that sets its terms on a post, and its argument. They all replace the whole list. */
+const COWBOY_MCP_I18N_TERM_TOOLS = [
+    'category'         => [ 'wp_update_post', 'categories, by id' ],
+    'post_tag'         => [ 'wp_update_post', 'tags, by slug' ],
+    'tribe_events_cat' => [ 'wp_events_update', 'categories, by id' ],
+    'product_cat'      => [ 'wp_woo_update_product', 'categories, by id' ],
+    'product_tag'      => [ 'wp_woo_update_product', 'tags, by id' ],
+];
+
 /** Builder => its name, and the tool that changes a page's layout. */
 const COWBOY_MCP_I18N_BUILDERS = [
     'elementor'      => [ 'Elementor', 'wp_elementor_update_page' ],
@@ -300,11 +309,10 @@ function cowboy_mcp_i18n_builder( int $id ): ?string {
  * The terms a translation gets, and those that have no translation. A translated taxonomy left empty gets its default
  * term in that language: WordPress would add the one in the source's language.
  *
- * @return array{0: array<string,int[]>, 1: array[], 2: string[]} Taxonomy => term ids; [ taxonomy, id, name ] each; the
- *         taxonomies where the default term stands in for terms of the source.
+ * @return array{0: array<string,int[]>, 1: array[]} Taxonomy => term ids; [ taxonomy, id, name ] each.
  */
 function cowboy_mcp_i18n_terms_for( WP_Post $source, string $lang ): array {
-    $set = $untranslated = $stand_in = [];
+    $set = $untranslated = [];
     foreach ( array_diff( get_object_taxonomies( $source->post_type ), Cowboy_MCP_Polylang::TAXONOMIES ) as $taxonomy ) {
         $terms = wp_get_object_terms( $source->ID, $taxonomy, [ 'lang' => '' ] );
         $terms = is_wp_error( $terms ) ? [] : $terms;
@@ -324,12 +332,9 @@ function cowboy_mcp_i18n_terms_for( WP_Post $source, string $lang ): array {
         if ( ! $set[ $taxonomy ] && is_taxonomy_hierarchical( $taxonomy ) && ( $terms || 'category' !== $taxonomy || 'post' === $source->post_type ) ) {
             $default          = (int) get_option( 'category' === $taxonomy ? 'default_category' : "default_term_{$taxonomy}" );
             $set[ $taxonomy ] = array_filter( [ $default ? (int) pll_get_term( $default, $lang ) : 0 ] );
-            if ( $terms && $set[ $taxonomy ] ) {
-                $stand_in[] = $taxonomy;
-            }
         }
     }
-    return [ $set, $untranslated, $stand_in ];
+    return [ $set, $untranslated ];
 }
 
 /**
@@ -855,6 +860,54 @@ function cowboy_mcp_i18n_term_row_left( int $id ): bool {
     return null !== $wpdb->get_var( $wpdb->prepare( "SELECT term_id FROM {$wpdb->terms} WHERE term_id = %d", $id ) );
 }
 
+/** " with <tool>", or nothing when this connection may not use it. */
+function cowboy_mcp_i18n_with( string $tool, string $how = '' ): string {
+    return Cowboy_MCP_Tools::tool_permitted( $tool ) ? " with {$tool}{$how}" : '';
+}
+
+/**
+ * How to add the terms that have no translation yet. The tools replace the whole list, so the agent has to know which of
+ * the terms on the translation to keep: all, except a default term WordPress or WooCommerce put there because none of the
+ * source's terms was translated.
+ *
+ * @param array[] $untranslated [ taxonomy, id, name ] each.
+ */
+function cowboy_mcp_i18n_terms_step( WP_Post $source, int $new, array $untranslated ): string {
+    $drafts = Cowboy_MCP_Drafts::active();
+    $ways   = $owner = $stand_in = [];
+    foreach ( array_count_values( array_column( $untranslated, 'taxonomy' ) ) as $taxonomy => $missing ) {
+        [ $tool, $argument ] = COWBOY_MCP_I18N_TERM_TOOLS[ $taxonomy ] ?? [ '', '' ];
+        $by_tool             = ! $drafts && $tool && Cowboy_MCP_Tools::tool_permitted( $tool );
+        if ( $by_tool ) {
+            $ways[] = "{$taxonomy} with {$tool} ({$argument})";
+        } else {
+            $owner[] = $taxonomy;
+        }
+        if ( count( wp_get_object_terms( $source->ID, $taxonomy, [ 'lang' => '' ] ) ) === $missing ) {
+            foreach ( wp_get_object_terms( $new, $taxonomy, [ 'lang' => '' ] ) as $term ) {
+                $stand_in[ (int) $by_tool ][] = "\"{$term->name}\" (id {$term->term_id})";
+            }
+        }
+    }
+    $names = array_map( static fn( $list ) => implode( ' and ', $list ) . ', which only stands in for them', $stand_in );
+    $step  = 'The terms in untranslated_terms have no translation in this language and were left off. '
+        . ( $drafts ? 'The owner has to translate them' : 'Translate each with wp_i18n_create_translation (object_type term)' );
+    if ( $ways ) {
+        $step .= ', then set them on this translation: ' . implode( ', ', $ways ) . '. Each list replaces the old one, so name the terms the translation already has too'
+            . ( isset( $names[1] ) ? ", but not {$names[1]}" : '' );
+    }
+    if ( $owner ) {
+        $step .= ( $drafts ? ' and add them to this translation' : '. The owner has to add the terms of ' . implode( ', ', $owner ) . ' to this translation in wp-admin' )
+            . ( isset( $names[0] ) ? " and take out {$names[0]}" : '' );
+    }
+    if ( $stand_in && in_array( COWBOY_MCP_I18N_SYNC_WORDS['taxonomies'], cowboy_mcp_i18n_synced(), true ) ) {
+        $step .= $drafts
+            ? '. Until then, Polylang can add the stand-in to the source as well when the owner saves the translation'
+            : '. Until then, an edit of the translation can add the stand-in to the source as well, so do this first';
+    }
+    return $step . '.';
+}
+
 /** What is left to do, in plain sentences. */
 function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, array $copied, array $open ): array {
     $steps  = [];
@@ -863,43 +916,33 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     if ( $moves ) {
         $steps[] = 'Polylang gives translations the same parent on this site: saving this translation as it is (' . ( $drafts ? '' : 'with a tool, or ' ) . 'in wp-admin) would move ' . implode( ', ', $moves ) . '.';
     }
+    if ( $open['untranslated_terms'] ) { // Before the steps that edit the translation: see the stand-in.
+        $steps[] = cowboy_mcp_i18n_terms_step( $source, $new, $open['untranslated_terms'] );
+    }
     $builder = COWBOY_MCP_I18N_BUILDERS[ $copied['builder'] ?? '' ] ?? null;
     $text    = array_values( array_diff( array_intersect( $copied['fields'], [ 'title', 'content', 'excerpt' ] ), $builder ? [ 'content' ] : [] ) );
     if ( $text ) {
-        $steps[] = 'Still in the language of the source: ' . implode( ', ', $text ) . '. Translate with wp_update_post' . ( in_array( 'content', $text, true ) ? ' (or wp_edit_blocks for single blocks).' : '.' );
+        $steps[] = 'Still in the language of the source: ' . implode( ', ', $text ) . '. Translate them' . cowboy_mcp_i18n_with( 'wp_update_post' )
+            . ( in_array( 'content', $text, true ) && Cowboy_MCP_Tools::tool_permitted( 'wp_edit_blocks' ) ? ' (wp_edit_blocks changes single blocks)' : '' ) . '.';
     }
     if ( $builder ) {
         [ $name, $tool ] = $builder;
-        $steps[]         = "The {$name} layout is a copy, still in the language of the source." . ( Cowboy_MCP_Tools::tool_permitted( $tool ) ? " Translate it with {$tool}." : '' );
+        $steps[]         = "The {$name} layout is a copy, still in the language of the source. Translate it" . cowboy_mcp_i18n_with( $tool ) . '.';
     }
     if ( array_intersect( $copied['seo'], [ 'title', 'description', 'focus_keyword', 'og_title', 'og_description', 'twitter_title', 'twitter_description' ] ) ) {
-        $steps[] = 'SEO texts were copied as they are. Translate them with wp_seo_update_meta.';
-    }
-    if ( $open['untranslated_terms'] ) {
-        $taxonomies = array_unique( array_column( $open['untranslated_terms'], 'taxonomy' ) );
-        $others     = array_diff( $taxonomies, [ 'category', 'post_tag' ] ); // wp_update_post sets only those two.
-        $steps[]    = 'The terms in untranslated_terms have no translation in this language and were left off.' . ( $drafts
-            ? ' The owner has to translate them.'
-            : ' Translate each with wp_i18n_create_translation (object_type term).'
-                . ( $others !== $taxonomies ? ' Then set them on this translation with wp_update_post (categories by id, tags by slug). It replaces the whole list, so name the ones the translation already has too.' : '' )
-                . ( $others ? ' The owner has to add the terms of ' . implode( ', ', $others ) . ' to this translation in wp-admin.' : '' ) );
+        $steps[] = 'SEO texts were copied as they are. Translate them' . cowboy_mcp_i18n_with( 'wp_seo_update_meta' ) . '.';
     }
     if ( isset( $open['untranslated_patterns'] ) ) {
-        $steps[] = 'The synced patterns in untranslated_patterns have no published translation, so the page shows them in their own language. ' . ( $drafts ? 'The owner has to translate the patterns.' : 'Translate each with this tool (source_id is the pattern), and once that is published point the page at it with wp_edit_blocks.' );
+        $steps[] = 'The synced patterns in untranslated_patterns have no published translation, so the page shows them in their own language. ' . ( $drafts ? 'The owner has to translate the patterns.' : 'Translate each with this tool (source_id is the pattern), and once that is published point the page at it' . cowboy_mcp_i18n_with( 'wp_edit_blocks' ) . '.' );
     }
     if ( isset( $open['patterns_to_replace'] ) ) {
-        $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id with wp_edit_blocks.';
+        $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id' . cowboy_mcp_i18n_with( 'wp_edit_blocks' ) . '.';
     }
     if ( isset( $open['hidden_fields_left_out'] ) ) {
         $when    = 'publish' === ( $args['status'] ?? 'draft' ) ? 'The translation is already live: the owner should check them now' : 'The owner should check them before the translation is published';
         $steps[] = "The hidden custom fields in hidden_fields_left_out were not copied. {$when}: a plugin may use one to restrict who can see the page.";
     }
-    $stand_in = cowboy_mcp_i18n_terms_for( $source, $args['language'] )[2];
-    $synced   = cowboy_mcp_i18n_synced();
-    if ( $stand_in ) {
-        $steps[] = 'No term of the source has a translation in ' . implode( ', ', $stand_in ) . ', so the translation has the default term there.'
-            . ( in_array( COWBOY_MCP_I18N_SYNC_WORDS['taxonomies'], $synced, true ) ? ( $drafts ? ' When the owner saves the translation, Polylang adds the default term to the source as well.' : ' Editing the translation adds the default term to the source as well.' ) : '' );
-    }
+    $synced = cowboy_mcp_i18n_synced();
     if ( $synced ) {
         $steps[] = 'Polylang keeps these the same in all translations: ' . implode( ', ', $synced ) . '. ' . ( $drafts
             ? 'Your edits of this translation stay in it. When the owner saves it in wp-admin, Polylang copies its values to the source and its other translations, published ones too, so change these only when they should change everywhere.'
@@ -913,7 +956,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     }
     $steps = array_merge( $steps, cowboy_mcp_i18n_create_waiting( $source, $args ) );
     if ( 'publish' !== ( $args['status'] ?? 'draft' ) ) {
-        $steps[] = 'Let the owner review it before it is published' . ( $drafts ? '.' : ' with wp_update_post (status publish).' );
+        $steps[] = 'Let the owner review it before it is published' . ( $drafts ? '' : cowboy_mcp_i18n_with( 'wp_update_post', ' (status publish)' ) ) . '.';
     }
     return $steps;
 }
