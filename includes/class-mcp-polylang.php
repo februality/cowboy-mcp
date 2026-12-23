@@ -24,6 +24,12 @@ class Cowboy_MCP_Polylang {
 		return function_exists( 'pll_insert_post' ) && isset( PLL()->model );
 	}
 
+	/** The languages of the site for agents, { plugin, default, languages }; null when it has none. */
+	public static function site(): ?array {
+		$languages = self::active() ? pll_languages_list() : [];
+		return $languages ? [ 'plugin' => 'Polylang', 'default' => (string) pll_default_language(), 'languages' => $languages ] : null;
+	}
+
 	/** Whether the owner switched on any of Polylang's synchronization settings. */
 	public static function sync_enabled(): bool {
 		return self::active() && ! empty( PLL()->options['sync'] );

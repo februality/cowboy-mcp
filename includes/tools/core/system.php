@@ -172,7 +172,8 @@ return [
     ],
     'handlers' => [
         'wp_site_info' => function ( array $a = [] ): array {
-            $theme = wp_get_theme();
+            $theme     = wp_get_theme();
+            $languages = Cowboy_MCP_Polylang::site();
 
             return [
                 'name'               => get_bloginfo( 'name' ),
@@ -186,6 +187,7 @@ return [
                 'permalink_structure'=> get_option( 'permalink_structure' ),
                 'timezone'           => wp_timezone_string(),
                 'language'           => get_locale(),
+            ] + ( $languages ? [ 'multilingual' => $languages ] : [] ) + [
                 'active_theme'       => [
                     'name'    => $theme->get( 'Name' ),
                     'slug'    => $theme->get_stylesheet(),

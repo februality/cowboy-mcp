@@ -149,7 +149,7 @@ return [
             'openWorldHint'   => false,
         ] ),
 
-        Cowboy_MCP_Tools::tool( 'wp_set_menu_items', '[Menus] Replace a menu\'s entire item list with the supplied nested tree. This DELETES all existing items and re-creates them, so menu-item IDs change. Read the current tree with wp_list_menu_items, modify it, and send the whole tree back. Each item: title, type (custom|post_type|taxonomy), url (custom only), object + object_id (post_type/taxonomy), target, classes[], description, attr_title, xfn, children[].', [
+        Cowboy_MCP_Tools::tool( 'wp_set_menu_items', '[Menus] Replace a menu\'s entire item list with the supplied nested tree. This DELETES all existing items and re-creates them, so menu-item IDs change and what plugins store on the items (icons, visibility rules, the settings of Polylang\'s language switcher) is dropped; undo brings it back. Read the current tree with wp_list_menu_items, modify it, and send the whole tree back. Each item: title, type (custom|post_type|taxonomy), url (custom only), object + object_id (post_type/taxonomy), target, classes[], description, attr_title, xfn, children[].', [
             'menu_id' => [ 'type' => 'integer', 'description' => 'Menu ID', 'required' => true ],
             'items'   => [ 'type' => 'array',   'description' => 'Nested menu item tree', 'required' => true, 'items' => [ 'type' => 'object' ] ],
         ], [

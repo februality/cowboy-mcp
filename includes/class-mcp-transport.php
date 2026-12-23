@@ -449,6 +449,11 @@ class Cowboy_MCP_Transport {
             . "\n"
             . "Always confirm destructive actions with the user before executing them.";
 
+        $languages_line = self::languages_line();
+        if ( $languages_line ) {
+            $text .= "\n\n" . $languages_line;
+        }
+
         $scope_line = Cowboy_MCP_Security::scope_description();
         if ( $scope_line ) {
             $text .= "\n\n" . $scope_line;
@@ -469,6 +474,20 @@ class Cowboy_MCP_Transport {
         }
 
         return $text;
+    }
+
+    /** On a multilingual site: its languages, and which of the tools this connection has to use for them. */
+    private static function languages_line(): string {
+        $site = Cowboy_MCP_Polylang::site();
+        if ( ! $site ) {
+            return '';
+        }
+        $uses = array_filter( [
+            'wp_i18n_untranslated'       => 'find missing translations with wp_i18n_untranslated',
+            'wp_i18n_create_translation' => 'create translations with wp_i18n_create_translation (not wp_create_post)',
+            'wp_i18n_set_language'       => 'correct a language with wp_i18n_set_language',
+        ], [ 'Cowboy_MCP_Tools', 'tool_permitted' ], ARRAY_FILTER_USE_KEY );
+        return "Multilingual site ({$site['plugin']}: " . implode( ', ', $site['languages'] ) . "; default {$site['default']})" . ( $uses ? ': ' . implode( ', ', $uses ) : '' ) . '.';
     }
 
     /* ── JSON-RPC error helper ────────────────────────────── */

@@ -876,7 +876,13 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
         $steps[] = 'SEO texts were copied as they are. Translate them with wp_seo_update_meta.';
     }
     if ( $open['untranslated_terms'] ) {
-        $steps[] = 'The terms in untranslated_terms have no translation in this language and were left off.';
+        $taxonomies = array_unique( array_column( $open['untranslated_terms'], 'taxonomy' ) );
+        $others     = array_diff( $taxonomies, [ 'category', 'post_tag' ] ); // wp_update_post sets only those two.
+        $steps[]    = 'The terms in untranslated_terms have no translation in this language and were left off.' . ( $drafts
+            ? ' The owner has to translate them.'
+            : ' Translate each with wp_i18n_create_translation (object_type term).'
+                . ( $others !== $taxonomies ? ' Then set them on this translation with wp_update_post (categories by id, tags by slug). It replaces the whole list, so name the ones the translation already has too.' : '' )
+                . ( $others ? ' The owner has to add the terms of ' . implode( ', ', $others ) . ' to this translation in wp-admin.' : '' ) );
     }
     if ( isset( $open['untranslated_patterns'] ) ) {
         $steps[] = 'The synced patterns in untranslated_patterns have no published translation, so the page shows them in their own language. ' . ( $drafts ? 'The owner has to translate the patterns.' : 'Translate each with this tool (source_id is the pattern), and once that is published point the page at it with wp_edit_blocks.' );
@@ -907,7 +913,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     }
     $steps = array_merge( $steps, cowboy_mcp_i18n_create_waiting( $source, $args ) );
     if ( 'publish' !== ( $args['status'] ?? 'draft' ) ) {
-        $steps[] = 'Let the owner review it before it is published.';
+        $steps[] = 'Let the owner review it before it is published' . ( $drafts ? '.' : ' with wp_update_post (status publish).' );
     }
     return $steps;
 }
