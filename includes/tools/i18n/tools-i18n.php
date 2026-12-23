@@ -12,6 +12,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/create.php';
 require_once __DIR__ . '/create-term.php';
+require_once __DIR__ . '/create-data.php';
 require_once __DIR__ . '/links.php';
 require_once __DIR__ . '/strings.php';
 

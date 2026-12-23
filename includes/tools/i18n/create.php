@@ -473,7 +473,7 @@ function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
         return new WP_Error( 'not_found', "Post {$args['source_id']} not found." );
     }
     $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
-    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ) );
+    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ), cowboy_mcp_i18n_data_preview( $source ) );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
@@ -919,6 +919,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     if ( $open['untranslated_terms'] ) { // Before the steps that edit the translation: see the stand-in.
         $steps[] = cowboy_mcp_i18n_terms_step( $source, $new, $open['untranslated_terms'] );
     }
+    $steps   = array_merge( $steps, cowboy_mcp_i18n_data_steps( $source, $new, $args['language'] ) );
     $builder = COWBOY_MCP_I18N_BUILDERS[ $copied['builder'] ?? '' ] ?? null;
     $text    = array_values( array_diff( array_intersect( $copied['fields'], [ 'title', 'content', 'excerpt' ] ), $builder ? [ 'content' ] : [] ) );
     if ( $text ) {
@@ -939,8 +940,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
         $steps[] = 'Your content uses synced patterns that have a translation: change each pattern in patterns_to_replace to its use_id' . cowboy_mcp_i18n_with( 'wp_edit_blocks' ) . '.';
     }
     if ( isset( $open['hidden_fields_left_out'] ) ) {
-        $when    = 'publish' === ( $args['status'] ?? 'draft' ) ? 'The translation is already live: the owner should check them now' : 'The owner should check them before the translation is published';
-        $steps[] = "The hidden custom fields in hidden_fields_left_out were not copied. {$when}: a plugin may use one to restrict who can see the page.";
+        $steps[] = cowboy_mcp_i18n_hidden_step( $source, $open['hidden_fields_left_out'], 'publish' === ( $args['status'] ?? 'draft' ) );
     }
     $synced = cowboy_mcp_i18n_synced();
     if ( $synced ) {
