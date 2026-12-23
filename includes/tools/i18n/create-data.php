@@ -25,7 +25,13 @@ const COWBOY_MCP_I18N_EVENT_FIELDS = [
     '_EventShowMap'          => 'show_map',
 ];
 
-/** The same for a product: wp_woo_update_product and wp_woo_get_product. */
+/** Fields of an event that no tool of ours sets, in plain words. */
+const COWBOY_MCP_I18N_EVENT_OWNER_FIELDS = [
+    '_EventCurrencyCode' => 'currency code',
+    '_EventShowMapLink'  => 'map link',
+];
+
+/** The same as the first table, for a product: wp_woo_update_product and wp_woo_get_product. */
 const COWBOY_MCP_I18N_PRODUCT_FIELDS = [
     '_regular_price'         => 'regular_price',
     '_sale_price'            => 'sale_price',
@@ -44,22 +50,28 @@ const COWBOY_MCP_I18N_PRODUCT_FIELDS = [
 
 /** Fields of a product that no tool of ours can set on an existing one, in plain words. */
 const COWBOY_MCP_I18N_PRODUCT_OWNER_FIELDS = [
-    '_sale_price_dates_from' => 'sale price and its dates',
-    '_sale_price_dates_to'   => 'sale price and its dates',
-    '_product_attributes'    => 'attributes',
-    '_children'              => 'grouped products',
-    '_product_url'           => 'product URL',
-    '_button_text'           => 'button text',
-    '_downloadable_files'    => 'files to download',
-    '_download_limit'        => 'download limit',
-    '_download_expiry'       => 'download expiry',
-    '_stock_status'          => 'stock status',
-    '_backorders'            => 'backorders',
-    '_low_stock_amount'      => 'low stock threshold',
-    '_sold_individually'     => 'sold individually',
-    '_upsell_ids'            => 'upsells',
-    '_crosssell_ids'         => 'cross-sells',
-    '_purchase_note'         => 'purchase note',
+    '_sale_price_dates_from'     => 'sale price and its dates',
+    '_sale_price_dates_to'       => 'sale price and its dates',
+    '_product_attributes'        => 'attributes',
+    '_default_attributes'        => 'default variation',
+    '_children'                  => 'grouped products',
+    '_product_url'               => 'product URL',
+    '_button_text'               => 'button text',
+    '_downloadable_files'        => 'files to download',
+    '_download_limit'            => 'download limit',
+    '_download_expiry'           => 'download expiry',
+    '_stock_status'              => 'stock status',
+    '_backorders'                => 'backorders',
+    '_low_stock_amount'          => 'low stock threshold',
+    '_sold_individually'         => 'sold individually',
+    '_upsell_ids'                => 'upsells',
+    '_crosssell_ids'             => 'cross-sells',
+    '_purchase_note'             => 'purchase note',
+    '_wc_video_gallery'          => 'video gallery',
+    '_customs_commodity_code'    => 'customs data',
+    '_customs_country_of_origin' => 'customs data',
+    '_customs_description'       => 'customs data',
+    '_cogs_total_value'          => 'cost of goods',
 ];
 
 /** Values that say no more than an empty field does. */
@@ -69,7 +81,7 @@ const COWBOY_MCP_I18N_DATA_DEFAULTS = [ '_tax_status' => 'taxable', '_stock_stat
 const COWBOY_MCP_I18N_DATA_ZERO = [ '_regular_price', '_sale_price', '_price', '_stock', '_low_stock_amount', '_EventCost' ];
 
 function cowboy_mcp_i18n_has_data( int $id, string $key ): bool {
-    $value = $id ? get_post_meta( $id, $key, true ) : '';
+    $value = get_post_meta( $id, $key, true );
     if ( ! is_scalar( $value ) ) {
         return ! empty( $value );
     }
@@ -78,10 +90,14 @@ function cowboy_mcp_i18n_has_data( int $id, string $key ): bool {
         && ( '0' !== $value || in_array( $key, COWBOY_MCP_I18N_DATA_ZERO, true ) );
 }
 
-/** Whether this hidden field is one of The Events Calendar's or WooCommerce's own. */
+/**
+ * Whether this hidden field is one of The Events Calendar's or WooCommerce's own: by their lists, not by how the name
+ * begins, because another plugin may keep who can see the event in a field such as _EventMembersOnly.
+ */
 function cowboy_mcp_i18n_is_data_field( WP_Post $source, string $key ): bool {
     if ( 'tribe_events' === $source->post_type ) {
-        return str_starts_with( $key, '_Event' ) || isset( COWBOY_MCP_I18N_EVENT_FIELDS[ $key ] );
+        return isset( COWBOY_MCP_I18N_EVENT_FIELDS[ $key ] ) || '_EventOccurrencesCount' === $key // Pro's count for a repeating event.
+            || in_array( $key, Tribe__Events__Main::instance()->metaTags, true );
     }
     $product = 'product' === $source->post_type && function_exists( 'wc_get_product' ) ? wc_get_product( $source->ID ) : null;
     return $product && ( isset( COWBOY_MCP_I18N_PRODUCT_OWNER_FIELDS[ $key ] )
@@ -89,12 +105,12 @@ function cowboy_mcp_i18n_is_data_field( WP_Post $source, string $key ): bool {
 }
 
 /**
- * What the source has and the translation lacks. Without $new: what may be missing, for the preview.
+ * What the source has and the translation lacks.
  *
  * @return array{main: bool, send: array<string,string>, owner: string[]} Whether the dates or the price are missing; field
  *         => argument for the tools; the rest in plain words.
  */
-function cowboy_mcp_i18n_missing_data( WP_Post $source, int $new = 0 ): array {
+function cowboy_mcp_i18n_missing_data( WP_Post $source, int $new ): array {
     $lacks = static fn( $key ) => cowboy_mcp_i18n_has_data( $source->ID, $key ) && ! cowboy_mcp_i18n_has_data( $new, $key );
     if ( 'tribe_events' === $source->post_type ) {
         $send = array_filter( COWBOY_MCP_I18N_EVENT_FIELDS, $lacks, ARRAY_FILTER_USE_KEY );
@@ -105,7 +121,7 @@ function cowboy_mcp_i18n_missing_data( WP_Post $source, int $new = 0 ): array {
             unset( $send['_EventShowMap'] );
             $send += cowboy_mcp_i18n_has_data( $source->ID, '_EventShowMap' ) ? [] : [ '_EventShowMap' => COWBOY_MCP_I18N_EVENT_FIELDS['_EventShowMap'] ];
         }
-        return [ 'main' => isset( $send['_EventStartDate'] ), 'send' => $send, 'owner' => [] ];
+        return [ 'main' => isset( $send['_EventStartDate'] ), 'send' => $send, 'owner' => cowboy_mcp_i18n_event_owner_data( $source->ID, $new, isset( $send['_EventStartDate'] ) ) ];
     }
     if ( 'product' !== $source->post_type || ! function_exists( 'wc_get_product' ) ) {
         return [ 'main' => false, 'send' => [], 'owner' => [] ];
@@ -121,21 +137,48 @@ function cowboy_mcp_i18n_missing_data( WP_Post $source, int $new = 0 ): array {
         unset( $send['_sale_price'] ); // Without its dates the sale would never end.
     }
     $product = wc_get_product( $source->ID );
-    $copy    = $new ? wc_get_product( $new ) : null;
+    $copy    = wc_get_product( $new );
     if ( $product && $product->is_type( 'variable' ) && $product->get_children() && ! ( $copy && $copy->get_children() ) ) {
         $owner = [ '_product_attributes' => $owner['_product_attributes'] ?? '', 'variations' => 'variations with their prices' ] + $owner;
     }
     return [ 'main' => $lacks( '_price' ), 'send' => $send, 'owner' => array_values( array_unique( array_filter( $owner ) ) ) ];
 }
 
-/** The ids of a venue or organizer in the language of the translation, when one of them has a translation. Else ''. */
-function cowboy_mcp_i18n_linked_ids( WP_Post $source, string $key, string $lang ): string {
-    $ids = array_values( array_filter( array_map( 'intval', (array) get_post_meta( $source->ID, $key ) ) ) );
-    $to  = array_map( static fn( $id ) => cowboy_mcp_i18n_translation( 'post', $id, $lang ) ?: $id, $ids );
-    if ( $to === $ids ) {
-        return '';
+/** What only the owner can set on an event. $dates: whether its dates are still missing. @return string[] */
+function cowboy_mcp_i18n_event_owner_data( int $source, int $new, bool $dates ): array {
+    $owner = [];
+    $code  = (string) get_post_meta( $source, '_EventCurrencyCode', true );
+    if ( '' !== $code && tribe_get_option( 'defaultCurrencyCode', 'USD' ) !== $code && ! cowboy_mcp_i18n_has_data( $new, '_EventCurrencyCode' ) ) {
+        $owner[] = COWBOY_MCP_I18N_EVENT_OWNER_FIELDS['_EventCurrencyCode'];
     }
-    return '_EventVenueID' === $key ? (string) $to[0] : '[' . implode( ', ', $to ) . ']';
+    $link = cowboy_mcp_i18n_has_data( $source, '_EventShowMapLink' );
+    $then = $dates || cowboy_mcp_i18n_has_data( $new, '_EventShowMapLink' ); // Switched on with the dates, like the map.
+    if ( $link !== $then && cowboy_mcp_i18n_has_data( $source, '_EventVenueID' ) ) {
+        $owner[] = COWBOY_MCP_I18N_EVENT_OWNER_FIELDS['_EventShowMapLink'] . ( $link ? '' : ' (off)' );
+    }
+    return $owner;
+}
+
+/**
+ * The venue or the organizers for the translation: in its language where that one is published, else the source's. A draft
+ * or a private one would show on the public event.
+ *
+ * @return array{0: string, 1: string[]} The ids, '' when they are the source's; translations that wait to be published.
+ */
+function cowboy_mcp_i18n_linked( WP_Post $source, string $key, string $lang ): array {
+    $ids     = array_values( array_filter( array_map( 'intval', (array) get_post_meta( $source->ID, $key ) ) ) );
+    $to      = $ids;
+    $waiting = [];
+    foreach ( $ids as $n => $id ) {
+        $translation = cowboy_mcp_i18n_translation( 'post', $id, $lang );
+        $status      = $translation ? get_post_status( $translation ) : '';
+        if ( 'publish' === $status ) {
+            $to[ $n ] = $translation;
+        } elseif ( in_array( $status, [ 'draft', 'pending', 'future', 'private' ], true ) ) {
+            $waiting[] = "translation {$translation} of " . ( '_EventVenueID' === $key ? 'venue' : 'organizer' ) . " {$id}";
+        }
+    }
+    return [ $to === $ids ? '' : ( '_EventVenueID' === $key ? (string) $to[0] : '[' . implode( ', ', $to ) . ']' ), $waiting ];
 }
 
 /** The step about the dates of an event or the price of a product, and what else is missing. None when nothing is. */
@@ -147,36 +190,33 @@ function cowboy_mcp_i18n_data_steps( WP_Post $source, int $new, string $lang ): 
     $event           = 'tribe_events' === $source->post_type;
     [ $read, $edit ] = $event ? [ 'wp_events_get', 'wp_events_update' ] : [ 'wp_woo_get_product', 'wp_woo_update_product' ];
     $step            = $main ? 'The translation has no ' . ( $event ? 'dates' : 'price' ) . ' yet' : 'The translation lacks some data of the source';
-    if ( $send && ( Cowboy_MCP_Drafts::active() || ! Cowboy_MCP_Tools::tool_permitted( $edit ) ) ) {
-        $words = array_map( static fn( $argument ) => str_replace( '_', ' ', (string) preg_replace( [ '/ \(.*/', '/_ids?$/', '/^(start|end)_date$|^timezone$/' ], [ '', '', 'dates' ], $argument ) ), $send );
+    $waiting         = [];
+    foreach ( array_intersect( [ '_EventVenueID', '_EventOrganizerID' ], array_keys( $send ) ) as $key ) {
+        [ $ids, $wait ] = cowboy_mcp_i18n_linked( $source, $key, $lang );
+        $waiting        = array_merge( $waiting, $wait );
+        if ( $ids ) {
+            $send[ $key ] = strtok( $send[ $key ], ' ' ) . " {$ids}";
+        }
+    }
+    if ( $send && ! ( Cowboy_MCP_Tools::tool_permitted( $read ) && Cowboy_MCP_Tools::tool_permitted( $edit ) ) ) {
+        $words = array_map( static fn( $argument ) => str_replace( '_', ' ', (string) preg_replace( [ '/ .*/', '/_ids?$/', '/^(start|end)_date$|^timezone$/' ], [ '', '', 'dates' ], $argument ) ), $send );
         $owner = array_values( array_unique( [ ...array_values( $words ), ...$owner ] ) );
         $send  = [];
     }
     if ( $send ) {
-        $see = Cowboy_MCP_Tools::tool_permitted( $read );
-        foreach ( $send as $key => $argument ) {
-            $ids = in_array( $key, [ '_EventVenueID', '_EventOrganizerID' ], true ) ? cowboy_mcp_i18n_linked_ids( $source, $key, $lang ) : '';
-            if ( $ids || ! $see ) {
-                $send[ $key ] = strtok( $argument, ' ' ) . ( $ids ? " {$ids}" : '' );
-            }
-        }
         $step .= ( $main && $event ? ', and The Events Calendar refuses an update without them' : '' )
-            . ". Send in one call with {$edit}, as " . ( $see ? "{$read} shows them for the source" : 'on the source' ) . ': ' . implode( ', ', $send ) . '.'
-            . ( ! $event && cowboy_mcp_i18n_has_data( $source->ID, '_sku' ) ? ' Leave out the SKU: WooCommerce accepts each only once.' : '' )
-            . ( isset( $send['_stock'] ) ? ' Each translation counts its own stock.' : '' );
-    } else {
-        $step .= '.';
+            . ". Send in one call with {$edit}, as {$read} shows them for the source: " . implode( ', ', $send );
     }
-    return [ $step . ( $owner ? ' The owner has to add in wp-admin: ' . implode( ', ', $owner ) . '.' : '' ) ];
-}
-
-/** The same for the preview, which cannot know what other plugins will copy. */
-function cowboy_mcp_i18n_data_preview( WP_Post $source ): array {
-    if ( ! array_filter( cowboy_mcp_i18n_missing_data( $source ) ) ) {
-        return [];
+    $step .= '.' . ( isset( $send['_stock'] ) ? ' Each translation counts its own stock.' : '' )
+        . ( $owner ? ' The owner has to set in wp-admin: ' . implode( ', ', $owner ) . '.' : '' );
+    $once  = $event ? [] : array_keys( array_filter( [ 'SKU' => '_sku', 'GTIN' => '_global_unique_id' ], static fn( $key ) => cowboy_mcp_i18n_has_data( $source->ID, $key ) ) );
+    if ( $once ) {
+        $step .= ' Leave out the ' . implode( ' and the ', $once ) . ': WooCommerce accepts each only once.';
     }
-    return [ ( 'tribe_events' === $source->post_type ? 'The Events Calendar keeps the dates of an event' : 'WooCommerce keeps the price and other data of a product' )
-        . ' in hidden custom fields, which may not be copied. The result says what the translation then lacks and how to add it.' ];
+    if ( $waiting ) {
+        $step .= ' Not published yet: ' . implode( ', ', $waiting ) . '. Switch the event to a translation once it is published.';
+    }
+    return [ $step ];
 }
 
 /** The step about hidden fields that were not copied. $hidden: their names. */

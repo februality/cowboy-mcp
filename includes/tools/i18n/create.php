@@ -473,7 +473,7 @@ function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
         return new WP_Error( 'not_found', "Post {$args['source_id']} not found." );
     }
     $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
-    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ), cowboy_mcp_i18n_data_preview( $source ) );
+    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ) );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
