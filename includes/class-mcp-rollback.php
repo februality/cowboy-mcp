@@ -1454,7 +1454,18 @@ class Cowboy_MCP_Rollback {
 				add_post_meta( $post_id, $k, wp_slash( maybe_unserialize( $v ) ) );
 			}
 		}
+		self::forget_product_fields( $post_id );
 		return true;
+	}
+
+	/**
+	 * WooCommerce keeps its own copy of a product's fields. Up to 9.3 it renews it when a field is updated, but not when
+	 * one is deleted or added, as an undo does. Does nothing to other posts.
+	 */
+	private static function forget_product_fields( int $post_id ): void {
+		if ( class_exists( 'WC_Cache_Helper' ) ) {
+			WC_Cache_Helper::invalidate_cache_group( 'object_' . $post_id );
+		}
 	}
 
 	/**
@@ -1684,6 +1695,7 @@ class Cowboy_MCP_Rollback {
 			wp_set_object_terms( $live_id, $state['terms'][ $tax ] ?? [], $tax );
 		}
 		clean_post_cache( $live_id );
+		self::forget_product_fields( $live_id );
 		// Meta and terms are restored either way: a re-created post has none yet.
 		return $written ? true : self::row_not_written( 'post', $post_id );
 	}
