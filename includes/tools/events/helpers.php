@@ -77,13 +77,13 @@ function cowboy_mcp_events_get_linked( int $id, string $type ): WP_Post|WP_Error
 /**
  * Timezone normalisation for fixed UTC offsets. A zero offset ("+00:00", "UTC+0",
  * what wp_timezone_string() returns on a default install) becomes "UTC"; any other
- * offset in TEC's "UTC+2" notation becomes a bare "+02:00" (TEC's ORM would map
- * "UTC+2" to a named zone with DST, e.g. Europe/Helsinki, so a July event's UTC
- * time would be an hour off). Storage goes through cowboy_mcp_events_fixed_tz().
- * Named zones are returned unchanged.
+ * offset in TEC's "UTC+2" notation, or WordPress's "UTC+5.5" and "UTC+5.75", becomes
+ * a bare "+02:00" (TEC's ORM would map "UTC+2" to a named zone with DST, e.g.
+ * Europe/Helsinki, so a July event's UTC time would be an hour off). Storage goes
+ * through cowboy_mcp_events_fixed_tz(). Named zones are returned unchanged.
  */
 function cowboy_mcp_events_tz_normalize( string $tz ): string {
-	$tz = trim( $tz );
+	$tz = preg_replace_callback( '/^(UTC[+-]\d{1,2})\.(5|75)$/i', static fn( $m ) => $m[1] . ( '5' === $m[2] ? ':30' : ':45' ), trim( $tz ) );
 	if ( ! preg_match( '/^(?:UTC)?([+-])(\d{1,2})(?::?(\d{2}))?$/i', $tz, $m ) || ( stripos( $tz, 'UTC' ) !== 0 && strlen( $m[2] ) !== 2 ) ) {
 		return $tz;
 	}
@@ -130,7 +130,7 @@ function cowboy_mcp_events_recurring_tz( string $tz ): string|WP_Error {
 }
 
 /**
- * Validate a timezone string (IANA, "UTC", "UTC+2", "UTC-5:30", "+02:00"); default
+ * Validate a timezone string (IANA, "UTC", "UTC+2", "UTC-5:30", "UTC+5.5", "+02:00"); default
  * site tz. Whole-hour offsets come back as Etc/GMT∓N (cowboy_mcp_events_fixed_tz()).
  */
 function cowboy_mcp_events_tz( ?string $tz ): string|WP_Error {
@@ -138,12 +138,12 @@ function cowboy_mcp_events_tz( ?string $tz ): string|WP_Error {
 	if ( $tz === '' ) {
 		return cowboy_mcp_events_fixed_tz( wp_timezone_string() );
 	}
-	$probe = $tz;
-	if ( preg_match( '/^UTC([+-])(\d{1,2})(?::?(\d{2}))?$/i', $tz, $m ) ) {
-		$probe = sprintf( '%s%02d:%02d', $m[1], (int) $m[2], (int) ( $m[3] ?? 0 ) );
-	}
 	try {
-		new DateTimeZone( $probe );
+		// PHP takes "+99:00" and "+05:99" as well; real offsets run from -12:00 to +14:00.
+		if ( preg_match( '/^([+-])(\d{2}):(\d{2})$/', $tz, $m ) && ( $m[3] > 59 || $m[2] * 60 + $m[3] > ( '+' === $m[1] ? 840 : 720 ) ) ) {
+			throw new Exception( 'no such offset' );
+		}
+		cowboy_mcp_events_tz_object( $tz );
 	} catch ( \Exception $e ) {
 		return new WP_Error( 'invalid_timezone', "Unknown timezone '{$tz}'. Use an IANA name like Europe/Berlin, or UTC+2." );
 	}
@@ -152,10 +152,7 @@ function cowboy_mcp_events_tz( ?string $tz ): string|WP_Error {
 
 /** DateTimeZone for a validated TEC timezone string. */
 function cowboy_mcp_events_tz_object( string $tz ): DateTimeZone {
-	if ( preg_match( '/^UTC([+-])(\d{1,2})(?::?(\d{2}))?$/i', $tz, $m ) ) {
-		return new DateTimeZone( sprintf( '%s%02d:%02d', $m[1], (int) $m[2], (int) ( $m[3] ?? 0 ) ) );
-	}
-	return new DateTimeZone( $tz );
+	return new DateTimeZone( cowboy_mcp_events_tz_normalize( $tz ) );
 }
 
 /**
