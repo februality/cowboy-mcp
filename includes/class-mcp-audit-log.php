@@ -275,12 +275,39 @@ class Cowboy_MCP_Audit_Log {
 			} elseif ( is_string( $value ) && str_starts_with( ltrim( $value ), '{' ) && is_array( json_decode( $value, true ) ) ) {
 				// An object sent as JSON text (some clients send `file` this way).
 				$value = (string) wp_json_encode( self::redact_sensitive( json_decode( $value, true ) ), JSON_UNESCAPED_SLASHES );
+			} elseif ( is_string( $value ) && is_serialized( $value ) && null !== ( $shown = self::redact_serialized( $value ) ) ) {
+				$value = $shown;
 			} elseif ( is_string( $value ) && class_exists( 'Cowboy_MCP_Security' ) ) {
 				// Scrub Bearer tokens / raw MCP keys that slip through as free-text values.
 				$value = Cowboy_MCP_Security::scrub_secrets( $value );
 			}
 		}
 		return $args;
+	}
+
+	/**
+	 * A serialized value (post meta, for example) as JSON text without its secrets. Null when it holds none or can't be
+	 * read. One with references is not read: it can contain itself. Nor is what is serialized more than ten times over.
+	 */
+	private static function redact_serialized( string $text ): ?string {
+		static $level = 0;
+		$data = $level > 9 || preg_match( '/[;{]r:\d+;/i', $text ) ? null : self::without_objects( @unserialize( trim( $text ), [ 'allowed_classes' => false ] ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+		++$level;
+		$shown = self::redact_sensitive( [ $data ] )[0]; // In a list, because it can be a string: a value serialized twice.
+		--$level;
+		if ( $shown === $data ) {
+			return null;
+		}
+		return is_string( $shown ) ? $shown : (string) wp_json_encode( $shown, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR );
+	}
+
+	/** Objects as arrays, at any depth. A private property is called "\0Class\0name". */
+	private static function without_objects( mixed $value ): mixed {
+		if ( is_object( $value ) ) {
+			$value = (array) $value;
+			$value = array_combine( preg_replace( '/^\0.*\0/s', '', array_keys( $value ) ), $value );
+		}
+		return is_array( $value ) ? array_map( [ __CLASS__, 'without_objects' ], $value ) : $value;
 	}
 
 	/** Whether an argument map names a secret setting (`{name: "smtp_password", value: …}`). */
