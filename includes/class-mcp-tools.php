@@ -490,8 +490,10 @@ class Cowboy_MCP_Tools {
         }
 
         // Oxygen Classic runs its elements from any text a page shows, so no tool may write one there.
+        $oxygen_known = [];
         if ( function_exists( 'cowboy_mcp_oxygen_guard_args' ) && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
-            $guard = cowboy_mcp_oxygen_guard_args( $name, $args );
+            $oxygen_known = cowboy_mcp_oxygen_known_in_posts( array_intersect_key( $args, (array) ( self::$tool_map[ $name ]['inputSchema']['properties'] ?? [] ) ) );
+            $guard        = cowboy_mcp_oxygen_guard_args( $name, $args, $oxygen_known );
             if ( is_wp_error( $guard ) ) {
                 $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
                 return self::tool_error_result( $name, $guard, $log_id );
@@ -572,7 +574,7 @@ class Cowboy_MCP_Tools {
         try {
             ++self::$handler_depth;
             try {
-                $run    = static fn() => function_exists( 'cowboy_mcp_oxygen_guarded' ) ? cowboy_mcp_oxygen_guarded( $name, $args, static fn() => call_user_func( $handler, $args ) ) : call_user_func( $handler, $args );
+                $run    = static fn() => function_exists( 'cowboy_mcp_oxygen_guarded' ) ? cowboy_mcp_oxygen_guarded( $name, $oxygen_known, static fn() => call_user_func( $handler, $args ) ) : call_user_func( $handler, $args );
                 $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( static fn() => Cowboy_MCP_Polylang::with_translated_terms( $run ) ) : $run();
             } finally {
                 --self::$handler_depth;

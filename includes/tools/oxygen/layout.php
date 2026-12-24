@@ -197,57 +197,98 @@ function cowboy_mcp_oxygen_known( mixed $old ): array {
 }
 
 /**
- * Whether "[" and a name can end up next to each other once WordPress has taken out what stands between: markup and
- * comments, other shortcodes, %xx, backslashes, control and invalid characters. WordPress does that in several places,
- * some only when a page is shown, so everything it may take out counts as gone. One pass over the text.
+ * Where a tag that starts at $i may end: at the first ">" (as wp_kses() reads it), or at the first one outside of quotes
+ * and inner tags (as strip_tags() does).
+ */
+function cowboy_mcp_oxygen_tag_ends( string $text, int $i ): array {
+    $first = strpos( $text, '>', $i );
+    $quote = '';
+    $depth = 0;
+    $len   = strlen( $text );
+    for ( $p = $i + 1; false !== $first && $p < $len; $p++ ) {
+        $p += '' === $quote ? strcspn( $text, '<>"\'', $p ) : strcspn( $text, $quote, $p );
+        $c  = $text[ $p ] ?? '';
+        if ( '<' === $c ) {
+            $depth++;
+        } elseif ( '>' === $c ) {
+            if ( 0 === $depth-- ) {
+                return array_unique( [ $first, $p ] );
+            }
+        } else {
+            $quote = '' === $quote ? $c : '';
+        }
+    }
+    return false === $first ? [] : [ $first ];
+}
+
+/**
+ * Whether "[" and a name can end up next to each other once WordPress has taken out what stands between: tags, comments
+ * and scripts with what they hold, other shortcodes, %xx, backslashes, control and invalid characters. WordPress does that
+ * in several places, some only when a page is shown, so everything it may take out counts as gone.
  */
 function cowboy_mcp_oxygen_can_become( string $text, string $name ): bool {
     $want = '[' . $name;
-    $end  = strlen( $want );
+    $stop = 2 * strlen( $want );
     $len  = strlen( $text );
-    $at   = []; // Letters matched so far => true, for every way to read the text up to here.
-    $tag  = []; // The same, for readings inside <…>, […] and a run of %xx: any later end may be the end.
-    $code = [];
-    $pct  = [];
+    $at   = []; // Every way to read the text up to here: twice the letters matched so far, plus 1 inside a run of %xx.
+    $ends = []; // Position => readings that go on behind it, where a tag or shortcode may end.
+    $code = []; // Shortcode name => readings that go on behind its closing tag.
+    $long = []; // Readings that go on behind any later ">": from a comment or a script.
+    $gaps = 0;
     for ( $i = 0; $i < $len; $i++ ) {
-        if ( ! $at && ! $pct ) {
+        if ( ! $at ) {
             $i += strcspn( $text, '[>]', $i );
             if ( $i >= $len ) {
                 break;
             }
         }
         $c    = $text[ $i ];
-        $next = '[' === $c ? [ 1 => true ] : [];
-        $runs = [];
+        $next = '[' === $c ? [ 2 => true ] : [];
         foreach ( $at as $k => $_ ) {
-            if ( $c === $want[ $k ] ) {
-                if ( $k + 1 === $end ) {
+            if ( $c === $want[ $k >> 1 ] ) {
+                $done = ( $k | 1 ) + 1;
+                if ( $done === $stop ) {
                     return true;
                 }
-                $next[ $k + 1 ] = true;
+                $next[ $done ] = true;
             }
-            if ( '<' === $c ) {
-                $tag[ $k ] = true;
-            } elseif ( '[' === $c ) {
-                $code[ $k ] = true;
-            } elseif ( '%' === $c ) {
-                $next[ $k ] = true;
-                $runs[ $k ] = true;
+            if ( '%' === $c || ( ( $k & 1 ) && ctype_xdigit( $c ) ) ) {
+                $next[ $k | 1 ] = true;
             } elseif ( '\\' === $c || ord( $c ) >= 0x7f || ( ord( $c ) < 0x20 && ! str_contains( "\t\n\r", $c ) ) ) {
                 $next[ $k ] = true;
             }
         }
-        if ( '%' === $c || ctype_xdigit( $c ) ) {
-            $next += $pct;
-            $runs += $pct;
+        if ( $at && ( '<' === $c || '[' === $c ) ) {
+            if ( ++$gaps > 5000 ) {
+                return true; // No ordinary text looks like this.
+            }
+            if ( '[' === $c ) {
+                $end                   = strpos( $text, ']', $i );
+                $tag                   = substr( $text, $i + 1, strcspn( $text, " \t\r\n/[]<>&=", $i + 1 ) );
+                $code[ "x{$tag}" ]     = ( $code[ "x{$tag}" ] ?? [] ) + $at;
+                $found                 = false === $end ? [] : [ $end ];
+            } elseif ( preg_match( '/\G<(?:[!?]|script|style)/i', $text, $m, 0, $i ) ) {
+                $long += $at;
+                $found = [];
+            } else {
+                $found = cowboy_mcp_oxygen_tag_ends( $text, $i );
+            }
+            foreach ( $found as $end ) {
+                $ends[ $end ] = ( $ends[ $end ] ?? [] ) + $at;
+            }
         }
         if ( '>' === $c ) {
-            $next += $tag;
-        } elseif ( ']' === $c ) {
-            $next += $code;
+            $next += $long;
+        } elseif ( ']' === $c && $code ) {
+            $open = strrpos( $text, '[', $i - $len );
+            $tag  = false === $open || '/' !== ( $text[ $open + 1 ] ?? '' ) ? null : rtrim( substr( $text, $open + 2, $i - $open - 2 ) );
+            $next += null === $tag ? [] : ( $code[ "x{$tag}" ] ?? [] );
         }
-        $at  = $next;
-        $pct = $runs;
+        if ( isset( $ends[ $i ] ) ) {
+            $next += $ends[ $i ];
+            unset( $ends[ $i ] );
+        }
+        $at = $next;
     }
     return false;
 }
@@ -273,14 +314,16 @@ function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?st
     if ( ! preg_match( '/[\[&\\\\+]|oxy/i', $text ) ) {
         return null;
     }
-    foreach ( cowboy_mcp_oxygen_forms( str_replace( $known, '(', $text ) ) as $form ) {
+    foreach ( cowboy_mcp_oxygen_forms( $text ) as $form ) { // With what may stay, which can give nothing and so leave a gap.
         if ( cowboy_mcp_oxygen_holds_element( $form ) ) {
             return 'it holds an Oxygen element written as a shortcode';
         }
+    }
+    foreach ( cowboy_mcp_oxygen_forms( str_replace( $known, '(', $text ) ) as $form ) {
         if ( preg_match( '/\+oxygen[a-z0-9+\/=]{6}|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_/i', $form ) ) {
             return 'it holds an encoded Oxygen tag';
         }
-        if ( preg_match_all( '/\[\s*oxygen(?=\s)([^\]]*)/i', $form, $m ) ) {
+        if ( preg_match_all( '/\[\s*oxygen(?![\w-])([^\]]*)/i', $form, $m ) ) {
             foreach ( $m[1] as $tag ) {
                 if ( ! str_contains( $tag, '=' ) ) {
                     continue; // Words in brackets.
@@ -295,17 +338,28 @@ function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?st
     return null;
 }
 
+const COWBOY_MCP_OXYGEN_ADDS_SETTINGS = 'it would change the settings of an Oxygen element that shows it';
+
+/** Oxygen puts a title, an excerpt or a field into the JSON of an element's settings as it is: whether that would end the string and go on with settings. */
+function cowboy_mcp_oxygen_adds_settings( string $text ): bool {
+    return (bool) preg_match( '/(?:^|")\s*[,}\]][\s,{}\[\]]*"(?:[^"\\\\]|\\\\.)*"\s*:/s', $text ) || 1 === strspn( strrev( rtrim( $text ) ), '\\' ) % 2;
+}
+
 /** The dynamic data tags in texts, as written. */
 function cowboy_mcp_oxygen_known_data( string ...$texts ): array {
     preg_match_all( '/\[oxygen\s[^\[\]]*\]/', implode( "\n", $texts ), $m );
     return array_values( array_unique( $m[0] ) );
 }
 
-/** The dynamic data in the posts a call names: resending, editing or translating such a post keeps it. */
+/** The dynamic data in the post a call edits or translates: that may stay. $args: those the tool knows. */
 function cowboy_mcp_oxygen_known_in_posts( array $args ): array {
     $known = [];
+    $names = [ 'post_id', 'product_id', 'event_id', 'source_post_id' ];
+    if ( 'post' === ( $args['object_type'] ?? '' ) ) {
+        $names[] = 'source_id'; // A translation.
+    }
     foreach ( $args as $key => $value ) {
-        if ( preg_match( '/(?:^|_)id$|^source/', (string) $key ) && is_numeric( $value ) && (int) $value > 0 ) {
+        if ( in_array( $key, $names, true ) && is_numeric( $value ) && (int) $value > 0 ) {
             $post  = get_post( (int) $value );
             $known = $post ? array_merge( $known, cowboy_mcp_oxygen_known_data( $post->post_content, $post->post_excerpt, $post->post_title ) ) : $known;
         }
@@ -317,11 +371,10 @@ function cowboy_mcp_oxygen_known_in_posts( array $args ): array {
 const COWBOY_MCP_OXYGEN_GUARD_SKIPS = [ 'wp_oxygen_update_layout', 'wp_oxygen_update_styles', 'wp_batch_execute', 'wp_write_file', 'wp_cli' ];
 
 /** Judge every text in the arguments of a tool that writes, whatever it writes to, before it does anything. */
-function cowboy_mcp_oxygen_guard_args( string $tool, array $args ): ?WP_Error {
+function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known = [] ): ?WP_Error {
     if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) ) {
         return null;
     }
-    $known = cowboy_mcp_oxygen_known_in_posts( $args );
     if ( 'wp_search_replace' === $tool ) {
         unset( $args['search'] ); // Looking for such a text, to take it out, is fine.
     }
@@ -329,6 +382,12 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args ): ?WP_Error {
     array_walk_recursive( $args, static function ( $v ) use ( &$why, $known ) {
         $why = $why ?? ( is_string( $v ) ? cowboy_mcp_oxygen_content_guard( $v, $known ) : null );
     } );
+    foreach ( array_intersect_key( $args, [ 'title' => 1, 'excerpt' => 1, 'name' => 1, 'short_description' => 1, 'meta' => 1, 'value' => 1 ] ) as $field ) {
+        $field = [ $field ];
+        array_walk_recursive( $field, static function ( $v ) use ( &$why ) {
+            $why = $why ?? ( is_string( $v ) && null === json_decode( $v ) && cowboy_mcp_oxygen_adds_settings( $v ) ? COWBOY_MCP_OXYGEN_ADDS_SETTINGS : null );
+        } );
+    }
     return null === $why ? null : new WP_Error( 'unsafe_oxygen_content', "The text was refused: {$why}. Nothing was changed. Change what a page shows with wp_oxygen_update_layout, or in Oxygen's editor." );
 }
 
@@ -336,11 +395,10 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args ): ?WP_Error {
  * Run a tool and judge every post it saves as it will be stored: the second line behind cowboy_mcp_oxygen_guard_args(),
  * for texts a tool puts together itself. A refused post is not written.
  */
-function cowboy_mcp_oxygen_guarded( string $tool, array $args, callable $run ): mixed {
+function cowboy_mcp_oxygen_guarded( string $tool, array $known, callable $run ): mixed {
     if ( preg_match( '/undo|restore/', $tool ) || in_array( $tool, [ 'wp_batch_execute', 'wp_cli' ], true ) ) {
         return $run();
     }
-    $known   = cowboy_mcp_oxygen_known_in_posts( $args );
     $refused = null;
     $judge   = static function ( $empty, $post ) use ( &$refused, $known ) {
         if ( 'revision' === ( $post['post_type'] ?? '' ) ) {
@@ -353,9 +411,8 @@ function cowboy_mcp_oxygen_guarded( string $tool, array $args, callable $run ): 
                 continue;
             }
             $why = cowboy_mcp_oxygen_content_guard( $new, $old ? array_merge( $known, cowboy_mcp_oxygen_known_data( $old->$field ) ) : $known );
-            // Oxygen puts a title or excerpt into its settings as it is; this would add settings of its own.
-            if ( null === $why && 'post_content' !== $field && preg_match( '/"\s*,\s*"[^"]*"\s*:/', $new ) ) {
-                $why = "it would change the settings of the element that shows it";
+            if ( null === $why && 'post_content' !== $field && cowboy_mcp_oxygen_adds_settings( $new ) ) {
+                $why = COWBOY_MCP_OXYGEN_ADDS_SETTINGS;
             }
             if ( null !== $why ) {
                 $refused = $why;
