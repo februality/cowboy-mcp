@@ -85,6 +85,16 @@ class Cowboy_MCP_Rollback {
 	private const GENERATED_META  = [ '_elementor_css', '_elementor_element_cache', '_elementor_page_assets' ];
 	private const GENERATED_STATE = '/^_elementor_(migrations_state_.+|used_global_class(_preview)?|global_class_usage_indexed(_preview)?|markdown_cache)$/';
 
+	/**
+	 * WooCommerce fields that are null while empty; its set_props() skips null, so a restore empties them one by one.
+	 * Not stock_quantity: WooCommerce empties it itself when stock is not managed. Not cogs_value: its setter logs a
+	 * notice while that feature is off.
+	 */
+	private const WC_CAN_BE_EMPTY = [
+		'date_expires', 'limit_usage_to_x_items', 'date_on_sale_from', 'date_on_sale_to', 'date_paid', 'date_completed',
+		'customs_commodity_code', 'customs_country_of_origin', 'customs_description',
+	];
+
 	/** Real columns of {$wpdb->comments}; get_comment( …, ARRAY_A ) adds children, populated_children, post_fields. */
 	private const COMMENT_COLUMNS = [
 		'comment_ID', 'comment_post_ID', 'comment_author', 'comment_author_email', 'comment_author_url',
@@ -2398,12 +2408,41 @@ class Cowboy_MCP_Rollback {
 			$obj = new $class();
 		}
 		$data = $state['data'];
-		$meta = $data['meta_data'] ?? [];
+		$meta = $data['meta_data'] ?? null;
 		unset( $data['id'], $data['meta_data'] );
+		foreach ( [ 'billing', 'shipping' ] as $address ) { // A customer has a setter for each field only.
+			if ( is_array( $data[ $address ] ?? null ) && ! is_callable( [ $obj, "set_$address" ] ) ) {
+				foreach ( $data[ $address ] as $field => $value ) {
+					$data[ "{$address}_{$field}" ] = $value;
+				}
+			}
+		}
 		$obj->set_props( $data );
-		foreach ( $meta as $m ) {
-			if ( isset( $m['key'] ) ) {
-				$obj->update_meta_data( $m['key'], $m['value'] ?? '' );
+		foreach ( self::WC_CAN_BE_EMPTY as $prop ) {
+			if ( array_key_exists( $prop, $data ) && null === $data[ $prop ] && is_callable( [ $obj, "set_$prop" ] ) ) {
+				$obj->{"set_$prop"}( null );
+			}
+		}
+		if ( is_array( $meta ) ) {
+			$rows = []; // key => ids of its rows, so that each value goes back into its own row
+			foreach ( $obj->get_meta_data() as $m ) {
+				$rows[ $m->key ][] = $m->id;
+			}
+			foreach ( $meta as $m ) {
+				if ( ! isset( $m['key'] ) ) {
+					continue;
+				}
+				$row = empty( $rows[ $m['key'] ] ) ? 0 : array_shift( $rows[ $m['key'] ] );
+				if ( $row ) {
+					$obj->update_meta_data( $m['key'], $m['value'] ?? '', $row );
+				} else {
+					$obj->add_meta_data( $m['key'], $m['value'] ?? '' );
+				}
+			}
+			foreach ( array_diff_key( $rows, array_flip( self::LINK_META ) ) as $added ) {
+				foreach ( $added as $row ) {
+					$obj->delete_meta_data_by_mid( $row );
+				}
 			}
 		}
 		$obj->save();
@@ -3192,6 +3231,9 @@ class Cowboy_MCP_Rollback {
 			unset( $state['data']['date_modified'] );
 			foreach ( $state['data']['meta_data'] ?? [] as $i => $meta ) { // A meta row that is written anew gets a new id.
 				unset( $state['data']['meta_data'][ $i ]['id'] );
+			}
+			if ( isset( $state['data']['meta_data'] ) ) { // Such a row also comes last; only the order within a key counts.
+				usort( $state['data']['meta_data'], static fn( $x, $y ) => strcmp( (string) ( $x['key'] ?? '' ), (string) ( $y['key'] ?? '' ) ) );
 			}
 		}
 		if ( isset( $state['post']['post'] ) ) { // An event holds the state of its post.
