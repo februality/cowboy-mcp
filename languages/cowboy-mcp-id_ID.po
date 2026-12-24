@@ -1300,7 +1300,7 @@ msgid ""
 "If Kimi answers that there is nothing to log in to, wait a few seconds, run "
 "<code>/new</code> and send the same line again."
 msgstr ""
-"Jika Kimi menjawab bahwa tidak ada yang bisa dimasuki, tunggu beberapa "
+"Jika Kimi menjawab bahwa tidak ada server untuk login, tunggu beberapa "
 "detik, jalankan <code>/new</code>, lalu kirim lagi baris yang sama."
 
 #. translators: %s: the MCP server name, e.g. example.com. "Plugins · Skills", "Manage", "MCP" and "Test connection" are MiniMax Code's own labels: it shows them in English or Simplified Chinese (插件 · 技能, 管理, MCP, 测试连接), so keep English except in zh_CN.

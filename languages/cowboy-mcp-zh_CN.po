@@ -606,7 +606,7 @@ msgstr ""
 "定义 MCP 服务器。您在其中需要 <strong>Create plugins with MCPs</strong> 权"
 "限：在 Business 中只有工作区管理员和所有者拥有该权限；在 Enterprise 和 Edu 中"
 "由管理员按角色授予。在我们 2026 年 11 月的测试中，个人 <strong>Plus</strong> "
-"账号可以使用，但 OpenAI 并未将其列入支持范围，该选项可能不会出现。"
+"账号可以使用，但 OpenAI 并未列出该套餐，该选项可能不会出现。"
 
 #: admin/class-mcp-admin-connections.php:669
 msgid "Sign in, then open <strong>Plugins</strong> in the sidebar."

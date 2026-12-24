@@ -633,8 +633,8 @@ msgstr ""
 "<strong>Create plugins with MCPs</strong>: su Business ce l’hanno solo "
 "amministratori e proprietari del workspace; su Enterprise ed Edu la concede "
 "un amministratore per ruolo. Un account personale <strong>Plus</strong> ha "
-"funzionato nel nostro test di novembre 2026, ma OpenAI non lo indica e "
-"l’opzione può mancare."
+"funzionato nel nostro test di novembre 2026, ma OpenAI non lo include "
+"nell’elenco e l’opzione può mancare."
 
 #: admin/class-mcp-admin-connections.php:669
 msgid "Sign in, then open <strong>Plugins</strong> in the sidebar."

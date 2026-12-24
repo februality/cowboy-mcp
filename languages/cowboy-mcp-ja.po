@@ -1907,8 +1907,8 @@ msgstr "別のキーを生成"
 #: admin/class-mcp-admin-connections.php:1620
 msgid "Added this site to Claude Code before? Remove the old entry first:"
 msgstr ""
-"以前にこのサイトを Claude Code に追加しましたか？ 先に古いエントリを削除して"
-"ください："
+"以前にこのサイトを Claude Code に追加したことがある場合は、先に古いエントリを"
+"削除してください："
 
 #. translators: "Trust folder" and "Disabled" are Gemini CLI's own English labels.
 #: admin/class-mcp-admin-connections.php:1630

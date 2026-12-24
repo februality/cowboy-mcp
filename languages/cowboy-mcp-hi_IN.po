@@ -1861,7 +1861,8 @@ msgstr "एक और कुंजी जेनरेट करें"
 
 #: admin/class-mcp-admin-connections.php:1620
 msgid "Added this site to Claude Code before? Remove the old entry first:"
-msgstr "क्या यह साइट पहले Claude Code में जोड़ी थी? पहले पुरानी प्रविष्टि हटाएँ:"
+msgstr ""
+"क्या आपने यह साइट पहले भी Claude Code में जोड़ी थी? सबसे पहले पुरानी प्रविष्टि हटाएँ:"
 
 #. translators: "Trust folder" and "Disabled" are Gemini CLI's own English labels.
 #: admin/class-mcp-admin-connections.php:1630

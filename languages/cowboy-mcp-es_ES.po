@@ -611,8 +611,8 @@ msgid ""
 msgstr ""
 "¿Solo aparecen <strong>Create plugin</strong> y <strong>Upload plugin "
 "archive</strong> en el menú? En un espacio de trabajo, pida a un "
-"administrador el permiso <strong>Create plugins with MCPs</strong>. Puede "
-"que una cuenta personal no tenga esta opción."
+"administrador el permiso <strong>Create plugins with MCPs</strong>. Es "
+"posible que una cuenta personal ni siquiera tenga esta opción."
 
 #. translators: %s: a web address, e.g. claude.ai
 #: admin/class-mcp-admin-connections.php:623
@@ -1387,7 +1387,7 @@ msgid ""
 "OpenCode 1.x: leave out <code>--global</code> and the <code>opencode reload</"
 "code> line."
 msgstr ""
-"OpenCode 1.x: omite <code>--global</code> y la línea <code>opencode reload</"
+"OpenCode 1.x: omita <code>--global</code> y la línea <code>opencode reload</"
 "code>."
 
 #: admin/class-mcp-admin-connections.php:1237
@@ -1837,7 +1837,7 @@ msgstr ""
 
 #: admin/class-mcp-admin-connections.php:1566
 msgid "OpenCode 1.x: leave out <code>--global</code>."
-msgstr "OpenCode 1.x: omite <code>--global</code>."
+msgstr "OpenCode 1.x: omita <code>--global</code>."
 
 #: admin/class-mcp-admin-connections.php:1568
 msgid ""
