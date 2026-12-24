@@ -2940,6 +2940,23 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 		}
+		if ( in_array( $type, [ 'option', 'acf_value', 'wf_config' ], true ) ) {
+			// Hashed with the types it had right after the change, see values_as_text().
+			$typed = [ $live ];
+			if ( array_key_exists( 'value', $live ) && ( null === $live['value'] || is_scalar( $live['value'] ) ) ) {
+				$text = (string) $live['value'];
+				foreach ( [ $text, (int) $text, (float) $text, true, false, null ] as $value ) {
+					if ( (string) $value === $text ) {
+						$typed[] = [ 'value' => $value ] + $live;
+					}
+				}
+			}
+			foreach ( $typed as $state ) {
+				if ( hash_equals( $hash, self::hash_as_is( $state ) ) ) {
+					return true;
+				}
+			}
+		}
 		foreach ( $states as $state ) {
 			if ( hash_equals( $hash, self::state_hash( $state ) ) || self::legacy_ping_hash_matches( $type, $state, $hash )
 				|| ( $draft_copy && hash_equals( $hash, self::draft_copy_hash( $state ) ) ) ) {
@@ -3060,7 +3077,32 @@ class Cowboy_MCP_Rollback {
 		// `_volatile`: captured and restored, but rewritten by third-party code on
 		// its own (e.g. TEC's shutdown re-sync) — never evidence of a later edit.
 		unset( $state['_volatile'] );
-		return hash( 'sha256', (string) wp_json_encode( self::canonical( self::redirect_counters_out( $state ) ) ) );
+		return self::hash_as_is( self::values_as_text( self::redirect_counters_out( $state ) ) );
+	}
+
+	private static function hash_as_is( array $state ): string {
+		return hash( 'sha256', (string) wp_json_encode( self::canonical( $state ) ) );
+	}
+
+	/**
+	 * An option, an ACF value or Wordfence settings, with numbers, yes/no and null as the text the database holds. Right
+	 * after a change they are read with their type, later as text: the same value. Only for comparing: a restore writes
+	 * the captured value. An array in an option is stored with its types and keeps them; the parts of an ACF value can
+	 * be stored one by one. Other states pass through: no other type has one of these shapes.
+	 */
+	private static function values_as_text( array $state ): array {
+		$to_text = static function ( mixed &$value ): void {
+			$value = null === $value || is_scalar( $value ) ? (string) $value : $value;
+		};
+		if ( [ 'value' ] === array_keys( $state ) ) {
+			$to_text( $state['value'] );
+		} elseif ( [ 'exists', 'value' ] === array_keys( $state ) || [ 'keys' ] === array_keys( $state ) ) {
+			$key    = array_key_last( $state );
+			$values = [ $state[ $key ] ];
+			array_walk_recursive( $values, $to_text );
+			$state[ $key ] = $values[0];
+		}
+		return $state;
 	}
 
 	/**
@@ -3144,7 +3186,7 @@ class Cowboy_MCP_Rollback {
 	private static function verifiable( array $state ): array {
 		// reassigned_to records what a user delete did; a live user snapshot always has null.
 		unset( $state['_volatile'], $state['reassigned_to'] );
-		$state = self::redirect_counters_out( $state );
+		$state = self::values_as_text( self::redirect_counters_out( $state ) );
 		// WooCommerce stamps date_modified on every save, the undo's own included.
 		if ( isset( $state['class'], $state['data'] ) && is_array( $state['data'] ) ) {
 			unset( $state['data']['date_modified'] );
