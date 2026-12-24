@@ -21,7 +21,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 
 * 💬 **Do everything by chat** - create and edit posts and pages, run your WooCommerce shop, manage users and menus, tidy the media library, change settings, and fix errors when they crop up.
 * ↩️ **Undo any change** - a per-change undo journal and one-click database checkpoints let you roll back a single edit or the entire site.
-* 🔄 **Updates plugins & themes safely** - file backup and checkpoint first, then a health check that restores the old version if the site breaks.
+* 🔄 **Updates plugins & themes safely** - backup and checkpoint first, then a home page check that restores the old version if it fails. One-command undo later.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
 * 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
@@ -229,7 +229,7 @@ Yes. Every tool, every integration and every safety feature is in this free plug
 
 = Is it secure? Can the AI break my site? =
 
-It is built so a mistake can be reversed. Keys are hashed and shown once, requests are rate-limited, destructive actions need confirmation, changes can be previewed with a dry run, and every action is written to an audit log. Content, options, users, media deletions, menus, terms, comments, WooCommerce objects, SEO meta, revisions, events, Gutenberg and Site Editor edits, Beaver Builder and SiteOrigin layouts, search-replace runs and plugin or theme installs, updates and deletions are journaled and can be undone individually or as a batch - seven days by default - and database checkpoints roll every site table back to an earlier moment. Things with no inverse - a sent email, a cache flush, an arbitrary WP-CLI command, an outbound HTTP request - are recorded as not undoable rather than pretended otherwise; take a checkpoint first when you ask for those.
+It is built so a mistake can be reversed. Keys are hashed and shown once, requests are rate-limited, destructive actions need confirmation, changes can be previewed with a dry run, and every action is written to an audit log. Content, options, users, media deletions, menus, terms, comments, WooCommerce objects, SEO meta, revisions, events, Gutenberg and Site Editor edits, Elementor, Beaver Builder and SiteOrigin layouts, translations, redirects, search-replace runs and plugin or theme installs, updates and deletions are journaled and can be undone individually or as a batch - seven days by default - and database checkpoints roll every site table back to an earlier moment. Things with no inverse - a sent email, a cache flush, an arbitrary WP-CLI command, an outbound HTTP request - are recorded as not undoable rather than pretended otherwise; take a checkpoint first when you ask for those.
 
 = Can I limit what an AI agent is allowed to do? =
 
@@ -237,7 +237,7 @@ Yes. Every API key and every OAuth connection carries a scope: full access, read
 
 = What does "Mask personal details" cover? =
 
-Form entries and email logs. The switch is off by default; an administrator turns it on under Settings > Cowboy MCP > Settings, and agents cannot change it. While it is on, agents see email addresses, phone numbers, names, street addresses and IP addresses hidden or partly hidden in form entries and email logs: `j***@gmail.com`, `*******89`, `J. S.`, `[hidden]`. Uploaded files keep their name and type but not their link. Searches still run on the stored values, so an agent can find an entry by a known email address. The post tools refuse Flamingo messages and contacts and Ninja Forms entries and point the agent to the form tools instead, and the change history hides them too. Password fields, SMTP passwords, API keys and email bodies (including Post SMTP's older sent-mail records) are never shown, switch on or off.
+Form entries, email logs and Google reports. The switch is off by default; an administrator turns it on under Settings > Cowboy MCP > Settings, and agents cannot change it. While it is on, agents see email addresses, phone numbers, names, street addresses and IP addresses hidden or partly hidden in form entries and email logs: `j***@gmail.com`, `*******89`, `J. S.`, `[hidden]`. Uploaded files keep their name and type but not their link. Searches still run on the stored values, so an agent can find an entry by a known email address. In Google reports (Site Kit), and in site texts listed for translation, only email addresses and phone numbers are masked: in reports, that covers search queries, page addresses, page titles and the names of events, campaigns and sources. The post tools refuse Flamingo messages and contacts and Ninja Forms entries and point the agent to the form tools instead, and the change history hides them too. Password fields, SMTP passwords, API keys and email bodies (including Post SMTP's older sent-mail records) are never shown, switch on or off.
 
 It does not cover WP-CLI (`wp_cli`), file reads, the database tools, comments, users or WooCommerce. An agent that can use those can still reach personal data; to keep it away, give the connection a custom list of tools without them.
 
@@ -269,11 +269,11 @@ Yes. When The Events Calendar is active, your agent can create and edit events, 
 
 = Can it read Google Analytics and Search Console? =
 
-Yes, through Google's free Site Kit plugin. When Site Kit is active and connected to Google, your agent can read Google Analytics 4 reports (visits, top pages, traffic sources), see Search Console clicks, impressions, click rate and position by page or search query, and run a PageSpeed Insights test of any page Google can reach. It only reads: nothing changes in Google or in Site Kit. The agent sees what the administrator it works for may see in Site Kit, through their own Google sign-in or a module its owner shares with them. Cowboy MCP has no Google sign-in of its own; without Site Kit these tools do not appear.
+Yes, through Google's free Site Kit plugin. When Site Kit is active and connected to Google, your agent can read Google Analytics 4 reports (visits, top pages, traffic sources), see Search Console clicks, impressions, click rate and position by page or search query, and run a PageSpeed Insights test of any public page of your site. Analytics and PageSpeed Insights have to be switched on in Site Kit; Search Console always is. Analytics and Search Console reports run up to yesterday. It only reads: nothing changes in Google or in Site Kit. The agent sees what the administrator it works for may see in Site Kit, through their own Google sign-in or a module its owner shares with them. Cowboy MCP has no Google sign-in of its own; without Site Kit these tools do not appear. To keep a connection away from these reports, give it a custom list of tools without them.
 
 = Can it translate my site? =
 
-Yes, with the Polylang plugin (3.7 or later). Your agent finds what is not translated yet, writes the translation and saves it as a draft linked to the original, for posts, pages and other content types you translate with Polylang. It can also translate categories and tags (these are live at once), set the language of existing content, link translations you already have, and translate the site title, tagline and classic widget texts. Creating a translation leaves the original as it is, and with full access every step can be undone. A drafts-only connection can prepare draft translations of posts and pages for you to publish.
+Yes, with the Polylang plugin (3.7 or later). Your agent finds what is not translated yet, writes the translation and saves it as a draft linked to the original, for posts, pages and other content types you translate with Polylang. It can also translate categories and tags, the site title, tagline and classic widget texts (all of these are live at once), set the language of existing content, and link translations you already have. Polylang itself does not copy event dates or product prices to a translation, so your agent or you add them. Creating a translation leaves the original as it is, and with full access every step can be undone. A drafts-only connection can prepare draft translations of posts and pages for you to publish.
 
 It works with Polylang only, not with WPML or other multilingual plugins. Texts that themes and plugins register in their code are not covered: translate those in wp-admin under Languages > Translations.
 
@@ -345,7 +345,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: undo now also brings back unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
-* Fix: events can be created and edited in time zones with half hours, such as UTC+5.5.
+* Fix: events can be created and edited with a time zone offset written like UTC+5.5.
 * Fix: various fixes to tools and the console.
 * Security: hardening. Updating is recommended.
 
