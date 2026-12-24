@@ -293,8 +293,9 @@ class Cowboy_MCP_Admin_Connections {
             // ~/.kimi-code (plugins + tokens): one sign-in serves both, hence the shared watch slug. Real route verified live
             // 2026-11-20 with 2.7.2 against wp-env. Two quirks the panel covers: a new session waits at most 2 seconds for its servers
             // and connects slower ones in the background (docs/en/customization/mcp.md, 2.11.0), so the authenticate tool can be
-            // missing at first (sending the line again a few seconds later is enough), and the session that ran the login cannot
-            // call the new tools (/new).
+            // missing at first, and models without dynamic tool loading never get it in that session: wait, /new, send the line
+            // again (/new opens the new session before closing the old one, so the server is still connected). And the session
+            // that ran the login cannot call the new tools (/new).
             'kimi-code-cli'  => [ 'label' => 'Kimi Code CLI',  'group' => 'terminal',    'type' => 'oauth-cli',  'watch' => 'kimi-code',   'local' => 'works', 'beta' => true ],
             // MiniMax Code, desktop app and `mcode` CLI as two panels (like Kimi). Both: native MCP OAuth, CIMD first (code.minimax.io
             // document, agent.minimax.io in older versions, see Cowboy_MCP_OAuth::CIMD_DOCUMENT_URLS), DCR "MiniMax Code" otherwise, clientInfo mavis-local-runtime-mcp;
@@ -1179,8 +1180,9 @@ class Cowboy_MCP_Admin_Connections {
                         echo wp_kses( __( 'Choose <strong>Approve once</strong>: your browser opens to sign in.', 'cowboy-mcp' ), [ 'strong' => [] ] );
                     ?></p>
                     <p class="description"><?php
-                        // A session waits at most 2 seconds for its servers; slower ones finish connecting in the background (2.11.0).
-                        esc_html_e( 'If Kimi answers that there is nothing to log in to, wait a few seconds and send the same line again.', 'cowboy-mcp' );
+                        // A session waits at most 2 seconds for its servers; models without dynamic tool loading cannot call the tools of
+                        // one that connects later, only a new session has them (2.11.0, toolSelectService.ts requestTools()).
+                        echo wp_kses( __( 'If Kimi answers that there is nothing to log in to, wait a few seconds, run <code>/new</code> and send the same line again.', 'cowboy-mcp' ), [ 'code' => [] ] );
                     ?></p>
                 <?php elseif ( in_array( $slug, [ 'minimax-code', 'minimax-code-cli' ], true ) ) : ?>
                     <?php
@@ -1456,7 +1458,7 @@ class Cowboy_MCP_Admin_Connections {
         }
         if ( '' === $text ) {
             /* translators: %s: config file path */
-            $text = __( 'Add this to <code>%s</code>, then restart the app. It signs in on first use.', 'cowboy-mcp' );
+            $text = __( 'Add this to <code>%s</code> (merge it if the file exists), then restart the app. It signs in on first use.', 'cowboy-mcp' );
         }
         ?>
         <details class="mcp-local-details">
@@ -1625,7 +1627,7 @@ class Cowboy_MCP_Admin_Connections {
         ?>
         <p class="description"><?php
             /* translators: "Trust folder" and "Disabled" are Gemini CLI's own English labels. */
-            echo wp_kses( __( 'If Gemini CLI asks whether you trust the folder, choose <strong>Trust folder</strong>. In a folder you don\'t trust, the server stays "Disabled".', 'cowboy-mcp' ), [ 'strong' => [] ] );
+            echo wp_kses( __( 'If Gemini CLI asks whether you trust the folder, choose <strong>Trust folder</strong>. If the server stays "Disabled", start Gemini CLI in a folder you trust.', 'cowboy-mcp' ), [ 'strong' => [] ] );
         ?></p>
         <?php
     }
