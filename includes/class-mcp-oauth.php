@@ -85,7 +85,7 @@ class Cowboy_MCP_OAuth {
         'gemini-cli'  => 'Gemini CLI',
         'cursor'      => 'Grok Build', // renamed from Cursor 2026-11-30; slug, callbacks and DCR name unchanged
         'vscode'      => 'VS Code',
-        'opencode'    => 'Opencode',
+        'opencode'    => 'OpenCode',
         'mcp-remote'  => 'Claude Desktop', // the mcp-remote bridge is offered for Claude Desktop on local sites (DCR name "MCP CLI Client")
         'perplexity'  => 'Perplexity',
         'n8n'         => 'n8n',
@@ -562,8 +562,9 @@ class Cowboy_MCP_OAuth {
     // The host is the NousResearch GitHub Pages origin - a single owner, unlike github.io itself.
     // MiniMax Code (mcode 0.7.6+, @minimax-ai/code 0.7.8 package source, 2026-11-19) sends
     // https://agent.minimax.io/minimax-code/oauth/mcp-client.json whenever the server advertises CIMD, `iss` and `none`,
-    // and never falls back to DCR once it has chosen CIMD - without this host its browser sign-in dead-ends.
-    // Opencode 2.x (2.4.2, verified live 2026-11-28) sends https://opencode.ai/oauth/opencode/client.json (JSON, `none`,
+    // and never falls back to DCR once it has chosen CIMD - without this host its browser sign-in dead-ends. Newer versions
+    // send the code.minimax.io address in CIMD_DOCUMENT_URLS; this host stays for the older ones.
+    // OpenCode 2.x (2.4.2, verified live 2026-11-28) sends https://opencode.ai/oauth/opencode/client.json (JSON, `none`,
     // loopback redirects) whenever the server advertises CIMD - without this host its browser sign-in dead-ends. 1.x uses DCR.
     // Not hub.cowboymcp.com: the Hub's exact document address and callback pass on their own
     // (Cowboy_MCP_Hub::is_hub_client() / is_hub_redirect()); no other document or callback there does.
@@ -578,10 +579,14 @@ class Cowboy_MCP_OAuth {
      * reaches, so without this every VS Code browser sign-in dead-ends. vscode.dev stays off
      * CIMD_DOCUMENT_HOSTS: it serves the web editor's page for any other path, and nothing but
      * these two addresses is trusted there. Insiders publishes its own copy (verified 2026-12-14).
+     * MiniMax Code sends the code.minimax.io address in newer versions (desktop app 3.1.29 and mcode
+     * 0.9.2, both packages read 2026-12-23; the document says "MiniMax Code", `none`, loopback
+     * redirect). Exact, because nothing else on that host needs to be trusted.
      */
     const CIMD_DOCUMENT_URLS = [
         'https://vscode.dev/oauth/client-metadata.json',
         'https://insiders.vscode.dev/oauth/client-metadata.json',
+        'https://code.minimax.io/minimax-code/oauth/mcp-client-code.json',
     ];
 
     /**
