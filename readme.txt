@@ -346,7 +346,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
 * Fix: events can be created and edited with a time zone offset written like UTC+5.5.
-* Fix: restoring a database checkpoint no longer fails on WooCommerce sites with a long database table prefix.
+* Fix: restoring a database checkpoint no longer fails on WooCommerce sites with a long database table prefix, or when a plugin's tables use foreign keys.
 * Fix: various fixes to tools and the console.
 * Security: hardening. Updating is recommended.
 
