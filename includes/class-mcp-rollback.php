@@ -2395,6 +2395,31 @@ class Cowboy_MCP_Rollback {
 		return true;
 	}
 
+	/**
+	 * Captured fields as WooCommerce's setters want them. set_attributes() drops everything but objects, so a product would
+	 * lose its attributes; set_downloads() gives a file without a download_id a new one, and buyers have the old one.
+	 */
+	private static function wc_setter_values( array $data ): array {
+		foreach ( (array) ( $data['attributes'] ?? [] ) as $key => $value ) {
+			if ( is_array( $value ) && isset( $value['name'] ) ) { // Those of a variation are plain texts.
+				$attribute = new WC_Product_Attribute();
+				$attribute->set_id( $value['id'] ?? 0 );
+				$attribute->set_name( $value['name'] );
+				$attribute->set_options( (array) ( $value['options'] ?? [] ) );
+				$attribute->set_position( $value['position'] ?? 0 );
+				$attribute->set_visible( $value['visible'] ?? false );
+				$attribute->set_variation( $value['variation'] ?? false );
+				$data['attributes'][ $key ] = $attribute;
+			}
+		}
+		foreach ( (array) ( $data['downloads'] ?? [] ) as $key => $value ) {
+			if ( is_array( $value ) && ! empty( $value['id'] ) ) {
+				$data['downloads'][ $key ]['download_id'] = $value['id'];
+			}
+		}
+		return $data;
+	}
+
 	/** Restore (or recreate with a NEW id) a WooCommerce object. Null state = delete. */
 	private static function restore_wc_object( string $composite, ?array $state ): bool|WP_Error {
 		if ( ! class_exists( 'WooCommerce' ) ) {
@@ -2431,7 +2456,7 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 		}
-		$obj->set_props( $data );
+		$obj->set_props( self::wc_setter_values( $data ) );
 		foreach ( self::WC_CAN_BE_EMPTY as $prop ) {
 			if ( array_key_exists( $prop, $data ) && null === $data[ $prop ] && is_callable( [ $obj, "set_$prop" ] ) ) {
 				$obj->{"set_$prop"}( null );
