@@ -2172,6 +2172,24 @@ class Cowboy_MCP_Rollback {
 		return 'menu' === $type && ! empty( $state['items'] ) && empty( $state['_volatile']['item_meta'] );
 	}
 
+	/** A menu as those releases captured it. */
+	private static function without_item_meta( ?array $state ): ?array {
+		foreach ( $state['items'] ?? [] as $i => $item ) {
+			unset( $state['items'][ $i ]['meta'] );
+		}
+		return $state;
+	}
+
+	/**
+	 * Whether a menu is as a change made with one of those releases left it. What plugins store on its items may have
+	 * changed since: the row can't tell, and restore_menu() keeps it. That goes by the ids of the live items, so
+	 * left_by_own_undo() must not use this: after an undo the items have other ids.
+	 */
+	private static function old_menu_matches( array $row, ?array $live ): bool {
+		return 'menu' === $row['object_type'] && is_array( $row['before_state'] ) && empty( $row['before_state']['_volatile']['item_meta'] )
+			&& hash_equals( (string) $row['after_hash'], self::state_hash( self::without_item_meta( $live ) ) );
+	}
+
 	/** Give a new menu item exactly this meta, instead of what plugins stored on it while it was saved. */
 	private static function restore_menu_item_meta( int $item_id, array $meta ): void {
 		global $wpdb;
@@ -2222,7 +2240,11 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 
+		$kept = []; // What plugins store on the live items, for a state that does not know it.
 		foreach ( wp_get_nav_menu_items( $target_id ) ?: [] as $existing ) {
+			if ( self::menu_meta_unknown( 'menu', $state ) ) {
+				$kept[ (int) $existing->db_id ] = self::menu_item_meta( (int) $existing->db_id );
+			}
 			wp_delete_post( (int) $existing->db_id, true );
 		}
 
@@ -2251,6 +2273,8 @@ class Cowboy_MCP_Rollback {
 					$id_map[ (int) $row['db_id'] ] = (int) $new_id;
 					if ( ! self::menu_meta_unknown( 'menu', $state ) ) {
 						self::restore_menu_item_meta( (int) $new_id, $row['meta'] ?? [] );
+					} elseif ( ! empty( $kept[ (int) $row['db_id'] ] ) ) {
+						self::restore_menu_item_meta( (int) $new_id, $kept[ (int) $row['db_id'] ] );
 					}
 				}
 			}
@@ -2484,7 +2508,7 @@ class Cowboy_MCP_Rollback {
 			? $row['object_label']
 			: ( Cowboy_MCP_Privacy::journal_rows( [ $row ] )[0]['object_label'] ?? $row['object_label'] );
 		if ( ! $force && $row['after_hash'] !== null && $row['after_hash'] !== '' && $current_hash !== $row['after_hash']
-			&& ! self::legacy_hash_matches( $row, $pre_undo, $copy_of > 0 ) && ! self::left_by_own_undo( $row ) ) {
+			&& ! self::legacy_hash_matches( $row, $pre_undo, $copy_of > 0 ) && ! self::old_menu_matches( $row, $pre_undo ) && ! self::left_by_own_undo( $row ) ) {
 			return new WP_Error(
 				'undo_conflict',
 				"Conflict: '{$label}' ({$type} {$id}) has been modified since change #{$change_id} was made. "
@@ -2570,7 +2594,7 @@ class Cowboy_MCP_Rollback {
 			$note = 'Menu re-created with a NEW id (the original term_id could not be preserved). Items and theme location assignments were restored; check any hard-coded menu ids.';
 		}
 		if ( self::menu_meta_unknown( $type, $row['before_state'] ) ) {
-			$note = trim( $note . ' This change was recorded by an older version of Cowboy MCP, which did not capture what plugins store on menu items (an icon or a visibility rule, for example). If the items had such data, it is not back: check them.' );
+			$note = trim( $note . ' This change was recorded by an older version of Cowboy MCP, which did not capture what plugins store on menu items (an icon or a visibility rule, for example). Items that were still in the menu, under the same id, kept such data as it was just before this undo. Items that were not are back without it: check them.' );
 		}
 		if ( in_array( $type, [ 'plugin_files', 'theme_files' ], true ) && $row['action'] === 'update' ) {
 			$note = 'Files restored to the previous version. Database changes made by the update (migrations) are NOT reverted — restore the pre-update checkpoint if the update ran migrations.';
@@ -3086,6 +3110,9 @@ class Cowboy_MCP_Rollback {
 		if ( $expected === null || $actual === null ) {
 			$ok = ( $expected === null ) === ( $actual === null );
 			return [ 'verified' => $ok, 'differences' => $ok ? [] : [ $expected === null ? 'object still exists' : 'object missing' ] ];
+		}
+		if ( self::menu_meta_unknown( $type, $expected ) ) {
+			$actual = self::without_item_meta( $actual );
 		}
 		$exp = self::canonical( self::verifiable( $expected ) );
 		$act = self::canonical( self::verifiable( $actual ) );
