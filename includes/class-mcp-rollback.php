@@ -1451,7 +1451,7 @@ class Cowboy_MCP_Rollback {
 		}
 		foreach ( (array) ( $state['meta'] ?? [] ) as $k => $values ) {
 			foreach ( (array) $values as $v ) {
-				add_post_meta( $post_id, $k, wp_slash( maybe_unserialize( $v ) ) );
+				self::add_stored_meta( 'post', $post_id, $k, $v );
 			}
 		}
 		self::forget_product_fields( $post_id );
@@ -1548,6 +1548,28 @@ class Cowboy_MCP_Rollback {
 			return array_map( [ __CLASS__, 'slash_deep' ], $value );
 		}
 		return is_string( $value ) ? addslashes( $value ) : $value;
+	}
+
+	/**
+	 * Write a captured meta value back. The normal way, so that the hooks of other plugins run, when that stores the same
+	 * text again. Else the text itself: an object whose class is not loaded or refuses, or serialized text that is broken.
+	 */
+	private static function add_stored_meta( string $type, int $id, string $key, mixed $stored ): void {
+		global $wpdb;
+		try {
+			$value = maybe_unserialize( $stored );
+			// Slashed again below: wp_unslash() changes objects in place.
+			$same = ! is_string( $stored ) || maybe_serialize( wp_unslash( self::slash_deep( $value ) ) ) === $stored;
+		} catch ( \Throwable $e ) {
+			$same = false;
+		}
+		if ( $same ) {
+			( "add_{$type}_meta" )( $id, $key, self::slash_deep( $value ) );
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		$wpdb->insert( $wpdb->{"{$type}meta"}, [ "{$type}_id" => $id, 'meta_key' => $key, 'meta_value' => $stored ] );
+		wp_cache_delete( $id, "{$type}_meta" );
 	}
 
 	/**
@@ -1676,7 +1698,7 @@ class Cowboy_MCP_Rollback {
 		}
 		foreach ( $meta as $k => $values ) {
 			foreach ( (array) $values as $v ) {
-				add_post_meta( $live_id, $k, self::slash_deep( maybe_unserialize( $v ) ) );
+				self::add_stored_meta( 'post', $live_id, $k, $v );
 			}
 		}
 		if ( isset( $meta['_elementor_data'] ) ) {
@@ -1817,7 +1839,7 @@ class Cowboy_MCP_Rollback {
 		if ( ! is_wp_error( $restored ) ) {
 			foreach ( (array) ( $state['_volatile']['meta'] ?? [] ) as $k => $values ) {
 				foreach ( (array) $values as $v ) {
-					add_post_meta( $post_id, $k, wp_slash( maybe_unserialize( $v ) ) );
+					self::add_stored_meta( 'post', $post_id, $k, $v );
 				}
 			}
 		}
@@ -1978,7 +2000,7 @@ class Cowboy_MCP_Rollback {
 		}
 		foreach ( $state['meta'] as $k => $values ) {
 			foreach ( (array) $values as $v ) {
-				add_term_meta( $tid, $k, wp_slash( maybe_unserialize( $v ) ) );
+				self::add_stored_meta( 'term', $tid, $k, $v );
 			}
 		}
 		foreach ( $state['objects'] ?? [] as $object_id ) { // A translation's row has none.
@@ -2011,7 +2033,7 @@ class Cowboy_MCP_Rollback {
 		}
 		foreach ( $state['meta'] as $k => $values ) {
 			foreach ( (array) $values as $v ) {
-				add_comment_meta( $cid, $k, wp_slash( maybe_unserialize( $v ) ) );
+				self::add_stored_meta( 'comment', $cid, $k, $v );
 			}
 		}
 		clean_comment_cache( $cid );
@@ -2103,7 +2125,7 @@ class Cowboy_MCP_Rollback {
 		Cowboy_MCP_Polylang::relink( 'post', $attachment_id, $state['_volatile']['i18n'] ?? [] );
 		foreach ( (array) ( $state['meta'] ?? [] ) as $key => $values ) {
 			foreach ( (array) $values as $value ) {
-				add_post_meta( $attachment_id, $key, wp_slash( maybe_unserialize( $value ) ) );
+				self::add_stored_meta( 'post', $attachment_id, $key, $value );
 			}
 		}
 
@@ -2284,7 +2306,7 @@ class Cowboy_MCP_Rollback {
 			}
 			foreach ( $state['meta'] as $k => $values ) {
 				foreach ( (array) $values as $v ) {
-					add_user_meta( $uid, $k, wp_slash( maybe_unserialize( $v ) ) );
+					self::add_stored_meta( 'user', $uid, $k, $v );
 				}
 			}
 			clean_user_cache( $uid );
@@ -2314,7 +2336,7 @@ class Cowboy_MCP_Rollback {
 			}
 			delete_user_meta( $uid, $k );
 			foreach ( (array) $values as $v ) {
-				add_user_meta( $uid, $k, wp_slash( maybe_unserialize( $v ) ) );
+				self::add_stored_meta( 'user', $uid, $k, $v );
 			}
 		}
 		clean_user_cache( $uid );
