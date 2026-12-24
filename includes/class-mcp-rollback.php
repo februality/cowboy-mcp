@@ -1665,6 +1665,16 @@ class Cowboy_MCP_Rollback {
 		return new WP_Error( 'undo_failed', "Partial undo: {$type} {$id} was not fully restored, its row could not be written.", [ 'row_only' => true ] );
 	}
 
+	/**
+	 * Before a restore takes a post out of the trash: its comments (reviews, order notes) get the status they had.
+	 * WordPress keeps that in meta, which the restore removes. Without that record nothing happens.
+	 */
+	private static function comments_out_of_trash( int $post_id, string $status ): void {
+		if ( 'trash' !== $status && 'trash' === get_post_status( $post_id ) ) {
+			wp_untrash_post_comments( $post_id );
+		}
+	}
+
 	/** $translation: see restore_translated_row(). Meta and terms are restored the same way for both. */
 	private static function restore_post( int $post_id, ?array $state, bool $translation = false ): bool|WP_Error {
 		if ( $state === null ) {
@@ -1674,6 +1684,7 @@ class Cowboy_MCP_Rollback {
 		global $wpdb;
 		$postarr = $state['post'];
 		$existed = (bool) get_post( $post_id );
+		self::comments_out_of_trash( $post_id, (string) ( $postarr['post_status'] ?? '' ) );
 		// The template is meta and restored below. Here WordPress would refuse one the theme no longer has.
 		$postarr['page_template'] = '';
 		$columns                  = self::post_columns_only( $postarr );
@@ -2398,9 +2409,8 @@ class Cowboy_MCP_Rollback {
 			}
 			return true;
 		}
-		// Out of the trash: WordPress keeps the status of each review and order note in meta that goes below.
-		if ( 'customer' !== $kind && 'trash' === get_post_status( $oid ) && 'trash' !== ( $state['data']['status'] ?? '' ) ) {
-			wp_untrash_post_comments( $oid );
+		if ( 'customer' !== $kind ) { // Its id is that of a user.
+			self::comments_out_of_trash( $oid, (string) ( $state['data']['status'] ?? '' ) );
 		}
 		$obj = self::wc_get_object( $kind, $oid );
 		if ( ! $obj || ! $obj->get_id() ) {
