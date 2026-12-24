@@ -95,6 +95,9 @@ class Cowboy_MCP_Rollback {
 		'customs_commodity_code', 'customs_country_of_origin', 'customs_description',
 	];
 
+	/** What WooCommerce notes on an order about its own work: stock taken, sales and coupon uses counted, downloads allowed, mail to the shop sent. */
+	private const WC_ORDER_BOOKKEEPING = [ 'order_stock_reduced', 'recorded_sales', 'recorded_coupon_usage_counts', 'download_permissions_granted', 'new_order_email_sent' ];
+
 	/** What WordPress and WooCommerce note on an object they move to the trash: when, its status and slug, and the status of its comments. */
 	private const TRASH_META = [ '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_trash_meta_comments_status', '_wp_desired_post_slug' ];
 
@@ -2425,10 +2428,41 @@ class Cowboy_MCP_Rollback {
 		return $data;
 	}
 
+	/**
+	 * Runs $fn with WooCommerce's stock hooks for orders off. Coming out of the trash is no reason to move stock, but the
+	 * hooks see a new status, and would take stock for an order that never took any (an imported one, for example).
+	 */
+	private static function without_order_stock( callable $fn ): mixed {
+		$off = [];
+		foreach ( [
+			'wc_maybe_reduce_stock_levels'   => [ 'processing', 'on-hold', 'completed' ],
+			'wc_maybe_increase_stock_levels' => [ 'pending', 'cancelled', 'failed' ],
+		] as $callback => $statuses ) {
+			foreach ( $statuses as $status ) {
+				$hook     = "woocommerce_order_status_$status";
+				$priority = has_action( $hook, $callback );
+				if ( false !== $priority ) {
+					remove_action( $hook, $callback, $priority );
+					$off[] = [ $hook, $callback, $priority ];
+				}
+			}
+		}
+		try {
+			return $fn();
+		} finally {
+			foreach ( $off as $action ) {
+				add_action( ...$action ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- WooCommerce's hooks.
+			}
+		}
+	}
+
 	/** Whether a WooCommerce object is there, and in the trash. Null: it is not there, or it is of a kind without a trash. */
 	private static function wc_trashed( string $kind, int $id ): ?bool {
-		$obj = 'product' === $kind || 'coupon' === $kind ? self::wc_get_object( $kind, $id ) : null;
-		return $obj && $obj->get_id() ? 'trash' === get_post_status( $id ) : null;
+		$obj = 'customer' === $kind ? null : self::wc_get_object( $kind, $id );
+		if ( ! $obj || ! $obj->get_id() ) {
+			return null;
+		}
+		return 'trash' === ( 'order' === $kind ? $obj->get_status() : get_post_status( $id ) ); // An order need not be a post.
 	}
 
 	/** Restore (or recreate with a NEW id) a WooCommerce object. Null state = delete. */
@@ -2445,13 +2479,19 @@ class Cowboy_MCP_Rollback {
 			}
 			return true;
 		}
-		// In and out of the trash the way WooCommerce does it, so that variations and comments go along. It goes in last:
-		// saving a variable product without its variations would make it out of stock.
+		// In and out of the trash the way WooCommerce does it, so that variations, refunds, comments and sales counts go along
+		// and no customer gets a mail about an old order (since WooCommerce 10.9). It goes in last: saving a variable product
+		// without its variations would make it out of stock.
 		$status   = (string) ( $state['data']['status'] ?? '' );
 		$trashed  = self::wc_trashed( $kind, $oid );
 		$to_trash = false === $trashed && 'trash' === $status && ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS ); // Without a trash it would be deleted.
 		if ( $trashed && '' !== $status && 'trash' !== $status ) {
-			self::untrash_post( $oid );
+			if ( 'order' === $kind ) {
+				$order = self::wc_get_object( $kind, $oid );
+				is_callable( [ $order, 'untrash' ] ) && self::without_order_stock( [ $order, 'untrash' ] );
+			} else {
+				self::untrash_post( $oid );
+			}
 		}
 		if ( 'customer' !== $kind ) { // Its id is that of a user.
 			self::comments_out_of_trash( $oid, $status ); // Only when that did not work.
@@ -2470,6 +2510,10 @@ class Cowboy_MCP_Rollback {
 		unset( $data['id'], $data['meta_data'] );
 		if ( $to_trash ) {
 			unset( $data['status'], $data['slug'] ); // The move changes both.
+		}
+		$in_trash = 'order' === $kind && $trashed && self::wc_trashed( $kind, $oid ); // Still: WooCommerce could not take it out.
+		if ( 'order' === $kind && ( $to_trash || ( $trashed && ! $in_trash ) ) ) {
+			$data = array_diff_key( $data, array_flip( self::WC_ORDER_BOOKKEEPING ) ); // The move keeps them.
 		}
 		foreach ( [ 'billing', 'shipping' ] as $address ) { // A customer has a setter for each field only.
 			if ( is_array( $data[ $address ] ?? null ) && ! is_callable( [ $obj, "set_$address" ] ) ) {
@@ -2510,7 +2554,11 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 		}
-		$obj->save();
+		if ( $in_trash ) {
+			self::without_order_stock( [ $obj, 'save' ] );
+		} else {
+			$obj->save();
+		}
 		if ( $to_trash ) {
 			$obj = self::wc_get_object( $kind, $oid );
 			if ( ! $obj || ! $obj->delete( false ) ) {
