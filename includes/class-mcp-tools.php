@@ -13,7 +13,7 @@ class Cowboy_MCP_Tools {
     /** Tool name prefixes, ordered from most-specific to least-specific. */
     private const TOOL_PREFIXES = [
         'wp_woo_', 'wp_acf_', 'wp_seo_',
-        'wp_forms_', 'wp_cache_', 'wp_elementor_', 'wp_beaver_', 'wp_siteorigin_', 'wp_wordfence_', 'wp_events_', 'wp_redirects_', 'wp_sitekit_', 'wp_i18n_', 'cowboy_mcp_', 'wp_',
+        'wp_forms_', 'wp_cache_', 'wp_elementor_', 'wp_beaver_', 'wp_oxygen_', 'wp_siteorigin_', 'wp_wordfence_', 'wp_events_', 'wp_redirects_', 'wp_sitekit_', 'wp_i18n_', 'cowboy_mcp_', 'wp_',
     ];
 
     /** Domain files to load from includes/tools/. */
@@ -50,6 +50,7 @@ class Cowboy_MCP_Tools {
         'cache/tools-cache.php',
         'elementor/tools-elementor.php',
         'beaver-builder/tools-beaver-builder.php',
+        'oxygen/tools-oxygen.php',
         'siteorigin/tools-siteorigin.php',
         'wordfence/tools-wordfence.php',
         'events/tools-events.php',
@@ -77,6 +78,7 @@ class Cowboy_MCP_Tools {
         'forms/tools-forms.php',
         'elementor/tools-elementor.php',
         'beaver-builder/tools-beaver-builder.php',
+        'oxygen/tools-oxygen.php',
         'siteorigin/tools-siteorigin.php',
         'wordfence/tools-wordfence.php',
         'events/tools-events.php',
@@ -120,6 +122,8 @@ class Cowboy_MCP_Tools {
         'wp_i18n_link_translations'  => 'cowboy_mcp_i18n_check_link',
         'wp_i18n_update_strings'     => 'cowboy_mcp_i18n_check_strings',
         'wp_elementor_update_page'   => 'cowboy_mcp_elementor_check_page',
+        'wp_oxygen_update_layout'        => 'cowboy_mcp_oxygen_check_layout',
+        'wp_oxygen_update_global_styles' => 'cowboy_mcp_oxygen_check_styles',
     ];
 
     /** Map from domain file path to category name. */
@@ -156,6 +160,7 @@ class Cowboy_MCP_Tools {
         'cache/tools-cache.php'             => 'cache',
         'elementor/tools-elementor.php'     => 'elementor',
         'beaver-builder/tools-beaver-builder.php' => 'beaver-builder',
+        'oxygen/tools-oxygen.php'           => 'oxygen',
         'siteorigin/tools-siteorigin.php'     => 'siteorigin',
         'wordfence/tools-wordfence.php'     => 'wordfence',
         'events/tools-events.php'           => 'events',
@@ -192,6 +197,7 @@ class Cowboy_MCP_Tools {
         'cache'          => 'provider detect, flush, preload, settings',
         'elementor'      => 'templates, page content, global styles, widgets',
         'beaver-builder' => 'Beaver Builder page layouts (read, replace with undo), module catalog and settings schemas, site-wide builder settings',
+        'oxygen'         => 'Oxygen Classic (4.x) page and template layouts (read, change, add, move, remove elements, with undo), global colors and fonts',
         'siteorigin'     => 'SiteOrigin Page Builder layouts (read, replace, addressed row/widget edits, prebuilt layouts — all undoable), widget catalog and schemas, style fields, builder settings, Widgets Bundle activation',
         'wordfence'      => 'scan, blocks, firewall, live traffic, activity, settings',
         'events'         => 'The Events Calendar: events, venues, organizers; recurring series and occurrences with Events Calendar Pro',
@@ -943,6 +949,15 @@ class Cowboy_MCP_Tools {
                 }
             }
         }
+        // Oxygen Classic writes: PRE_DISPATCH already refused what the handler would refuse.
+        if ( $name === 'wp_oxygen_update_layout' && function_exists( 'cowboy_mcp_oxygen_layout_plan' ) ) {
+            $plan            = cowboy_mcp_oxygen_layout_plan( $filtered_args );
+            $preview['plan'] = is_wp_error( $plan ) ? [ 'error' => $plan->get_error_message() ] : $plan['report'] + [ 'needs_confirm_in_safe_mode' => $plan['removes'] ];
+        }
+        if ( $name === 'wp_oxygen_update_global_styles' && function_exists( 'cowboy_mcp_oxygen_styles_plan' ) ) {
+            $plan            = cowboy_mcp_oxygen_styles_plan( $filtered_args );
+            $preview['plan'] = is_wp_error( $plan ) ? [ 'error' => $plan->get_error_message() ] : [ 'would_change' => $plan['changed'] ];
+        }
         if ( $name === 'wp_beaver_update_settings' ) {
             self::boot_domains();
             if ( function_exists( 'cowboy_mcp_beaver_settings_check' ) ) {
@@ -1470,6 +1485,7 @@ class Cowboy_MCP_Tools {
             'forms/tools-forms.php'         => function_exists( 'wpforms' ) || class_exists( 'GFAPI' ) || class_exists( 'WPCF7_ContactForm' ) || class_exists( 'Flamingo_Inbound_Message' ) || defined( 'FLUENTFORM' ) || function_exists( 'Ninja_Forms' ),
             'elementor/tools-elementor.php' => (bool) did_action( 'elementor/loaded' ) || class_exists( '\Elementor\Plugin' ),
             'beaver-builder/tools-beaver-builder.php' => class_exists( 'FLBuilderModel' ) && class_exists( 'FLBuilder' ),
+            'oxygen/tools-oxygen.php'       => defined( 'CT_VERSION' ) && class_exists( 'Oxygen_Revisions' ) && function_exists( 'components_json_to_shortcodes' ) && function_exists( 'oxy_update_post_meta' ) && function_exists( 'oxygen_vsb_cache_page_css' ),
             'siteorigin/tools-siteorigin.php' => class_exists( 'SiteOrigin_Panels' ),
             'wordfence/tools-wordfence.php' => class_exists( 'wordfence' ),
             'events/tools-events.php'       => class_exists( 'Tribe__Events__Main' ) && function_exists( 'tribe_events' ),

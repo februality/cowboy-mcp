@@ -127,6 +127,8 @@ class Cowboy_MCP_Rollback {
 		'wp_elementor_update_global_styles' => [ 'type' => 'post', 'action' => 'update' ], // kit id resolved below
 		'wp_beaver_update_layout'           => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
 		'wp_beaver_update_settings'         => [ 'type' => 'option', 'action' => 'update', 'static_id' => '_fl_builder_settings' ],
+		'wp_oxygen_update_layout'           => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
+		'wp_oxygen_update_global_styles'    => [ 'type' => 'option', 'action' => 'update' ], // colors or fonts, resolved below
 		'wp_siteorigin_update_layout'          => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
 		'wp_siteorigin_edit_layout'            => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
 		'wp_siteorigin_apply_prebuilt_layout'  => [ 'type' => 'post', 'action' => 'update', 'id_arg' => 'post_id' ],
@@ -642,6 +644,9 @@ class Cowboy_MCP_Rollback {
 				return $kit ? (string) $kit : null;
 			}
 			return null;
+		}
+		if ( $tool === 'wp_oxygen_update_global_styles' ) {
+			return ! empty( $args['fonts'] ) ? 'ct_global_settings' : 'oxygen_vsb_global_colors';
 		}
 		if ( $strategy['type'] === 'acf_value' ) {
 			$f = $args['field_name'] ?? '';
@@ -1598,6 +1603,15 @@ class Cowboy_MCP_Rollback {
 	 * An editor of Elementor's that is open on the post would save the undone version again, so it is told.
 	 */
 	private static function refresh_builder_cache( string $type, string $id ): void {
+		// Oxygen Classic writes a CSS file per page and one for the site; an undo must renew them.
+		if ( Cowboy_MCP_Tools::domain_available( 'oxygen/tools-oxygen.php' ) ) {
+			require_once __DIR__ . '/tools/oxygen/layout.php';
+			if ( $type === 'post' && metadata_exists( 'post', (int) $id, '_ct_builder_json' ) ) {
+				cowboy_mcp_oxygen_rebuild_css( (int) $id );
+			} elseif ( $type === 'option' && in_array( $id, [ 'ct_global_settings', 'oxygen_vsb_global_colors' ], true ) ) {
+				cowboy_mcp_oxygen_rebuild_global_css( $id );
+			}
+		}
 		if ( $type === 'post' && class_exists( '\Elementor\Core\Files\CSS\Post' ) && ( get_post_meta( (int) $id, '_elementor_data', true ) || get_post_meta( (int) $id, '_elementor_edit_mode', true ) ) ) {
 			\Elementor\Core\Files\CSS\Post::create( (int) $id )->delete();
 			foreach ( [ [ 'local', (int) $id ], [ 'global' ] ] as $path ) {
