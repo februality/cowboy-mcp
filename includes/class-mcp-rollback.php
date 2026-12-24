@@ -87,8 +87,8 @@ class Cowboy_MCP_Rollback {
 
 	/**
 	 * WooCommerce fields that are null while empty; its set_props() skips null, so a restore empties them one by one.
-	 * Not stock_quantity: WooCommerce empties it itself when stock is not managed. Not cogs_value: its setter logs a
-	 * notice while that feature is off.
+	 * Not stock_quantity: its setter takes '' for empty. Not cogs_value: its setter logs a notice while that feature
+	 * is off.
 	 */
 	private const WC_CAN_BE_EMPTY = [
 		'date_expires', 'limit_usage_to_x_items', 'date_on_sale_from', 'date_on_sale_to', 'date_paid', 'date_completed',
@@ -2398,6 +2398,10 @@ class Cowboy_MCP_Rollback {
 			}
 			return true;
 		}
+		// Out of the trash: WordPress keeps the status of each review and order note in meta that goes below.
+		if ( 'customer' !== $kind && 'trash' === get_post_status( $oid ) && 'trash' !== ( $state['data']['status'] ?? '' ) ) {
+			wp_untrash_post_comments( $oid );
+		}
 		$obj = self::wc_get_object( $kind, $oid );
 		if ( ! $obj || ! $obj->get_id() ) {
 			// Recreate: WC data stores cannot force an id → NEW id, flagged in undo() note.
@@ -2422,6 +2426,9 @@ class Cowboy_MCP_Rollback {
 			if ( array_key_exists( $prop, $data ) && null === $data[ $prop ] && is_callable( [ $obj, "set_$prop" ] ) ) {
 				$obj->{"set_$prop"}( null );
 			}
+		}
+		if ( array_key_exists( 'stock_quantity', $data ) && null === $data['stock_quantity'] && is_callable( [ $obj, 'set_stock_quantity' ] ) ) {
+			$obj->set_stock_quantity( '' ); // It would store null as 0.
 		}
 		if ( is_array( $meta ) ) {
 			$rows = []; // key => ids of its rows, so that each value goes back into its own row
@@ -2633,7 +2640,7 @@ class Cowboy_MCP_Rollback {
 			$note = 'User restored. Content reassigned to user #' . $row['before_state']['reassigned_to']
 				. ' during deletion was NOT re-reassigned; move it back explicitly if needed.';
 		}
-		if ( $type === 'wc_object' && $row['action'] === 'delete' ) {
+		if ( $type === 'wc_object' && null !== $row['before_state'] && null === $pre_undo ) { // Not from the trash: it keeps its id.
 			$note = 'WooCommerce object recreated with a NEW id (original id could not be preserved). Check references.';
 		}
 		if ( $type === 'menu' && $row['action'] === 'delete' ) {
