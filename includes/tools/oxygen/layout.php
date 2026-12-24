@@ -311,18 +311,21 @@ const COWBOY_MCP_OXYGEN_ADDS_SETTINGS = 'it would change the settings of an Oxyg
  * whether that would end the string and go on with settings, or bring in an escaped quote or character.
  */
 function cowboy_mcp_oxygen_adds_settings( string $text ): bool {
-    return (bool) preg_match( '/(?:^|")\s*[,}\]][\s,{}\[\]]*"(?:[^"\\\\]|\\\\.)*"\s*:|\\\\(?:"|u[0-9a-f]{4}|\s*$)/is', $text );
+    // Block markup and JSON-LD carry "key": pairs of their own; they are content, not an element's settings.
+    $text = (string) preg_replace( '/<!--.*?-->|<(script|style)\b[^>]*>.*?<\/\1>/is', '', $text );
+    // A value Oxygen shows can break out of the JSON string it sits in only if it ends the string, then gives a real key and a JSON value.
+    return (bool) preg_match( '/(?:^|")\s*[,}\]][\s,{}\[\]]*"(?:[^"\\\\]|\\\\.)*"\s*:\s*(?:["\[{]|-?\d|true|false|null)|\\\\(?:"|u[0-9a-f]{4}|\s*$)/is', $text );
 }
 
-/** Arguments that hold a whole content, code or a structure, not one value that an element could show in a setting. */
-const COWBOY_MCP_OXYGEN_CONTENT_ARGS = [ 
-    'content', 'blocks', 'operations', 'ops', 'edits', 'updates', 'search', 'replace', 'settings', 'global_settings', 'styles', 'css', 'custom_css',
-    'layout_css', 'js', 'html', 'elements', 'nodes', 'widgets', 'layout', 'sections', 'rows', 'panels_data', 'theme_json', 'body', 'message',
+/** Arguments whose value Oxygen may show inside an element's settings, where it could add settings of its own. Not whole contents, code or a password. */
+const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
+    'title', 'excerpt', 'name', 'short_description', 'description', 'meta', 'value', 'fields', 'alt', 'alt_text', 'caption',
+    'display_name', 'first_name', 'last_name', 'nickname', 'bio', 'url', 'address', 'cost',
 ];
 
 /** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
 function cowboy_mcp_oxygen_cleaned( string $text ): array {
-    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( sanitize_textarea_field( $text ) ), wp_unslash( wp_kses_post( $text ) ) ] );
+    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( sanitize_textarea_field( $text ) ), wp_unslash( wp_kses_post( $text ) ), wp_strip_all_tags( $text ) ] );
 }
 
 /** The dynamic data tags in texts, as written. */
@@ -366,7 +369,7 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
             $why = $why ?? cowboy_mcp_oxygen_content_guard( $text, $known );
         }
     } );
-    foreach ( array_diff_key( $args, array_flip( COWBOY_MCP_OXYGEN_CONTENT_ARGS ) ) as $field ) {
+    foreach ( array_intersect_key( $args, array_flip( COWBOY_MCP_OXYGEN_SHOWN_ARGS ) ) as $field ) {
         $field = [ $field ];
         array_walk_recursive( $field, static function ( $v ) use ( &$why ) {
             $why = $why ?? ( is_string( $v ) && null === json_decode( $v ) && cowboy_mcp_oxygen_adds_settings( $v ) ? COWBOY_MCP_OXYGEN_ADDS_SETTINGS : null );
@@ -395,7 +398,7 @@ function cowboy_mcp_oxygen_guarded( string $tool, array $known, callable $run ):
                 continue;
             }
             $why = cowboy_mcp_oxygen_content_guard( $new, $old ? array_merge( $known, cowboy_mcp_oxygen_known_data( $old->$field ) ) : $known );
-            if ( null === $why && 'post_content' !== $field && cowboy_mcp_oxygen_adds_settings( $new ) ) {
+            if ( null === $why && in_array( $field === 'post_title' ? 'title' : ( $field === 'post_excerpt' ? 'excerpt' : '' ), COWBOY_MCP_OXYGEN_SHOWN_ARGS, true ) && cowboy_mcp_oxygen_adds_settings( $new ) ) {
                 $why = COWBOY_MCP_OXYGEN_ADDS_SETTINGS;
             }
             if ( null !== $why ) {
