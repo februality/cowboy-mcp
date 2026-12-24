@@ -2243,7 +2243,7 @@ class Cowboy_MCP_Rollback {
 		$kept = []; // What plugins store on the live items, for a state that does not know it.
 		foreach ( wp_get_nav_menu_items( $target_id ) ?: [] as $existing ) {
 			if ( self::menu_meta_unknown( 'menu', $state ) ) {
-				$kept[ (int) $existing->db_id ] = self::menu_item_meta( (int) $existing->db_id );
+				$kept[ (int) $existing->db_id ] ??= self::menu_item_meta( (int) $existing->db_id );
 			}
 			wp_delete_post( (int) $existing->db_id, true );
 		}
@@ -3216,10 +3216,10 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 			$ctx       = class_exists( 'Cowboy_MCP_Auth' ) ? Cowboy_MCP_Auth::$current_key_context : [];
-			$object_id = substr( (string) ( $data['object_id'] ?? '' ), 0, 191 );
-			if ( Cowboy_MCP_Compat::cut_text( $object_id, 191 ) !== $object_id ) {
-				// It would name another object than the one that was changed (a file with a very long name, for example).
-				$object_id                     = Cowboy_MCP_Compat::cut_text( $object_id, 191 );
+			$object_id = Cowboy_MCP_Compat::cut_text( (string) ( $data['object_id'] ?? '' ), 191 );
+			if ( $object_id !== (string) ( $data['object_id'] ?? '' ) && 'wf_config' !== ( $data['object_type'] ?? '' ) ) {
+				// It names another object than the one that was changed: a file with a shorter name, for example.
+				// (The id of wf_config is a list of settings. Their undo writes what the before-state holds.)
 				$data['status']                = self::STATUS_NOT_UNDOABLE;
 				$data['not_undoable_reason'] ??= 'The name of the changed object could not be stored in full.';
 			}
