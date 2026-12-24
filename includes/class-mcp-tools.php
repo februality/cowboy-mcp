@@ -489,6 +489,15 @@ class Cowboy_MCP_Tools {
             $args = $checked;
         }
 
+        // Oxygen Classic runs its elements from any text a page shows, so no tool may write one there.
+        if ( function_exists( 'cowboy_mcp_oxygen_guard_args' ) && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
+            $guard = cowboy_mcp_oxygen_guard_args( $name, $args );
+            if ( is_wp_error( $guard ) ) {
+                $log_id = self::mcp_log( 'tool_call', [ 'tool' => $name, 'args' => self::log_args( $name, $args ), 'power_mode' => Cowboy_MCP_Security::power_mode_enabled() ] );
+                return self::tool_error_result( $name, $guard, $log_id );
+            }
+        }
+
         // Drafts-only credentials: judge creates and edit targets before any preview.
         // A live target is pointed at its draft copy (made here on first use); $drafts_ctx
         // carries that through to after_success() / abandon().
@@ -563,7 +572,7 @@ class Cowboy_MCP_Tools {
         try {
             ++self::$handler_depth;
             try {
-                $run    = static fn() => call_user_func( $handler, $args );
+                $run    = static fn() => function_exists( 'cowboy_mcp_oxygen_guarded' ) ? cowboy_mcp_oxygen_guarded( $name, static fn() => call_user_func( $handler, $args ) ) : call_user_func( $handler, $args );
                 $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( static fn() => Cowboy_MCP_Polylang::with_translated_terms( $run ) ) : $run();
             } finally {
                 --self::$handler_depth;

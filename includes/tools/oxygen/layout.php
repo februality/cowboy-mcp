@@ -51,7 +51,7 @@ const COWBOY_MCP_OXYGEN_KEY_TEXT  = '/^(?:icon-box-(?:heading|text)|testimonial-
 
 /** HTML and attributes that cannot run anything, for texts, the 'tag' setting and custom attributes. */
 const COWBOY_MCP_OXYGEN_HTML_TAGS  = '/^(?:a|abbr|address|article|aside|b|bdi|bdo|blockquote|br|button|caption|cite|code|dd|del|details|div|dl|dt|em|figcaption|figure|footer|h[1-6]|header|hr|i|img|ins|kbd|label|li|main|mark|nav|ol|p|picture|pre|q|s|samp|section|small|span|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|time|tr|u|ul|var|wbr)$/';
-const COWBOY_MCP_OXYGEN_HTML_ATTRS = '/^(?:aria-[a-z-]+|data-(?!wp-)[a-z0-9_-]+|alt|cite|class|colspan|datetime|decoding|dir|download|height|href|hreflang|id|itemprop|itemscope|itemtype|lang|loading|rel|reversed|role|rowspan|scope|sizes|src|srcset|start|style|tabindex|target|title|width)$/';
+const COWBOY_MCP_OXYGEN_HTML_ATTRS = '/^(?:aria-[a-z-]+|data-(?!wp-)[a-z0-9_-]+|alt|cite|class|colspan|align|datetime|decoding|dir|download|fetchpriority|height|href|hreflang|id|itemprop|itemscope|itemtype|lang|loading|rel|reversed|role|rowspan|scope|sizes|src|srcset|start|style|tabindex|target|title|type|width)$/';
 
 /** Functions a style may use; any other name before a bracket could be script. */
 const COWBOY_MCP_OXYGEN_CSS_FUNCTIONS = '/(?<![\w-])(?:calc|min|max|clamp|var|env|rgba?|hsla?|color|url|(?:repeating-)?(?:linear|radial|conic)-gradient|(?:translate|rotate|scale)(?:x|y|z|3d)?|skew[xy]?|matrix(?:3d)?|perspective|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia|cubic-bezier|steps|minmax|repeat|fit-content)\(/i';
@@ -62,6 +62,15 @@ const COWBOY_MCP_OXYGEN_PUBLIC_DATA = [
     'featured_image', 'featured_image_id', 'featured_image_title', 'featured_image_caption', 'featured_image_alt',
     'comments_link', 'comments_number', 'author', 'author_website_url', 'author_posts_url', 'author_bio', 'author_pic',
 ];
+
+/** The dynamic data an agent may add to a text: what a page is, not what somebody wrote in it. */
+const COWBOY_MCP_OXYGEN_DATA_IN_TEXT = [
+    'id', 'permalink', 'date', 'post_type', 'featured_image', 'featured_image_id', 'comments_link', 'comments_number',
+    'author_website_url', 'author_posts_url', 'author_pic', 'title', 'author', 'terms', 'archive_title',
+];
+
+/** The dynamic data that may sit in a setting an agent changes: it resolves to an id or an address, never to free text a visitor or an agent could fill with markup. */
+const COWBOY_MCP_OXYGEN_DATA_IN_SETTING = [ 'id', 'permalink', 'featured_image', 'featured_image_id', 'comments_link', 'author_posts_url', 'author_website_url', 'author_pic' ];
 
 /* ================================================================
  *  Reading
@@ -178,18 +187,107 @@ function cowboy_mcp_oxygen_strings( mixed $value ): array {
 function cowboy_mcp_oxygen_known( mixed $old ): array {
     $known = [];
     foreach ( cowboy_mcp_oxygen_strings( $old ) as $text ) {
-        if ( preg_match_all( '/\[[^\[\]]+\]/', $text, $m ) ) {
-            $known = array_merge( $known, cowboy_mcp_oxygen_tags( $text ), $m[0] );
+        foreach ( cowboy_mcp_oxygen_forms( $text ) as $form ) {
+            if ( preg_match_all( '/\[[^\[\]]+\]/', $form, $m ) ) {
+                $known = array_merge( $known, cowboy_mcp_oxygen_tags( $form ), $m[0] );
+            }
         }
     }
     return $known;
+}
+
+/**
+ * Why a text may not be saved anywhere on an Oxygen Classic site, or null. Oxygen's elements are shortcodes, some of them
+ * run code, and Oxygen does not check who wrote them when a page shows them from its content, excerpt or a field.
+ */
+function cowboy_mcp_oxygen_content_guard( string $text ): ?string {
+    if ( ! preg_match( '/[\[&\\\\]|oxy/i', $text ) ) {
+        return null;
+    }
+    foreach ( cowboy_mcp_oxygen_forms( $text ) as $form ) {
+        if ( preg_match( '/\[\s*\/?\s*(?:ct|oxy)[_-]/i', $form ) ) {
+            return 'it holds an Oxygen element written as a shortcode';
+        }
+        if ( preg_match( '/\+oxygen|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_/i', $form ) ) {
+            return 'it holds an encoded Oxygen tag';
+        }
+        if ( preg_match_all( '/\[\s*oxygen(?![\w-])[^\]]*/i', $form, $m ) ) {
+            foreach ( $m[0] as $tag ) {
+                $a = (array) shortcode_parse_atts( str_replace( '\"', '"', (string) preg_replace( '/^\[\s*oxygen/i', '', $tag ) ) );
+                if ( isset( $a['function'] ) || isset( $a['arguments'] ) || ! in_array( $a['data'] ?? '', COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) ) {
+                    return "it holds Oxygen's dynamic data, which can run a function or show private data";
+                }
+            }
+        }
+    }
+    return null;
+}
+
+/** Tools whose arguments the guard leaves alone: they have their own check, their steps are checked one by one, or they write code by design. */
+const COWBOY_MCP_OXYGEN_GUARD_SKIPS = [ 'wp_oxygen_update_layout', 'wp_oxygen_update_styles', 'wp_batch_execute', 'wp_write_file', 'wp_cli' ];
+
+/** Judge every text in the arguments of a tool that writes, whatever it writes to. */
+function cowboy_mcp_oxygen_guard_args( string $tool, array $args ): ?WP_Error {
+    if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) ) {
+        return null;
+    }
+    if ( 'wp_search_replace' === $tool ) {
+        unset( $args['search'] ); // Looking for such a text, to take it out, is fine.
+    }
+    $why = null;
+    array_walk_recursive( $args, static function ( $v ) use ( &$why ) {
+        $why = $why ?? ( is_string( $v ) ? cowboy_mcp_oxygen_content_guard( $v ) : null );
+    } );
+    return null === $why ? null : cowboy_mcp_oxygen_guard_error( $why );
+}
+
+function cowboy_mcp_oxygen_guard_error( string $why ): WP_Error {
+    return new WP_Error( 'unsafe_oxygen_content', "The text was refused: {$why}. Nothing was changed there. Change what a page shows with wp_oxygen_update_layout, or in Oxygen's editor." );
+}
+
+/**
+ * Run a tool and judge every post it saves as it will be stored: WordPress takes characters out of a text on the way,
+ * and what is left may read differently from the argument. A refused post is not written.
+ */
+function cowboy_mcp_oxygen_guarded( string $tool, callable $run ): mixed {
+    if ( preg_match( '/undo|restore/', $tool ) || in_array( $tool, [ 'wp_batch_execute', 'wp_cli' ], true ) ) {
+        return $run();
+    }
+    $refused = null;
+    $judge   = static function ( $empty, $post ) use ( &$refused ) {
+        if ( 'revision' === ( $post['post_type'] ?? '' ) ) {
+            return $empty;
+        }
+        $old = empty( $post['ID'] ) ? null : get_post( (int) $post['ID'] );
+        foreach ( [ 'post_content', 'post_excerpt', 'post_title' ] as $field ) {
+            $new = wp_unslash( (string) ( $post[ $field ] ?? '' ) );
+            $why = $old && $old->$field === $new ? null : cowboy_mcp_oxygen_content_guard( $new );
+            if ( null !== $why ) {
+                $refused = $why;
+                return true; // wp_insert_post() then stops with an error.
+            }
+        }
+        return $empty;
+    };
+    add_filter( 'wp_insert_post_empty_content', $judge, PHP_INT_MAX, 2 );
+    try {
+        $result = $run();
+    } finally {
+        remove_filter( 'wp_insert_post_empty_content', $judge, PHP_INT_MAX );
+    }
+    return null === $refused ? $result : cowboy_mcp_oxygen_guard_error( $refused );
 }
 
 /** A text in the forms Oxygen or WordPress may read it later: \u005b, entities, without markup, without slashes. */
 function cowboy_mcp_oxygen_forms( string $text ): array {
     $plain = (string) preg_replace_callback( '/\\\\+u([0-9a-f]{4})/i', static fn( $m ) => html_entity_decode( '&#x' . $m[1] . ';', ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $text );
     $plain = html_entity_decode( html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-    return array_values( array_unique( [ $text, $plain, (string) preg_replace( '/<[^>]*>/', '', $plain ), stripslashes( $plain ) ] ) );
+    $bare  = (string) preg_replace( '/<[^>]*>/', '', $plain );
+    do { // sanitize_text_field() and wp_kses() take these out, again and again.
+        $before = $bare;
+        $bare   = (string) preg_replace( '/%[a-f0-9]{2}|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/i', '', $bare );
+    } while ( $bare !== $before );
+    return array_values( array_unique( [ $text, $plain, (string) preg_replace( '/<[^>]*>/', '', $plain ), $bare, stripslashes( $plain ) ] ) );
 }
 
 /**
@@ -199,7 +297,7 @@ function cowboy_mcp_oxygen_forms( string $text ): array {
  * @param bool     $nested    The element sits inside a text, whose result Oxygen runs through the shortcodes once more.
  * @param bool     $shortcode One shortcode of another plugin is what this setting is for.
  */
-function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested = false, bool $shortcode = false ): ?string {
+function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested = false, bool $shortcode = false, bool $in_setting = false ): ?string {
     foreach ( cowboy_mcp_oxygen_forms( $text ) as $form ) {
         if ( preg_match( '/\+oxygen|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_|__SINGLE_QUOTE__/i', $form ) ) {
             return 'it holds an encoded Oxygen tag';
@@ -226,9 +324,15 @@ function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested
                 return 'it calls a PHP function';
             }
             foreach ( $a as $k => $v ) {
-                if ( ! preg_match( '/^[\w-]+$/', (string) $k ) || ! preg_match( '/^[\p{L}\p{N}\s.,:|\/&%#+_-]*$/u', (string) $v ) ) {
+                if ( ( 'format' !== $k && str_contains( (string) $v, ':' ) ) || ! preg_match( '/^[\w-]+$/', (string) $k ) || ! preg_match( '/^[\p{L}\p{N}\s.,:|\/&%#+_-]*$/u', (string) $v ) ) {
                     return "'" . sanitize_text_field( (string) $k ) . "' of the dynamic data holds more than plain text";
                 }
+            }
+            // In a setting, or in an attribute of a tag: only an id or an address.
+            $strict = $in_setting || preg_match( '/<[^>]*\[oxygen |=\s*"[^"]*\[oxygen |=\s*\'[^\']*\[oxygen /i', $form );
+            $may    = $strict ? COWBOY_MCP_OXYGEN_DATA_IN_SETTING : COWBOY_MCP_OXYGEN_DATA_IN_TEXT;
+            if ( ( $strict && isset( $a['default'] ) ) || ! in_array( $a['data'] ?? '', $may, true ) || ( isset( $a['link'] ) && ! in_array( $a['link'], COWBOY_MCP_OXYGEN_DATA_IN_SETTING, true ) ) ) {
+                return "the dynamic data '" . sanitize_text_field( (string) ( $a['data'] ?? '' ) ) . "' cannot be added here; set it in Oxygen's editor";
             }
             if ( $nested ) {
                 return "dynamic data cannot be added to an element inside a text; set it in Oxygen's editor";
@@ -247,7 +351,8 @@ function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested
                 if ( in_array( $found[0], $known, true ) ) {
                     continue;
                 }
-                if ( shortcode_exists( $found[1] ) || preg_match( '/^\w+[_-]\w/', $found[1] ) || preg_match( '/^\s+[\w-]+\s*=/', $found[2] ) ) {
+                // Some plugins register theirs for the public site only, so also what looks like one. Plain words such as [pre-order] are fine.
+                if ( shortcode_exists( $found[1] ) || str_contains( $found[1], '_' ) || preg_match( '/^\s+[\w-]+\s*=/', $found[2] ) ) {
                     return 'it holds the shortcode [' . sanitize_text_field( $found[1] ) . "]; add a ct_shortcode element with the setting 'full_shortcode' instead";
                 }
             }
@@ -261,9 +366,12 @@ function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested
 
 /** An address or attribute value that would run something: javascript:, or data: other than an image. */
 function cowboy_mcp_oxygen_script_address( string $value ): bool {
+    $value = (string) preg_replace( '/\[oxygen [^\[\]]*\]/i', '', $value );
     foreach ( cowboy_mcp_oxygen_forms( $value ) as $form ) {
         $flat = (string) preg_replace( '/[\x00-\x20\x7f\x{ad}\x{200b}-\x{200f}\x{2028}\x{2029}\x{feff}]+/u', '', $form );
-        if ( preg_match( '/(?:javascript|vbscript|livescript):|(?<![a-z-])data:(?!image\/(?:png|jpe?g|gif|webp|avif)[;,])/i', '' === $flat ? $form : $flat ) ) {
+        $flat = '' === $flat ? $form : $flat;
+        // A scheme only runs when it is what the address starts with.
+        if ( preg_match( '/^(?:javascript|vbscript|livescript):/i', $flat ) || preg_match( '/^data:(?!image\/(?:png|jpe?g|gif|webp|avif)[;,])/i', $flat ) ) {
             return true;
         }
     }
@@ -304,15 +412,21 @@ function cowboy_mcp_oxygen_value_problem( string $value, string $key ): ?string 
     if ( cowboy_mcp_oxygen_script_address( $plain ) ) {
         return 'an address that runs a script';
     }
-    if ( 'alt' === $key ) {
+    $k = strtolower( strtr( $key, '_', '-' ) );
+    $address = (bool) preg_match( '/^(?:url|src|href|link|map-address)$/', $k ); // Brackets are ordinary in an address.
+    if ( preg_match( '/^(?:[a-z0-9-]+-)?font-family$/', $k ) && preg_match( "/^[\\p{L}\\p{N}\\s,'_-]*$/u", $plain ) ) {
+        return null;
+    }
+    if ( 'alt' === $key || 'alt' === $k ) {
         return preg_match( '/["<>`]/', $plain, $m ) ? $m[0] : null;
     }
     $plain = (string) preg_replace( '/\\\\[0-9a-f]{1,6}/i', '', $plain ); // CSS characters such as \00bb.
     if ( preg_match( '/[<>"\'`{};\\\\\x00-\x08\x0b\x0c\x0e-\x1f]|&(?:#|lt|gt|quot|apos|lbrack|rbrack|lcub|rcub|grave)/i', $plain, $m ) ) {
         return $m[0];
     }
-    return str_contains( (string) preg_replace( COWBOY_MCP_OXYGEN_CSS_FUNCTIONS, '', $plain ), '(' ) ? '(' : null;
+    return ! $address && str_contains( (string) preg_replace( COWBOY_MCP_OXYGEN_CSS_FUNCTIONS, '', $plain ), '(' ) ? '(' : null;
 }
+
 
 /** A setting an agent may never change or remove, and why; null for the others. */
 function cowboy_mcp_oxygen_key_problem( string $key ): ?string {
@@ -370,7 +484,7 @@ function cowboy_mcp_oxygen_unsafe( mixed $new, mixed $old, bool $allow, array $k
         return null;
     }
     $what = '' === $key ? 'The text' : "'{$key}'";
-    $why  = cowboy_mcp_oxygen_tag_problem( $new, $known, $nested, 'full-shortcode' === $k && '' !== $new );
+    $why  = cowboy_mcp_oxygen_tag_problem( $new, $known, $nested, 'full-shortcode' === $k && '' !== $new, '' !== $key );
     // Some settings are stored encoded, and Oxygen decodes them when it shows the element.
     $inner = null === $why && preg_match( '/^[A-Za-z0-9+\/\s]{8,}={0,2}$/', $new ) ? (string) base64_decode( $new, true ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- To check what Oxygen would decode.
     $inner = preg_match( '/[<\[]/', $inner ) && mb_check_encoding( $inner, 'UTF-8' ) ? $inner : '';
@@ -387,6 +501,35 @@ function cowboy_mcp_oxygen_unsafe( mixed $new, mixed $old, bool $allow, array $k
     }
     $hit = '' === $key || preg_match( COWBOY_MCP_OXYGEN_KEY_TEXT, $k ) ? cowboy_mcp_oxygen_html_problem( $new ) : ( '' !== $inner ? 'encoded markup' : cowboy_mcp_oxygen_value_problem( $new, $k ) );
     return null === $hit ? null : "{$what} contains '{$hit}'.{$flag}";
+}
+
+/** Visit the elements that sit inside the text of another one, or in a shortcode wrapper. Oxygen runs shortcodes over what they give. */
+function cowboy_mcp_oxygen_walk_nested( array $nodes, callable $each, bool $nested = false ): void {
+    foreach ( $nodes as $n ) {
+        if ( $nested ) {
+            $each( $n );
+        }
+        cowboy_mcp_oxygen_walk_nested( (array) ( $n['children'] ?? [] ), $each, $nested || cowboy_mcp_oxygen_has_text( $n ) || 'ct_nestable_shortcode' === ( $n['name'] ?? '' ) );
+    }
+}
+
+/**
+ * Why the finished layout is unsafe because of an element inside a text, or null: it may hold no dynamic data or
+ * shortcode that it did not hold there before, whatever order the changes came in.
+ */
+function cowboy_mcp_oxygen_nested_problem( array $new, array $old ): ?string {
+    $had = [];
+    $why = null;
+    cowboy_mcp_oxygen_walk_nested( $old['children'], static function ( $n ) use ( &$had ) {
+        $had[ (int) ( $n['id'] ?? 0 ) ] = $n['options'] ?? [];
+    } );
+    cowboy_mcp_oxygen_walk_nested( $new['children'], static function ( $n ) use ( $had, &$why ) {
+        $old = $had[ (int) ( $n['id'] ?? 0 ) ] ?? [];
+        foreach ( array_diff( cowboy_mcp_oxygen_strings( $n['options'] ?? [] ), cowboy_mcp_oxygen_strings( $old ) ) as $text ) {
+            $why = $why ?? cowboy_mcp_oxygen_tag_problem( $text, cowboy_mcp_oxygen_known( $old ), true );
+        }
+    } );
+    return $why;
 }
 
 /** Why a layout cannot be edited safely as it is stored, or null. */
@@ -749,6 +892,10 @@ function cowboy_mcp_oxygen_layout_plan( array $args ): array|WP_Error {
     }
     $new             = $tree;
     $new['children'] = cowboy_mcp_oxygen_build( $index, $moved );
+    $nested_why      = cowboy_mcp_oxygen_nested_problem( $new, $tree );
+    if ( null !== $nested_why ) {
+        return new WP_Error( 'invalid_changes', 'An element placed inside a text was refused: ' . rtrim( $nested_why, '.' ) . '. Nothing was changed.' );
+    }
     $report          = [ 'post_id' => $post_id, 'title' => $post->post_title ];
     foreach ( $done as $what => $list ) {
         if ( $list ) {

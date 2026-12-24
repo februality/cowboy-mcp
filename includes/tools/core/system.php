@@ -320,6 +320,16 @@ return [
                 $targets = $wpdb->get_results( $select_sql, ARRAY_A ) ?: [];
 
                 // REPLACE() is case-sensitive and non-overlapping, like str_replace() / strpos().
+                // On an Oxygen Classic site no replacement may leave one of Oxygen's elements in a text, whatever was allowed.
+                if ( function_exists( 'cowboy_mcp_oxygen_content_guard' ) ) {
+                    foreach ( $targets as $t ) {
+                        $new = str_replace( $search, $replace, (string) $t['post_content'] );
+                        $why = $new === $t['post_content'] ? null : cowboy_mcp_oxygen_content_guard( $new );
+                        if ( null !== $why ) {
+                            return new WP_Error( 'unsafe_oxygen_content', "Post #{$t['ID']} was refused: {$why}. Nothing was changed." );
+                        }
+                    }
+                }
                 if ( empty( $a['allow_unfiltered_html'] ) ) {
                     foreach ( $targets as $t ) {
                         if ( cowboy_mcp_search_replace_adds_markup( (string) $t['post_content'], $search, $replace ) ) {
