@@ -168,7 +168,7 @@ function cowboy_mcp_i18n_term_copied( WP_Term $source, array $args, int $new = 0
         'parent'      => ! isset( $args['parent'] ) && cowboy_mcp_i18n_term_parent_for( $source, $args['language'] ) > 0,
     ];
     // Polylang copies the term fields it is given names for, and no others.
-    $asked = (array) apply_filters( 'pll_copy_term_metas', [], false, $source->term_id, $new, $args['language'] );
+    $asked = (array) apply_filters( 'pll_copy_term_metas', [], false, $source->term_id, $new, $args['language'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Polylang's own filter.
     $keys  = array_intersect( array_map( 'strval', array_keys( get_term_meta( $source->term_id ) ) ), $asked );
     return [
         'fields'        => array_keys( array_filter( $fields ) ),
