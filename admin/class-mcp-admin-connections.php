@@ -611,8 +611,8 @@ class Cowboy_MCP_Admin_Connections {
                     echo ' ';
                     echo wp_kses( __( 'Name it, paste the link as the <strong>Server URL</strong>, keep Authentication on <strong>OAuth</strong>, tick the risk acknowledgement and click <strong>Create as a plugin</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] );
                 ?></p>
-                <?php // Seen live 2026-11-06 on a workspace without that permission: the menu offers only these two. ?>
-                <p class="description"><?php echo wp_kses( __( 'Only <strong>Create plugin</strong> and <strong>Upload plugin archive</strong> in the menu? Your workspace has not given you the <strong>Create plugins with MCPs</strong> permission; ask a workspace admin.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
+                <?php // Seen live 2026-11-06 on a workspace without that permission: the menu offers only these two. Some personal accounts lack the option too. ?>
+                <p class="description"><?php echo wp_kses( __( 'Only <strong>Create plugin</strong> and <strong>Upload plugin archive</strong> in the menu? In a workspace, ask an admin for the <strong>Create plugins with MCPs</strong> permission. A personal account may not have the option at all.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p>
             <?php
             self::step_close();
             $approve_num = '4';
@@ -636,10 +636,14 @@ class Cowboy_MCP_Admin_Connections {
         <?php self::step_open( $approve_num, __( 'Approve access', 'cowboy-mcp' ), '' ); ?>
                 <p><?php echo wp_kses( $approve_text, [ 'strong' => [] ] ); ?></p>
                 <?php if ( $is_chatgpt ) : ?>
-                    <?php // Plus verified live 2026-11-06 (personal account: added, signed in, tool call); workspace rule from help.openai.com 12584461. ?>
+                    <?php
+                    // Plans and workspace rule: help.openai.com 12584461, read 2026-12-23 (Business and Enterprise/Edu, web only; Plus and Pro not
+                    // mentioned; OpenAI staff speak of "all eligible users", community.openai.com 1402157). Plus: our live test 2026-11-06
+                    // (added, signed in, tool call); others report the option missing. Pro: untested, so not mentioned.
+                    ?>
                     <details class="mcp-local-details">
                         <summary><?php esc_html_e( 'Which ChatGPT plans work?', 'cowboy-mcp' ); ?></summary>
-                        <div class="mcp-local-details-body"><p><?php echo wp_kses( __( 'Custom MCP servers work in ChatGPT on the web. A personal <strong>Plus</strong> account can add and use one. In a <strong>Business, Enterprise or Edu</strong> workspace you need the <strong>Create plugins with MCPs</strong> permission: on Business only workspace admins and owners have it; on Enterprise and Edu an admin grants it by role.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p></div>
+                        <div class="mcp-local-details-body"><p><?php echo wp_kses( __( 'OpenAI offers custom MCP servers in <strong>Business, Enterprise and Edu</strong> workspaces, on the web. You need the <strong>Create plugins with MCPs</strong> permission there: on Business only workspace admins and owners have it; on Enterprise and Edu an admin grants it by role. A personal <strong>Plus</strong> account worked in our test in November 2026, but OpenAI does not list it, and the option can be missing.', 'cowboy-mcp' ), [ 'strong' => [] ] ); ?></p></div>
                     </details>
                 <?php else : ?>
                     <?php self::render_claude_plan_details( $oauth_on, false ); ?>
