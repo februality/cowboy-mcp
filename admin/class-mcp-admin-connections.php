@@ -1082,6 +1082,12 @@ class Cowboy_MCP_Admin_Connections {
             <summary><?php esc_html_e( 'Getting a certificate error?', 'cowboy-mcp' ); ?></summary>
             <div class="mcp-local-details-body">
                 <p><?php echo wp_kses( __( 'Local sites usually use a self-signed certificate that AI tools reject. Since this site runs on this computer, use the plain <code>http://</code> address instead: the connection never leaves your machine. Avoid the <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code> workaround: it disables certificate checks for everything that tool connects to.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
+                <?php
+                if ( 'claude-code' === $slug ) {
+                    self::render_claude_code_remove( 'mcp-cmd-remove-http-claude-code' );
+                    echo '<p>' . esc_html__( 'Then add the server with the key in a header:', 'cowboy-mcp' ) . '</p>';
+                }
+                ?>
                 <?php self::render_code( $alt_id, $alt_snippet, $title, __( 'Copy setup command', 'cowboy-mcp' ) ); ?>
             </div>
         </details>
@@ -1545,11 +1551,14 @@ class Cowboy_MCP_Admin_Connections {
             <div class="mcp-local-details-body cmcp-key-fallback-body">
                 <p class="description"><?php esc_html_e( 'For headless setups, CI, or a tool that cannot open a browser.', 'cowboy-mcp' ); ?></p>
                 <?php self::render_key_step( $slug, $label, $new_key, ! empty( $keys ), 'a' ); ?>
+                <?php
+                if ( 'claude-code' === $slug ) {
+                    self::render_claude_code_remove( 'mcp-cmd-remove-claude-code' );
+                }
+                ?>
                 <p><?php esc_html_e( 'Then add the server with the key in a header:', 'cowboy-mcp' ); ?></p>
                 <?php self::render_code( 'mcp-cmd-' . $slug, self::install_snippet( $slug, $domain, $endpoint, $key_display ), self::snippet_title( $slug ), __( 'Copy setup command', 'cowboy-mcp' ), [ 'start' => $slug, 'mode' => 'key' ] ); ?>
-                <?php if ( 'claude-code' === $slug ) : ?>
-                    <?php self::render_claude_code_remove_note(); ?>
-                <?php elseif ( 'codex' === $slug ) : ?>
+                <?php if ( 'codex' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Codex reads the key each time it starts, so also add the <code>export</code> line to your shell profile (e.g. <code>~/.zshrc</code>).', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
                 <?php elseif ( 'opencode' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'OpenCode 1.x: leave out <code>--global</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
@@ -1599,11 +1608,16 @@ class Cowboy_MCP_Admin_Connections {
         <?php
     }
 
-    /** Under Claude Code's key commands: `claude mcp remove` says "No MCP server named …" when there is nothing to remove. */
-    private static function render_claude_code_remove_note(): void {
+    /**
+     * Before Claude Code's key commands: `claude mcp add` refuses a name that exists ("already exists in user config", exit 1), so
+     * a new key would not be saved (2.1.358, live 2026-12-23). A snippet of its own: ";" is no separator in Windows' cmd.exe, and
+     * `claude` swallows a second line pasted into a shell without bracketed paste (macOS bash 3.2).
+     */
+    private static function render_claude_code_remove( string $id ): void {
         ?>
-        <p class="description"><?php esc_html_e( 'This first removes an older entry with the same name. If it says there is none, that is fine.', 'cowboy-mcp' ); ?></p>
+        <p><?php esc_html_e( 'Added this site to Claude Code before? Remove the old entry first:', 'cowboy-mcp' ); ?></p>
         <?php
+        self::render_code( $id, 'claude mcp remove -s user ' . self::server_name_for( 'claude-code' ), __( 'terminal', 'cowboy-mcp' ), __( 'Copy setup command', 'cowboy-mcp' ) );
     }
 
     /** Gemini CLI asks on its first start in a folder; in an untrusted one it starts no MCP server and lists it as Disabled (0.74.1). */
@@ -1634,11 +1648,14 @@ class Cowboy_MCP_Admin_Connections {
         };
         ?>
         <?php self::step_open( '2', __( 'Add the server to your tool', 'cowboy-mcp' ), '' ); ?>
+                <?php
+                if ( 'claude-code' === $slug ) {
+                    self::render_claude_code_remove( 'mcp-cmd-remove-claude-code' );
+                }
+                ?>
                 <p><?php echo $intro; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped per-branch in the match above. ?></p>
                 <?php self::render_code( $code_id, self::install_snippet( $slug, $domain, $endpoint, $key_display ), self::snippet_title( $slug ), __( 'Copy setup command', 'cowboy-mcp' ), $copy_attrs ); ?>
-                <?php if ( 'claude-code' === $slug ) : ?>
-                    <?php self::render_claude_code_remove_note(); ?>
-                <?php elseif ( 'gemini-cli' === $slug ) : ?>
+                <?php if ( 'gemini-cli' === $slug ) : ?>
                     <?php self::render_gemini_trust_note(); ?>
                 <?php elseif ( 'deepseek-harness' === $slug ) : ?>
                     <p class="description"><?php echo wp_kses( __( 'Then restart DeepSeek Harness so it reads the key. On Windows the file is <code>%USERPROFILE%\.dsh\.env</code>.', 'cowboy-mcp' ), [ 'code' => [] ] ); ?></p>
@@ -1709,10 +1726,8 @@ class Cowboy_MCP_Admin_Connections {
         [ $hname, $hvalue ] = self::key_header( $key_display );
         $stripped           = self::header_stripped();
         return match ( $slug ) {
-            // `claude mcp add` refuses a name that exists ("already exists in user config", exit 1), so the new key would not be
-            // saved. `remove` exits 1 when there is nothing to remove, so never &&. Not two lines either: `claude` swallows a second
-            // line pasted into a shell without bracketed paste (macOS bash 3.2), and the key is lost (2.1.358, live 2026-12-23).
-            'claude-code'    => 'claude mcp remove -s user ' . $domain . '; claude mcp add -s user --transport http ' . $domain . ' ' . $endpoint . ' --header "' . $hname . ': ' . $hvalue . '"',
+            // An existing entry has to go first: render_claude_code_remove().
+            'claude-code'    => 'claude mcp add -s user --transport http ' . $domain . ' ' . $endpoint . ' --header "' . $hname . ': ' . $hvalue . '"',
             // `codex mcp add` has no header option besides --bearer-token-env-var (Authorization only); config.toml's
             // env_http_headers takes any header name (codex mcp get --json, 0.167.2, 2026-11-12). `codex mcp remove` first keeps
             // re-runs valid: a second [mcp_servers."<name>"] table is a duplicate key and Codex will not start at all. remove exits 0
