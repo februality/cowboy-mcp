@@ -14,6 +14,9 @@ class Cowboy_MCP_Checkpoint {
 	const TEMP_PREFIX = '_cmcp_restore_';
 	const OLD_PREFIX  = '_cmcp_old_';
 
+	/** Longest table name MySQL and MariaDB accept. */
+	const MAX_TABLE_NAME = 64;
+
 	/** The $wpdb placeholder esc_sql() leaves in place of `%` (found in pre-1.7.1 dumps). */
 	const PLACEHOLDER_RE = '/\{[0-9a-f]{64}\}/';
 
@@ -430,7 +433,7 @@ class Cowboy_MCP_Checkpoint {
 		$expected = array_diff_key( (array) json_decode( (string) $row['tables'], true ), array_flip( $skipped ) );
 		foreach ( $expected as $t => $count ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$actual = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . self::TEMP_PREFIX . $t . '`' );
+			$actual = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . self::work_table( self::TEMP_PREFIX, $t ) . '`' );
 			if ( $actual !== (int) $count ) {
 				self::drop_prefixed( self::TEMP_PREFIX );
 				return new WP_Error( 'checkpoint_failed', "Row-count mismatch on {$t} ({$actual} vs {$count}); originals untouched." );
@@ -443,7 +446,7 @@ class Cowboy_MCP_Checkpoint {
 		if ( 'content' === $method ) {
 			foreach ( $tables as $t ) {
 				$want = $checksums[ $t ] ?? null;
-				$got  = self::table_fingerprint( self::TEMP_PREFIX . $t );
+				$got  = self::table_fingerprint( self::work_table( self::TEMP_PREFIX, $t ) );
 				if ( ! is_array( $want ) || $got['rows'] !== (int) ( $want['rows'] ?? -1 ) || $got['sum'] !== (int) ( $want['sum'] ?? -1 ) ) {
 					self::drop_prefixed( self::TEMP_PREFIX );
 					return new WP_Error( 'checkpoint_verify_failed', "Restored data for {$t} does not match the checkpoint; originals untouched." );
@@ -458,8 +461,8 @@ class Cowboy_MCP_Checkpoint {
 		if ( in_array( $wpdb->options, $tables, true ) ) {
 			foreach ( array_keys( $preserved ) as $opt ) {
 				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s', self::TEMP_PREFIX . $wpdb->options, $opt ) );
-				$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (option_name, option_value, autoload) SELECT option_name, option_value, autoload FROM %i WHERE option_name = %s', self::TEMP_PREFIX . $wpdb->options, $wpdb->options, $opt ) );
+				$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s', self::work_table( self::TEMP_PREFIX, $wpdb->options ), $opt ) );
+				$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (option_name, option_value, autoload) SELECT option_name, option_value, autoload FROM %i WHERE option_name = %s', self::work_table( self::TEMP_PREFIX, $wpdb->options ), $wpdb->options, $opt ) );
 				// phpcs:enable
 			}
 		}
@@ -469,9 +472,9 @@ class Cowboy_MCP_Checkpoint {
 		$pairs = [];
 		foreach ( $tables as $t ) {
 			if ( in_array( $t, $live, true ) ) {
-				$pairs[] = '`' . $t . '` TO `' . self::OLD_PREFIX . $t . '`';
+				$pairs[] = '`' . $t . '` TO `' . self::work_table( self::OLD_PREFIX, $t ) . '`';
 			}
-			$pairs[] = '`' . self::TEMP_PREFIX . $t . '` TO `' . $t . '`';
+			$pairs[] = '`' . self::work_table( self::TEMP_PREFIX, $t ) . '` TO `' . $t . '`';
 		}
 		self::drop_prefixed( self::OLD_PREFIX );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -542,11 +545,11 @@ class Cowboy_MCP_Checkpoint {
 		// Longest names first so `wp_posts` never partially rewrites `wp_postsX`.
 		usort( $tables, fn( $a, $b ) => strlen( $b ) <=> strlen( $a ) );
 		$search  = array_map( fn( $t ) => "`{$t}`", $tables );
-		$replace = array_map( fn( $t ) => '`' . self::TEMP_PREFIX . $t . '`', $tables );
+		$replace = array_map( fn( $t ) => '`' . self::work_table( self::TEMP_PREFIX, $t ) . '`', $tables );
 		$rewritten = 0;
 		$temp_map = [];
 		foreach ( $tables as $t ) {
-			$temp_map[ $t ] = self::TEMP_PREFIX . $t;
+			$temp_map[ $t ] = self::work_table( self::TEMP_PREFIX, $t );
 		}
 
 		while ( ! gzeof( $gz ) ) {
@@ -619,6 +622,15 @@ class Cowboy_MCP_Checkpoint {
 		 */
 		do_action( 'cowboy_mcp_checkpoint_imported' );
 		return $rewritten;
+	}
+
+	/**
+	 * Name of a table's temporary copy during a restore. A name that would not fit (WooCommerce's
+	 * longest table on a long table prefix) is hashed; the work prefix stays, so cleanup finds it.
+	 */
+	private static function work_table( string $prefix, string $table ): string {
+		$name = $prefix . $table;
+		return strlen( $name ) <= self::MAX_TABLE_NAME ? $name : $prefix . md5( $table );
 	}
 
 	/** Drop all tables carrying one of our work prefixes. */
