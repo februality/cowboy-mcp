@@ -99,7 +99,7 @@ class Cowboy_MCP_Audit_Log {
 		$data = [
 			'event'         => substr( $event, 0, 50 ),
 			'key_id'        => substr( $context['key_id'] ?? '', 0, 12 ) ?: null,
-			'key_label'     => isset( $context['key_label'] ) ? substr( $context['key_label'], 0, 255 ) : null,
+			'key_label'     => isset( $context['key_label'] ) ? Cowboy_MCP_Compat::cut_text( (string) $context['key_label'], 255 ) : null,
 			'tool'          => isset( $context['tool'] ) ? substr( $context['tool'], 0, 100 ) : null,
 			'args'          => $args,
 			'result_status' => isset( $context['result_status'] ) ? substr( $context['result_status'], 0, 20 ) : null,

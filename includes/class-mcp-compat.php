@@ -34,6 +34,16 @@ class Cowboy_MCP_Compat {
 	/** @var array|null Per-request cache of scanned plugins. */
 	private static ?array $plugins_cache = null;
 
+	/**
+	 * A text for a database column, cut to this many bytes but never inside a character. Bytes that are not UTF-8 are
+	 * left out: $wpdb->insert() refuses the whole row for one of them. The pattern is the one $wpdb checks with.
+	 */
+	public static function cut_text( string $text, int $bytes ): string {
+		$character = '[\x00-\x7F]|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]'
+			. '|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}';
+		return (string) preg_replace( "/((?:$character){1,40})|./s", '$1', substr( $text, 0, $bytes ) );
+	}
+
 	/* ============================================================
 	 * Paths — derived from plugin_dir_path() (COWBOY_MCP_PATH) and
 	 * wp_upload_dir() instead of the WP_CONTENT_DIR / WP_PLUGIN_DIR / ABSPATH

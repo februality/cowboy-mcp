@@ -178,7 +178,7 @@ class Cowboy_MCP_Checkpoint {
 		gzclose( $gz );
 
 		$record = [
-			'label'        => substr( $label !== '' ? $label : 'Checkpoint', 0, 255 ),
+			'label'        => Cowboy_MCP_Compat::cut_text( $label !== '' ? $label : 'Checkpoint', 255 ),
 			'trigger_type' => substr( $trigger, 0, 20 ),
 			'file'         => $fname,
 			'size_bytes'   => filesize( $path ) ?: 0,
@@ -697,7 +697,7 @@ class Cowboy_MCP_Checkpoint {
 		if ( self::command_is_read_only( $command ) ) {
 			return null;
 		}
-		$result = self::create( 'Before wp_cli: ' . substr( $command, 0, 180 ), 'auto_wp_cli' );
+		$result = self::create( 'Before wp_cli: ' . Cowboy_MCP_Compat::cut_text( $command, 180 ), 'auto_wp_cli' );
 		if ( is_wp_error( $result ) ) {
 			Cowboy_MCP_Auth::log( 'checkpoint_failed', [ 'tool' => 'wp_cli', 'error' => $result->get_error_message() ] );
 			return null;
@@ -737,7 +737,7 @@ class Cowboy_MCP_Checkpoint {
 		if ( isset( $s['auto_checkpoint_updates'] ) && empty( $s['auto_checkpoint_updates'] ) ) {
 			return null;
 		}
-		$result = self::create( substr( $label, 0, 190 ), 'auto_update' );
+		$result = self::create( Cowboy_MCP_Compat::cut_text( $label, 190 ), 'auto_update' );
 		if ( is_wp_error( $result ) ) {
 			Cowboy_MCP_Auth::log( 'checkpoint_failed', [ 'tool' => 'installer', 'error' => $result->get_error_message() ] );
 			return null;
