@@ -324,7 +324,7 @@ return [
                 if ( function_exists( 'cowboy_mcp_oxygen_content_guard' ) ) {
                     foreach ( $targets as $t ) {
                         $new = str_replace( $search, $replace, (string) $t['post_content'] );
-                        $why = $new === $t['post_content'] ? null : cowboy_mcp_oxygen_content_guard( $new );
+                        $why = $new === $t['post_content'] ? null : cowboy_mcp_oxygen_content_guard( $new, cowboy_mcp_oxygen_known_data( (string) $t['post_content'] ) );
                         if ( null !== $why ) {
                             return new WP_Error( 'unsafe_oxygen_content', "Post #{$t['ID']} was refused: {$why}. Nothing was changed." );
                         }

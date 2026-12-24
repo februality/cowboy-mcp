@@ -572,7 +572,7 @@ class Cowboy_MCP_Tools {
         try {
             ++self::$handler_depth;
             try {
-                $run    = static fn() => function_exists( 'cowboy_mcp_oxygen_guarded' ) ? cowboy_mcp_oxygen_guarded( $name, static fn() => call_user_func( $handler, $args ) ) : call_user_func( $handler, $args );
+                $run    = static fn() => function_exists( 'cowboy_mcp_oxygen_guarded' ) ? cowboy_mcp_oxygen_guarded( $name, $args, static fn() => call_user_func( $handler, $args ) ) : call_user_func( $handler, $args );
                 $result = class_exists( 'Cowboy_MCP_Drafts' ) && Cowboy_MCP_Drafts::active() ? Cowboy_MCP_Drafts::isolated( static fn() => Cowboy_MCP_Polylang::with_translated_terms( $run ) ) : $run();
             } finally {
                 --self::$handler_depth;
