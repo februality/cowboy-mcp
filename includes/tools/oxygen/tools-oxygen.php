@@ -19,7 +19,7 @@ return [
     'tools' => [
         Cowboy_MCP_Tools::tool( 'wp_oxygen_list_layouts', '[Oxygen Classic] List the pages, posts and templates that have an Oxygen Classic layout, with their number of elements. A template (post type ct_template) shows on every page that uses it.', [
             'post_type' => [ 'type' => 'string', 'description' => 'Limit to one post type, e.g. page or ct_template (default: all)' ],
-            'search'    => [ 'type' => 'string', 'description' => 'Search in titles and content' ],
+            'search'    => [ 'type' => 'string', 'description' => 'Search in titles' ],
             'limit'     => [ 'type' => 'integer', 'description' => 'Max items (1-100)', 'default' => 50 ],
             'offset'    => [ 'type' => 'integer', 'description' => 'Items to skip', 'default' => 0 ],
         ], [ 'title' => 'List Oxygen Layouts' ] + $cowboy_mcp_oxygen_ro ),
@@ -64,29 +64,24 @@ return [
 
     'handlers' => [
         'wp_oxygen_list_layouts' => function ( array $a ): array|WP_Error {
-            $limit = max( 1, min( 100, (int) ( $a['limit'] ?? 50 ) ) );
-            $types = ! empty( $a['post_type'] ) ? [ sanitize_key( (string) $a['post_type'] ) ] : array_values( array_diff( get_post_types(), [ 'revision' ] ) );
-            $q     = new WP_Query( [
-                'post_type'      => $types,
-                'post_status'    => [ 'publish', 'draft', 'pending', 'private', 'future' ],
-                's'              => sanitize_text_field( (string) ( $a['search'] ?? '' ) ),
-                'posts_per_page' => $limit,
-                'offset'         => max( 0, (int) ( $a['offset'] ?? 0 ) ),
-                'orderby'        => [ 'post_type' => 'ASC', 'ID' => 'ASC' ],
-                'meta_query'     => [ [ 'key' => '_ct_builder_json', 'value' => '"children"', 'compare' => 'LIKE' ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-            ] );
+            global $wpdb;
+            $limit  = max( 1, min( 100, (int) ( $a['limit'] ?? 50 ) ) );
+            $offset = max( 0, (int) ( $a['offset'] ?? 0 ) );
+            $like   = '%' . $wpdb->esc_like( sanitize_text_field( (string) ( $a['search'] ?? '' ) ) ) . '%';
+            $type   = sanitize_key( (string) ( $a['post_type'] ?? '' ) );
+            // Not WP_Query: plugins that filter it can hide Oxygen's templates.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $ids   = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_ct_builder_json' AND m.meta_value LIKE %s WHERE p.post_type <> 'revision' AND p.post_status IN ('publish','draft','pending','private','future') AND ( %s = '' OR p.post_type = %s ) AND p.post_title LIKE %s ORDER BY p.post_type, p.ID", '%"children"%', $type, $type, $like ) ) );
+            $ids   = array_values( array_filter( $ids, static fn( $id ) => current_user_can( 'edit_post', $id ) ) );
             $rows = [];
-            foreach ( $q->posts as $p ) {
-                if ( ! current_user_can( 'edit_post', $p->ID ) ) {
-                    continue;
-                }
+            foreach ( array_map( 'get_post', array_slice( $ids, $offset, $limit ) ) as $p ) {
                 $count = 0;
                 cowboy_mcp_oxygen_walk( cowboy_mcp_oxygen_tree( $p->ID )['children'] ?? [], static function () use ( &$count ) {
                     $count++;
                 } );
                 $rows[] = [ 'id' => $p->ID, 'title' => $p->post_title, 'post_type' => $p->post_type, 'status' => $p->post_status, 'elements' => $count ];
             }
-            return [ 'total' => (int) $q->found_posts, 'count' => count( $rows ), 'layouts' => $rows ];
+            return [ 'total' => count( $ids ), 'count' => count( $rows ), 'layouts' => $rows ];
         },
 
         'wp_oxygen_get_layout' => function ( array $a ): array|WP_Error {

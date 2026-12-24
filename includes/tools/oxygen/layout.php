@@ -578,14 +578,14 @@ function cowboy_mcp_oxygen_rebuild_css( int $post_id ): bool {
         while ( ob_get_level() > $level ) {
             ob_end_clean();
         }
-        $GLOBALS['oxygen_vsb_css_caching_active'] = false;
-        $oxygen_doing_oxygen_elements             = $doing; // Left on, it makes the next save skip encoding the code settings.
+        $GLOBALS['oxygen_vsb_css_caching_active'] = false; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Oxygen's own.
+        $oxygen_doing_oxygen_elements             = $doing; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Oxygen's own: left on, it makes the next save skip encoding the code settings.
     }
 }
 
 /** Save a layout the way Oxygen's editor does (ct_save_components_tree_as_post(), read in 4.9.8). */
 function cowboy_mcp_oxygen_store( int $post_id, array $tree ): bool|WP_Error {
-    $GLOBALS['oxygen_doing_oxygen_elements'] = false;
+    $GLOBALS['oxygen_doing_oxygen_elements'] = false; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Oxygen's own.
     $encoded             = $tree;
     $encoded['children'] = ct_base64_encode_decode_tree( $encoded['children'] );
     $shortcodes          = $tree['children'] ? components_json_to_shortcodes( (string) wp_json_encode( $encoded ) ) : '';
@@ -696,7 +696,7 @@ function cowboy_mcp_oxygen_rebuild_global_css( string $option ): int {
     global $wpdb, $oxygen_vsb_global_colors;
     $left = 0;
     if ( 'oxygen_vsb_global_colors' === $option ) {
-        $oxygen_vsb_global_colors = oxy_get_global_colors();
+        $oxygen_vsb_global_colors = oxy_get_global_colors(); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Oxygen's own.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
         $ids  = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT m.post_id FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = '_ct_builder_json' AND p.post_type <> 'revision' AND p.post_status <> 'trash' AND m.meta_value LIKE %s", '%' . $wpdb->esc_like( 'color(' ) . '%' ) );
         $left = max( 0, count( $ids ) - COWBOY_MCP_OXYGEN_MAX_REBUILD );
