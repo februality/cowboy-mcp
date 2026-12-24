@@ -201,7 +201,7 @@ function cowboy_mcp_oxygen_known( mixed $old ): array {
  *
  * WordPress takes things out of a text when it saves it and again when it shows it (tags, comments, other shortcodes, %xx,
  * backslashes, "\0", control characters), and its functions do not agree on where a messy one ends. So only plain ones, which all of
- * them read alike, are passed over here; anything else in front of or inside a possible name counts as one of Oxygen's.
+ * them read alike, are passed over here; any other character in front of or inside a possible name counts as one that could be taken out.
  */
 function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
     $names = [ 'ct_', 'oxy_', 'oxy-', 'oxygen' ];
@@ -311,8 +311,15 @@ const COWBOY_MCP_OXYGEN_ADDS_SETTINGS = 'it would change the settings of an Oxyg
  * whether that would end the string and go on with settings, or bring in an escaped quote or character.
  */
 function cowboy_mcp_oxygen_adds_settings( string $text ): bool {
-    // Block markup and JSON-LD carry "key": pairs of their own; they are content, not an element's settings.
-    $text = (string) preg_replace( '/<!--.*?-->|<(script|style)\b[^>]*>.*?<\/\1>/is', '', $text );
+    // A WordPress block delimiter or a JSON-LD script carries "key": pairs that are its own data, not an element's settings — but
+    // only when it is well formed: its attributes, or the script's whole body, parse as JSON. A broken one is judged as written,
+    // so a value hidden in a comment or a script that a field keeps when stored is still caught.
+    $strip = static function ( array $m ): string {
+        $json = $m[1] ?? '';
+        return '' === $json || null !== json_decode( $json ) ? '' : $m[0];
+    };
+    $text = (string) preg_replace_callback( '/<!--\s*\/?wp:[a-z][a-z0-9\/_-]*\s*(\{.*?\})?\s*\/?-->/is', $strip, $text );
+    $text = (string) preg_replace_callback( '/<script\b[^>]*\btype\s*=\s*["\']application\/ld\+json["\'][^>]*>(.*?)<\/script>/is', $strip, $text );
     // A value Oxygen shows can break out of the JSON string it sits in only if it ends the string, then gives a real key and a JSON value.
     return (bool) preg_match( '/(?:^|")\s*[,}\]][\s,{}\[\]]*"(?:[^"\\\\]|\\\\.)*"\s*:\s*(?:["\[{]|-?\d|true|false|null)|\\\\(?:"|u[0-9a-f]{4}|\s*$)/is', $text );
 }
@@ -320,7 +327,7 @@ function cowboy_mcp_oxygen_adds_settings( string $text ): bool {
 /** Arguments whose value Oxygen may show inside an element's settings, where it could add settings of its own. Not whole contents, code or a password. */
 const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
     'title', 'excerpt', 'name', 'short_description', 'description', 'meta', 'value', 'fields', 'alt', 'alt_text', 'caption',
-    'display_name', 'first_name', 'last_name', 'nickname', 'bio', 'url', 'address', 'cost',
+    'display_name', 'first_name', 'last_name', 'nickname', 'bio', 'url', 'address', 'city', 'cost',
 ];
 
 /** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
