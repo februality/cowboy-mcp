@@ -3,6 +3,19 @@
 Full version history for Cowboy MCP. The readme.txt lists the most recent
 release; older entries are kept here.
 
+= 1.7.12 =
+* New: Google numbers. With Google's Site Kit plugin connected, your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
+* New: translations with Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
+* New: edit Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
+* New: Settings and Support links on the Plugins page.
+* Improved: undo now also brings back unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
+* Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
+* Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
+* Fix: with Polylang's synchronization on, edits by a drafts-only connection no longer change live pages or translations.
+* Fix: events can be created and edited in time zones with half hours, such as UTC+5.5.
+* Fix: various fixes to tools and the console.
+* Security: hardening. Updating is recommended.
+
 = 1.7.11 =
 * New: redirects. With the Redirection plugin active, your agent can list redirects, check where a URL leads, read the 404 log, and create, edit or delete redirects, with undo. Redirects that would catch wp-admin, the login page or the REST API are refused.
 * New: form entries. Your agent can read what visitors sent through Contact Form 7 (with Flamingo), Gravity Forms, Fluent Forms and Ninja Forms. Password fields are never shown.

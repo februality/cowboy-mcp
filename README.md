@@ -1,8 +1,8 @@
 # Cowboy MCP 🤠 — Free WordPress MCP Server with Undo
 
-Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site into a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server over Streamable HTTP, so **Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code, MiniMax Code, DeepSeek Harness** and any other MCP client can manage the site in plain English through **216 tools** — with per-change undo, database checkpoints and an audit log, so it can be trusted on a live site.
+Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site into a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server over Streamable HTTP, so **Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code, MiniMax Code, DeepSeek Harness** and any other MCP client can manage the site in plain English through **229 tools** — with per-change undo, database checkpoints and an audit log, so it can be trusted on a live site.
 
-![Version](https://img.shields.io/badge/version-1.7.11-34ff7a) ![WordPress](https://img.shields.io/badge/WordPress-6.2%2B-21759b) ![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4) ![Tested](https://img.shields.io/badge/tested_up_to-7.2-21759b) ![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue) [![Glama score](https://glama.ai/mcp/servers/februality/cowboy-mcp/badges/score.svg)](https://glama.ai/mcp/servers/februality/cowboy-mcp)
+![Version](https://img.shields.io/badge/version-1.7.12-34ff7a) ![WordPress](https://img.shields.io/badge/WordPress-6.2%2B-21759b) ![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4) ![Tested](https://img.shields.io/badge/tested_up_to-7.2-21759b) ![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue) [![Glama score](https://glama.ai/mcp/servers/februality/cowboy-mcp/badges/score.svg)](https://glama.ai/mcp/servers/februality/cowboy-mcp)
 
 **Install:** [WordPress.org plugin directory](https://wordpress.org/plugins/cowboy-mcp/)\
 **Website & guides:** [cowboymcp.com](https://cowboymcp.com)
@@ -15,13 +15,13 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 
 ## Why Cowboy MCP?
 
-- **Every tool is free.** Up to **216 built-in tools** plus every ability your plugins register through the WordPress Abilities API — content, Gutenberg/Site Editor, WooCommerce, users, media, menus, plugins, themes, files, database, WP-CLI, diagnostics, revisions, SEO (Yoast, Rank Math, AIOSEO, SEOPress), The Events Calendar, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence, caching, form entries, email health — GPL-licensed, no credits, no usage meter.
+- **Every tool is free.** Up to **229 built-in tools** plus every ability your plugins register through the WordPress Abilities API — content, Gutenberg/Site Editor, WooCommerce, users, media, menus, plugins, themes, files, database, WP-CLI, diagnostics, revisions, SEO (Yoast, Rank Math, AIOSEO, SEOPress), The Events Calendar, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence, caching, form entries, email health, Google Analytics and Search Console (Site Kit), translations (Polylang) — GPL-licensed, no credits, no usage meter.
 - **Every change is undoable.** A per-change undo journal (before-state snapshots, conflict detection, batch undo) plus one-click database checkpoints, with an always-on audit log. Plugin and theme updates take a file backup and a checkpoint first and auto-restore if the post-update health check fails.
 - **Nothing in the middle.** The MCP endpoint runs inside your WordPress install. No hosted relay, no account, no telemetry — your AI client connects straight to your site.
 - **Safe by default.** Safe mode (confirmation for destructive tools), dry run on every write tool, per-credential read-only, drafts-only or custom scoping, hashed keys shown once, per-key rate limits, denylists for sensitive options / dangerous SQL / WP-CLI commands, SSRF protection, path confinement to `wp-content`, and a Power mode only a human can enable in wp-admin.
 - **One-click sign-in for every app.** Every app sends you to a sign-in page on your own site: Claude, ChatGPT, Gemini, Grok, Perplexity, Cursor and VS Code with one button or a pasted link, Claude Code, Codex, Gemini CLI, OpenCode and Muse Code with a terminal command, Muse, OpenClaw, Hermes Agent and MiniMax Code from one pasted message, Kimi Code through a small plugin made for your site, n8n through OAuth2. The consent screen names the app and lets you grant full access, read-only or drafts only (a custom list of tools is set afterwards with **Edit access**); nothing is granted until you click **Approve**. Sign-in also works on subfolder installs, multisite subsites and hosts or Cloudflare rules that block `/.well-known/` (all apps except Grok, which signs in only at the domain root). API keys remain for scripts, CI and editors without browser sign-in (Windsurf, Cline, Zed); on hosts that strip the Authorization header, send the key in an `X-Cowboy-MCP-Key` header.
 - **Works locally too.** Local, Studio, MAMP, DevKinsta, wp-env: terminal and IDE tools connect with no public URL; apps that can't sign in over local http get a one-click API key, and Claude Desktop connects through an `mcp-remote` bridge the Connections tab generates for you.
-- **Context-efficient.** `tools/list` returns two gateway tools (`cowboy_discover`, `cowboy_run`); the agent discovers and runs the other tools on demand instead of loading 216 schemas into its context. On WordPress 6.9+ every tool is also a `cowboy-mcp/*` ability for WP-CLI, REST and the official MCP Adapter — with undo.
+- **Context-efficient.** `tools/list` returns two gateway tools (`cowboy_discover`, `cowboy_run`); the agent discovers and runs the other tools on demand instead of loading 229 schemas into its context. On WordPress 6.9+ every tool is also a `cowboy-mcp/*` ability for WP-CLI, REST and the official MCP Adapter — with undo.
 - **Zero dependencies.** Native WordPress APIs only — no Composer, no npm, no build step, no `wp-admin/includes` at request time. Works on hosts without WP-CLI or `shell_exec()`.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints — safe if you break something." — WordPress.org review
@@ -37,11 +37,13 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 | Safety | 6 rollback · 2 batch/audit | list & undo changes, create/list/restore/delete checkpoints, batch execution, audit-log retrieval |
 | WooCommerce | 40 | products & variations, orders & refunds, customers, coupons, tax/shipping/payment settings, reports |
 | Wordfence | 17 | scans, blocks, firewall, live traffic, activity, settings |
-| ACF / Elementor | 9 / 7 | field groups, fields, repeaters / templates, page content, global styles, widgets |
+| ACF / Elementor | 9 / 8 | field groups, fields, repeaters / templates, reading and editing page layouts (single elements or the whole layout), global styles, widgets |
 | Beaver Builder / SiteOrigin | 7 / 12 | builder pages, layouts with dry-run diff, modules, global settings / layouts and row/widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation |
 | Revisions / Events | 3 / 13 | list, diff & restore post revisions / The Events Calendar events, venues, organizers + Events Calendar Pro recurrence |
 | Redirects | 6 | Redirection plugin: list rules, check a URL, 404 log, create / update / delete with undo |
 | SEO / Cache | 4 / 4 | Yoast, Rank Math, All in One SEO & SEOPress meta read/write/audit / detect, flush, preload and read settings across 21 page caches, proxies and CDNs (WP Rocket, LiteSpeed, W3TC, WP Super Cache, Cloudflare, WP Engine, SiteGround and more) |
+| Google Site Kit | 4 | read-only, through the Site Kit plugin: connection status, Search Console performance, Google Analytics 4 reports, PageSpeed Insights tests |
+| Polylang | 8 | languages, untranslated content, linked draft translations of posts and pages, translated categories and tags, setting languages and linking existing translations, site title, tagline and classic widget texts, with undo |
 | Forms | 3 | forms and their entries, read-only: Contact Form 7 + Flamingo, Gravity Forms, Fluent Forms, Ninja Forms (WPForms: forms only) |
 | Email | 2 | how the site sends mail, the last failure, failures in the last 7 days and the mail log, read-only: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP |
 
@@ -164,7 +166,7 @@ curl -s -X POST https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint \
 
 - **Safe mode** (default on): tools annotated `destructiveHint` refuse to run until the call is resent with `confirm: true`; the refusal includes a preview.
 - **Dry run**: every non-read-only tool accepts `dry_run: true` and returns a preview without changing anything: the planned call, plus a resolved plan for plugin and theme installs, updates and deletes, single-post search-replace and settings changes.
-- **Undo journal**: before-state snapshots for journaled changes (posts, options, users, media, menus, terms, comments, WooCommerce objects, SEO meta, Gutenberg/FSE edits, search-replace rows, plugin/theme packages); `wp_list_changes` / `wp_undo_change`, batch undo, conflict detection, redo-on-undo; 7-day retention by default.
+- **Undo journal**: before-state snapshots for journaled changes (posts, options, users, media, menus, terms, comments, WooCommerce objects, SEO meta, Gutenberg/FSE edits, Elementor layouts, translations and their links, search-replace rows, plugin/theme packages); `wp_list_changes` / `wp_undo_change`, batch undo, conflict detection, redo-on-undo; 7-day retention by default.
 - **Database checkpoints**: prefix-scoped dump of the site's tables, atomic restore; up to 5 kept; taken automatically before plugin/theme updates and mutating WP-CLI commands. Checkpoints restore tables, not uploaded files or code.
 - **Audit log**: every tool call, error and auth event in `{prefix}cowboy_mcp_audit_log` (key, tool, arguments, result, IP); pruned after 30 days; secrets redacted on read.
 - **Scoped credentials**: API keys and OAuth connections carry `{mode: full|read_only|drafts|custom, allowed_tools[]}`; enforced at dispatch, also for tools called through `cowboy_run` and batches. `readOnlyHint` is treated as a security boundary.
@@ -192,7 +194,7 @@ includes/
   class-mcp-audit-log.php      # audit table    class-mcp-installer.php   # WP.org package installer
   class-mcp-doctor.php         # Connection Doctor   class-mcp-compat.php  # admin-free reimplementations
   class-mcp-resources.php / class-mcp-prompts.php / class-mcp-completion.php
-  tools/{core,gutenberg,acf,woocommerce,seo,forms,cache,elementor,beaver-builder,siteorigin,wordfence,events,abilities}/
+  tools/{core,gutenberg,acf,woocommerce,seo,forms,cache,elementor,beaver-builder,siteorigin,wordfence,events,redirects,sitekit,i18n,abilities}/
 admin/                         # settings page (Connections, Activity, Logs, Settings, About), assets
 languages/                     # 12 bundled locales for the admin UI (ru, uk, zh_CN, ja, ko, es, fr, de, pt_BR, it, hi, id)
 ```

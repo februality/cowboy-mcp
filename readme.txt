@@ -5,7 +5,7 @@ Tags: mcp, mcp-server, model-context-protocol, claude, ai-agent
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.7.11
+Stable tag: 1.7.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,40 +21,41 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 
 * 💬 **Do everything by chat** - create and edit posts and pages, run your WooCommerce shop, manage users and menus, tidy the media library, change settings, and fix errors when they crop up.
 * ↩️ **Undo any change** - a per-change undo journal and one-click database checkpoints let you roll back a single edit or the entire site.
-* 🔄 **Updates plugins & themes safely** - backup first, health check after, one-command undo if anything breaks.
+* 🔄 **Updates plugins & themes safely** - file backup and checkpoint first, then a health check that restores the old version if the site breaks.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
-* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence and SEO support. No credits, no usage meter.
+* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
 * 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code and MiniMax Code connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
 
-Ask in plain language - "publish these three drafts," "why is the checkout page 500-ing," "bump every Summer Sale price 20%," "clear the cache and re-check site health" - and your agent gets it done. Most WordPress AI plugins let an assistant write blog posts; Cowboy MCP lets your agent actually *run the site*, including WP-CLI, files, the database, error logs and diagnostics.
+Ask in plain language - "publish these three drafts," "why is the checkout page 500-ing," "bump every Summer Sale price 20%," "clear the cache and re-check site health" - and your agent gets it done. Most WordPress AI plugins let an assistant write blog posts; Cowboy MCP lets your agent actually *run the site*.
 
 Try it first: click **Live Preview** above for a throwaway site with Cowboy MCP active.
 
 = What is a WordPress MCP server? =
 
-MCP (Model Context Protocol) is the open standard AI assistants use to work with other software. A WordPress MCP server gives Claude, ChatGPT or any MCP-capable agent a set of typed, permission-checked actions on your site - publish a post, update a product, fix an error - instead of you copy-pasting between a chat window and wp-admin. Cowboy MCP is that server, installed like any other plugin.
+MCP (Model Context Protocol) is the open standard AI assistants use to work with other software. A WordPress MCP server gives Claude, ChatGPT or any MCP-capable agent a set of typed, permission-checked actions on your site - publish a post, update a product, fix an error - instead of you copy-pasting between a chat window and wp-admin.
 
 = What you can do with it =
 
 * **Manage content by chat** - draft, edit, schedule, and publish posts and pages; upload media; sort categories and tags; build navigation menus.
-* **Edit pages block by block** - your agent reads any page as a Gutenberg block tree and makes surgical edits: update a heading, move a section, swap a pattern. On block themes it can edit Site Editor templates and global styles too - all undoable.
-* **Run the back office** - add and edit users, change roles, and tidy the media library: find every image missing alt text and fix it in one go.
+* **Edit pages block by block** - your agent reads any page as a Gutenberg block tree and makes surgical edits: update a heading, move a section, swap a pattern. On Elementor pages it changes texts, links and images element by element; on block themes it can edit Site Editor templates and global styles too - all undoable.
+* **Run the back office** - add and edit users, change roles, and fix every image missing alt text in one go.
 * **Run your store** - update WooCommerce products, prices, orders, refunds, coupons and inventory; pull sales reports.
 * **Fix things that break** - read error logs, find out why emails aren't arriving, test HTTP requests, inspect hooks and REST routes, check transients and rewrite rules, and repair database tables.
-* **Do the developer stuff** - run WP-CLI commands, edit files in `wp-content`, and take site snapshots before big changes.
-* **Vibe code your site** - describe the theme tweak or feature you want; your agent writes the code, checks the error log and fixes what it broke - with undo and checkpoints behind it.
+* **Do the developer stuff** - run WP-CLI commands and edit files in `wp-content`.
+* **Vibe code your site** - describe the theme tweak or feature you want; your agent writes the code, checks the error log and fixes what it broke.
 * **Keep SEO tidy** - read, write and audit Yoast SEO, Rank Math, All in One SEO or SEOPress meta across the site.
-* **Roll back a post** - list a post's revisions, diff them and restore any one.
-* **Read form entries** - see what visitors sent through your forms, with optional masking of personal details in form entries and email logs.
+* **Read your Google numbers** - Google Analytics, Search Console and PageSpeed reports through Google's Site Kit plugin, read-only: find pages that get few clicks and rewrite their titles.
+* **Translate your site** - with Polylang: find what is untranslated, create linked draft translations of posts and pages, and translate categories, tags, the site title and classic widget texts.
+* **Read form entries** - see what visitors sent through your forms, with optional masking of personal details.
 * **Run your events** - create and edit The Events Calendar events, venues and organizers; with Events Calendar Pro, manage recurring series and cancel single dates.
 * **Plug into the WordPress Abilities API** - every tool is also a `cowboy-mcp/*` ability, with safe mode, the audit log and undo still in front, and abilities other plugins register become tools for your agent.
 
 = Tool coverage =
 
-Up to 216 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
+Up to 229 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
 
 * **Content** - posts, pages and custom post types (5) · taxonomies (4) · comments (4) · media (4) · menus (6) · options (1) · revisions: list, diff and restore (3)
 * **Gutenberg MCP** - block tree read/edit with path addressing, block types, patterns, Site Editor templates and template parts, global styles, navigations (15; 8 on classic themes)
@@ -64,11 +65,13 @@ Up to 216 tools. The core set is always on; integrations light up automatically 
 * **WooCommerce MCP** - products and variations, orders and refunds, customers, coupons, tax and shipping settings, reports (40)
 * **Wordfence** - scans, blocks, firewall, live traffic, activity, settings (17)
 * **ACF MCP** - field groups, fields, values, repeaters (9)
-* **Elementor MCP** - templates, page content, global styles, widgets (7)
+* **Elementor MCP** - templates, reading and editing page layouts, global styles, widgets (8)
 * **Beaver Builder** - builder pages, layouts, modules, global settings (7)
 * **SiteOrigin Page Builder** - layouts, row and widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation (12)
 * **Events** - The Events Calendar events, venues, organizers (11) plus Events Calendar Pro recurrence and occurrences (2)
 * **SEO MCP** - Yoast SEO, Rank Math, All in One SEO and SEOPress meta read/write/audit (4)
+* **Google Site Kit** - Search Console performance, Google Analytics 4 reports, PageSpeed tests, connection status; read-only (4)
+* **Polylang** - languages, untranslated content, creating and linking translations, site texts (8)
 * **Cache** - 21 page caches, proxies and CDNs: WP Rocket, LiteSpeed Cache, W3 Total Cache, Cloudflare and more (4)
 * **Forms** - entries from Contact Form 7 + Flamingo, Gravity Forms, Fluent Forms, Ninja Forms; WPForms forms (3)
 * **Email** - mail settings, failures and the mail log: WP Mail SMTP, Easy WP SMTP, FluentSMTP, Post SMTP (2)
@@ -156,7 +159,7 @@ Cowboy MCP is a standard Streamable HTTP MCP server (JSON-RPC 2.0): point OpenCo
 
 = Local development sites =
 
-Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key. Cloud apps such as claude.ai and ChatGPT need public HTTPS.
+Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect with no public URL; apps that can't sign in locally get a one-click API key.
 
 = Secure by design: built for live sites =
 
@@ -164,26 +167,24 @@ Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect w
 * **Dry run** - every non-read-only tool can report what would change without touching anything.
 * **Per-change undo journal** - before-state snapshots; roll back one edit from the Activity tab or by asking your agent (seven days by default).
 * **Database checkpoints** - one-click database snapshots, taken automatically before plugin and theme updates and mutating WP-CLI commands (tables only, not uploads or code).
-* **Safe plugin and theme updates** - file backup and database checkpoint first, then a health check that restores the previous version if the site breaks.
 * **Audit log** - every tool call, error and authentication event on the Logs tab; pruned after 30 days.
 * **AI agent permissions** - each API key and OAuth connection can be full access, read-only, drafts only, or a custom list of tools.
-* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app in your browser; there is no default credential.
+* **Inert until you connect something** - the endpoint goes live on activation but refuses every request until you create an API key or approve an app; there is no default credential.
 * **Hashed keys, rate limits, origin checks** - keys are shown once and stored as one-way hashes, requests are rate-limited per key, and unknown browser origins are rejected.
 * **Guardrails you cannot talk your way past** - a denylist of sensitive options, dangerous SQL and WP-CLI commands, SSRF protection, file writes confined to `wp-content`, and last-administrator protection. Power mode lifts some for rare jobs; only a human can switch it on in wp-admin.
-* **Connection Doctor** - a one-click self-test that names what blocks a connection (HTTPS, REST, OAuth, Cloudflare, firewalls, caching), with a report to paste into a support topic.
+* **Connection Doctor** - a one-click self-test that names what blocks a connection (HTTPS, REST, OAuth, Cloudflare, firewalls, caching).
 
 = How Cowboy MCP is different =
 
-* **Nothing in the middle.** Cowboy MCP runs on your server, on any host: no account, no relay, no credits, no quota.
-* **Every tool is free.** Cowboy MCP ships plugins, themes, database and WooCommerce tools GPL-licensed.
+* **Nothing in the middle, every tool free.** Cowboy MCP runs on your server, on any host: no account, relay, credits or quota. GPL-licensed.
 * **Typed tools with undo, not a PHP shell.** Tools that execute arbitrary PHP are built for development copies. Cowboy MCP gives the agent typed tools wrapped in safe mode, dry run, undo and checkpoints, so it can be trusted on the site that pays the bills ([compared with Novamira](https://cowboymcp.com/compare/cowboy-mcp-vs-novamira?utm_source=wporg&utm_medium=listing)).
-* **A complete server today, wired into the official pieces.** The Abilities API and the official MCP adapter are a framework; Cowboy MCP is the turnkey server and bridges both ways on WordPress 6.9+. Needs WordPress 6.2+, no Composer, Node.js or build step.
+* **A complete server today, wired into the official pieces.** The Abilities API and the official MCP adapter are a framework; Cowboy MCP is the turnkey server and bridges both ways on WordPress 6.9+. No Composer, Node.js or build step.
 
 Guides and comparisons: [cowboymcp.com](https://cowboymcp.com/?utm_source=wporg&utm_medium=listing).
 
 = External services =
 
-Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them.
+Cowboy MCP sends no telemetry. It connects out only to WordPress.org for plugin and theme installs and updates, to addresses you ask your agent to reach, and, while an administrator approves a sign-in, to that app's site or hub.cowboymcp.com for a public description file (any https site, if you turn off the known-apps check). The FAQ lists them. Google reports come through Site Kit's own connection to Google.
 
 = Support and reviews =
 
@@ -266,6 +267,16 @@ Yes. When WooCommerce is active, 40 store tools light up: products and variation
 
 Yes. When The Events Calendar is active, your agent can create and edit events, venues and organizers, and trash or delete events (venues and organizers are removed with the standard delete-post tool). With Events Calendar Pro it can also manage recurring events - edit a whole series or cancel a single date. Editing one occurrence on its own stays in wp-admin. Changes are undoable, and permanent deletes take a database checkpoint first.
 
+= Can it read Google Analytics and Search Console? =
+
+Yes, through Google's free Site Kit plugin. When Site Kit is active and connected to Google, your agent can read Google Analytics 4 reports (visits, top pages, traffic sources), see Search Console clicks, impressions, click rate and position by page or search query, and run a PageSpeed Insights test of any page Google can reach. It only reads: nothing changes in Google or in Site Kit. The agent sees what the administrator it works for may see in Site Kit, through their own Google sign-in or a module its owner shares with them. Cowboy MCP has no Google sign-in of its own; without Site Kit these tools do not appear.
+
+= Can it translate my site? =
+
+Yes, with the Polylang plugin (3.7 or later). Your agent finds what is not translated yet, writes the translation and saves it as a draft linked to the original, for posts, pages and other content types you translate with Polylang. It can also translate categories and tags (these are live at once), set the language of existing content, link translations you already have, and translate the site title, tagline and classic widget texts. Creating a translation leaves the original as it is, and with full access every step can be undone. A drafts-only connection can prepare draft translations of posts and pages for you to publish.
+
+It works with Polylang only, not with WPML or other multilingual plugins. Texts that themes and plugins register in their code are not covered: translate those in wp-admin under Languages > Translations.
+
 = Does it work on a local development site (Local, Studio, MAMP, DevKinsta)? =
 
 Yes. Terminal tools like Codex, Cursor and OpenCode run on the same computer as your local site, so they sign in with OAuth in your browser - no public URL needed. Claude Code and Claude Desktop sign in that way on localhost and https sites; on http:// sites such as Local's `.local` addresses they use an API key instead, and so does Gemini CLI on most local sites. The Connections tab creates the key in one click. An API key works for headless use too. Claude Desktop connects through a small local bridge (`mcp-remote`); the Connections tab detects local sites and shows the ready-to-copy config. Only the cloud-side apps - claude.ai, ChatGPT, Gemini, Grok, Perplexity and Muse - require a public HTTPS address, because they connect from the vendor's servers; a tunnel works for temporary testing, but be aware it exposes your whole dev site while it runs.
@@ -288,7 +299,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 = Does it send my data anywhere? =
 
-No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. The plugin needs no account with us and no hosted relay: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
+No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. Google reports go through the Site Kit plugin: when your agent asks for one, Site Kit fetches it from Google over the connection you set up there. The plugin needs no account with us and no hosted relay: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
 
 **Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io, code.minimax.io, opencode.ai, vscode.dev and insiders.vscode.dev, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
 
@@ -326,16 +337,16 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 
 == Changelog ==
 
-= 1.7.11 =
-* New: redirects. With the Redirection plugin active, your agent can list redirects, check where a URL leads, read the 404 log, and create, edit or delete redirects, with undo. Redirects that would catch wp-admin, the login page or the REST API are refused.
-* New: form entries. Your agent can read what visitors sent through Contact Form 7 (with Flamingo), Gravity Forms, Fluent Forms and Ninja Forms. Password fields are never shown.
-* New: email health. Your agent can see how the site sends mail, recent failures and the mail log from WP Mail SMTP, Easy WP SMTP, FluentSMTP and Post SMTP.
-* New: "Mask personal details" under Settings > Cowboy MCP > Settings hides email addresses, phone numbers, names and addresses in form entries and email logs. Off by default. The FAQ lists what it covers.
-* Improved: the cache tools work with 21 page caches, proxies and CDNs instead of 3, report what each one did, and preview a flush before it runs.
-* Improved: up-to-date connection steps for VS Code, Codex, Hermes Agent and Muse Code.
-* Changed: `wp_forms_get_provider` is replaced by `wp_forms_list`. Update any custom tool list that names it.
-* Changed: the built-in form and email tools replace the form-entry abilities of Gravity Forms, Ninja Forms and Fluent Forms and the email-log abilities of WP Mail SMTP and Easy WP SMTP. Update any custom tool list that names them.
-* Fix: restoring a database checkpoint no longer fails on sites with Ninja Forms.
+= 1.7.12 =
+* New: Google numbers. With Google's Site Kit plugin connected, your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
+* New: translations with Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
+* New: edit Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
+* New: Settings and Support links on the Plugins page.
+* Improved: undo now also brings back unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
+* Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
+* Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
+* Fix: with Polylang's synchronization on, edits by a drafts-only connection no longer change live pages or translations.
+* Fix: events can be created and edited in time zones with half hours, such as UTC+5.5.
 * Fix: various fixes to tools and the console.
 * Security: hardening. Updating is recommended.
 
