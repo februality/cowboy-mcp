@@ -2512,8 +2512,9 @@ class Cowboy_MCP_Rollback {
 			unset( $data['status'], $data['slug'] ); // The move changes both.
 		}
 		$in_trash = 'order' === $kind && $trashed && self::wc_trashed( $kind, $oid ); // Still: WooCommerce could not take it out.
-		if ( 'order' === $kind && ( $to_trash || ( $trashed && ! $in_trash ) ) ) {
-			$data = array_diff_key( $data, array_flip( self::WC_ORDER_BOOKKEEPING ) ); // The move keeps them.
+		if ( 'order' === $kind ) {
+			// WooCommerce's to write: written here first, they would tell its status hooks that the work is already done.
+			$data = array_diff_key( $data, array_flip( self::WC_ORDER_BOOKKEEPING ) );
 		}
 		foreach ( [ 'billing', 'shipping' ] as $address ) { // A customer has a setter for each field only.
 			if ( is_array( $data[ $address ] ?? null ) && ! is_callable( [ $obj, "set_$address" ] ) ) {
@@ -3355,6 +3356,19 @@ class Cowboy_MCP_Rollback {
 		// WooCommerce stamps date_modified on every save, the undo's own included.
 		if ( isset( $state['class'], $state['data'] ) && is_array( $state['data'] ) ) {
 			unset( $state['data']['date_modified'] );
+			if ( isset( $state['data']['line_items'] ) ) {
+				// WooCommerce's own notes, which an undo leaves to it. order_stock_reduced stays in: when it differs, the stock does.
+				$state['data'] = array_diff_key( $state['data'], array_flip( array_diff( self::WC_ORDER_BOOKKEEPING, [ 'order_stock_reduced' ] ) ) );
+				foreach ( $state['data']['line_items'] as &$item ) { // Taking stock again adds _reduced_stock as a new row, with a new id.
+					foreach ( $item['meta_data'] ?? [] as $i => $meta ) {
+						unset( $item['meta_data'][ $i ]['id'] );
+					}
+					if ( isset( $item['meta_data'] ) ) {
+						usort( $item['meta_data'], static fn( $x, $y ) => strcmp( (string) ( $x['key'] ?? '' ), (string) ( $y['key'] ?? '' ) ) );
+					}
+				}
+				unset( $item );
+			}
 			foreach ( $state['data']['meta_data'] ?? [] as $i => $meta ) { // A meta row that is written anew gets a new id.
 				unset( $state['data']['meta_data'][ $i ]['id'] );
 				if ( in_array( $meta['key'] ?? '', [ '_wp_trash_meta_time', '_wp_trash_meta_comments_status' ], true ) ) { // Noted anew by each move to the trash.
