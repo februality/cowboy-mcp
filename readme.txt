@@ -345,7 +345,6 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: undo now also brings back unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
-* Fix: with Polylang's synchronization on, edits by a drafts-only connection no longer change live pages or translations.
 * Fix: events can be created and edited in time zones with half hours, such as UTC+5.5.
 * Fix: various fixes to tools and the console.
 * Security: hardening. Updating is recommended.
