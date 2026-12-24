@@ -19,7 +19,7 @@ Cowboy MCP is a free, open-source WordPress plugin that turns any WordPress site
 - **Every change is undoable.** A per-change undo journal (before-state snapshots, conflict detection, batch undo) plus one-click database checkpoints, with an always-on audit log. Plugin and theme updates take a file backup and a checkpoint first and auto-restore if the post-update health check fails.
 - **Nothing in the middle.** The MCP endpoint runs inside your WordPress install. No hosted relay, no account, no telemetry — your AI client connects straight to your site.
 - **Safe by default.** Safe mode (confirmation for destructive tools), dry run on every write tool, per-credential read-only, drafts-only or custom scoping, hashed keys shown once, per-key rate limits, denylists for sensitive options / dangerous SQL / WP-CLI commands, SSRF protection, path confinement to `wp-content`, and a Power mode only a human can enable in wp-admin.
-- **One-click sign-in for every app.** Every app sends you to a sign-in page on your own site: Claude, ChatGPT, Gemini, Grok, Perplexity, Cursor and VS Code with one button or a pasted link, Claude Code, Codex, Gemini CLI, Opencode and Muse Code with a terminal command, Muse, OpenClaw, Hermes Agent and MiniMax Code from one pasted message, Kimi Code through a small plugin made for your site, n8n through OAuth2. The consent screen names the app and lets you grant full access, read-only or drafts only (a custom list of tools is set afterwards with **Edit access**); nothing is granted until you click **Approve**. Sign-in also works on subfolder installs, multisite subsites and hosts or Cloudflare rules that block `/.well-known/` (all apps except Grok, which signs in only at the domain root). API keys remain for scripts, CI and editors without browser sign-in (Windsurf, Cline, Zed); on hosts that strip the Authorization header, send the key in an `X-Cowboy-MCP-Key` header.
+- **One-click sign-in for every app.** Every app sends you to a sign-in page on your own site: Claude, ChatGPT, Gemini, Grok, Perplexity, Cursor and VS Code with one button or a pasted link, Claude Code, Codex, Gemini CLI, OpenCode and Muse Code with a terminal command, Muse, OpenClaw, Hermes Agent and MiniMax Code from one pasted message, Kimi Code through a small plugin made for your site, n8n through OAuth2. The consent screen names the app and lets you grant full access, read-only or drafts only (a custom list of tools is set afterwards with **Edit access**); nothing is granted until you click **Approve**. Sign-in also works on subfolder installs, multisite subsites and hosts or Cloudflare rules that block `/.well-known/` (all apps except Grok, which signs in only at the domain root). API keys remain for scripts, CI and editors without browser sign-in (Windsurf, Cline, Zed); on hosts that strip the Authorization header, send the key in an `X-Cowboy-MCP-Key` header.
 - **Works locally too.** Local, Studio, MAMP, DevKinsta, wp-env: terminal and IDE tools connect with no public URL; apps that can't sign in over local http get a one-click API key, and Claude Desktop connects through an `mcp-remote` bridge the Connections tab generates for you.
 - **Context-efficient.** `tools/list` returns two gateway tools (`cowboy_discover`, `cowboy_run`); the agent discovers and runs the other tools on demand instead of loading 216 schemas into its context. On WordPress 6.9+ every tool is also a `cowboy-mcp/*` ability for WP-CLI, REST and the official MCP Adapter — with undo.
 - **Zero dependencies.** Native WordPress APIs only — no Composer, no npm, no build step, no `wp-admin/includes` at request time. Works on hosts without WP-CLI or `shell_exec()`.
@@ -89,7 +89,7 @@ Every app signs in through a consent screen on your own site; no API key to past
 | MiniMax Code (desktop app and `mcode`) | A MiniMax account; https sites or `http://localhost` | Connections tab → MiniMax Code panel → **Copy message**, paste it into a MiniMax Code chat, then **Test connection** (CLI: `mcode mcp login`) | — |
 | DeepSeek Harness | DeepSeek Harness; connects with an API key kept in its own settings folder | Connections tab → DeepSeek Harness panel → one command saves the key, then paste the message | — |
 
-Windsurf, Cline, Zed, LibreChat and any other Streamable HTTP client connect with a scoped API key (config blocks below); Opencode signs in with the same browser flow.
+Windsurf, Cline, Zed, LibreChat and any other Streamable HTTP client connect with a scoped API key (config blocks below); OpenCode signs in with the same browser flow.
 
 ## Connecting an agent
 
@@ -132,7 +132,7 @@ claude mcp add -s user --transport http your-site https://yoursite.com/wp-json/c
 }
 ```
 
-Cline: add `"type": "streamableHttp"` to the entry. VS Code (`.vscode/mcp.json`): use `servers` instead of `mcpServers` and add `"type": "http"`. Zed: put the same `url` + `headers` under `context_servers` in its settings.
+Cline: add `"type": "streamableHttp"` to the entry. VS Code (`~/.copilot/mcp-config.json`): add `"type": "http"` and `"tools": ["*"]`. Zed: put the same `url` + `headers` under `context_servers` in its settings.
 
 **Codex CLI** — Codex reads the key each time it starts, so add the `export` to your shell profile too.
 
@@ -150,7 +150,7 @@ gemini mcp add --scope user --transport http your-site https://yoursite.com/wp-j
 
 **Gemini app, Grok, Perplexity, Meta Muse, OpenClaw, Hermes Agent, n8n (no key)** — each has its own panel on the Connections tab: the cloud apps take your connection link as a custom MCP server, Muse, OpenClaw and Hermes take a message you paste into their chat, and n8n's MCP Client Tool node uses MCP OAuth2. All of them sign in on your site through the browser.
 
-Any client that speaks Streamable HTTP with a Bearer header works the same way (n8n, Opencode, LibreChat, your own agent). Opencode: `opencode mcp add your-site --url https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint --global --header "Authorization=Bearer YOUR_API_KEY"` (leave out `--global` on Opencode 1.x). Step-by-step guides per client: [cowboymcp.com](https://cowboymcp.com/guides).
+Any client that speaks Streamable HTTP with a Bearer header works the same way (n8n, OpenCode, LibreChat, your own agent). OpenCode: `opencode mcp add your-site --url https://yoursite.com/wp-json/cowboy-mcp/v1/endpoint --global --header "Authorization=Bearer YOUR_API_KEY"` (leave out `--global` on OpenCode 1.x). Step-by-step guides per client: [cowboymcp.com](https://cowboymcp.com/guides).
 
 **Quick smoke test with curl**
 

@@ -113,11 +113,11 @@ Add an **MCP Client Tool** node: Endpoint = your connection link, Server Transpo
 
 = Connect OpenClaw and Hermes Agent =
 
-Both run from a chat, so the Connections tab gives you a message to paste: the agent adds the server to its config, starts the sign-in and sends you the link to approve.
+Both run from a chat, so the Connections tab gives you a message to paste: the agent adds the server to its config. Hermes then sends you a sign-in link; in OpenClaw you sign in from Settings → MCP.
 
 = Connect Kimi Code, MiniMax Code and DeepSeek Harness =
 
-Kimi Code and MiniMax Code sign in through your browser; DeepSeek Harness uses an API key. Using DeepSeek, Kimi, MiniMax, Qwen or GLM models in Claude Code, Codex, Opencode, OpenClaw or Hermes Agent? Connect through that app's panel.
+Kimi Code and MiniMax Code sign in through your browser; DeepSeek Harness uses an API key. Using DeepSeek, Kimi, MiniMax, Qwen or GLM models in Claude Code, Codex, OpenCode, OpenClaw or Hermes Agent? Connect through that app's panel.
 
 = Connect Cursor and VS Code =
 
@@ -150,9 +150,9 @@ Codex opens your browser to sign in; headless, add `--bearer-token-env-var COWBO
 
 Start `gemini` and run `/mcp auth your-site` to sign in; headless, use an API key with `--header`.
 
-= Opencode and other MCP clients =
+= OpenCode and other MCP clients =
 
-Cowboy MCP is a standard Streamable HTTP MCP server (JSON-RPC 2.0): point Opencode, LibreChat or your own agent at `/wp-json/cowboy-mcp/v1/endpoint`. Opencode signs in with OAuth; others send an `Authorization: Bearer` header.
+Cowboy MCP is a standard Streamable HTTP MCP server (JSON-RPC 2.0): point OpenCode, LibreChat or your own agent at `/wp-json/cowboy-mcp/v1/endpoint`. OpenCode signs in with OAuth; others send an `Authorization: Bearer` header.
 
 = Local development sites =
 
@@ -252,11 +252,11 @@ No. Publishing content and running your store work through plain conversation. T
 
 = Which AI agents and assistants work with it? =
 
-Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, Opencode, n8n, OpenClaw, Hermes Agent, Kimi Code (desktop app and CLI), MiniMax Code and DeepSeek Harness.
+Any MCP-compatible client over Streamable HTTP - including Claude Code, the Claude desktop and web apps, ChatGPT, Perplexity, Grok, the Gemini app, Meta Muse and Muse Code, Cursor, VS Code with GitHub Copilot, Windsurf, Cline, Zed, Codex CLI, Gemini CLI, OpenCode, n8n, OpenClaw, Hermes Agent, Kimi Code (desktop app and CLI), MiniMax Code and DeepSeek Harness.
 
 = Does it work with DeepSeek, Kimi or MiniMax? =
 
-Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code (desktop app and CLI) signs in through your browser on https sites and on http://localhost, and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi, MiniMax, Qwen or GLM models inside Claude Code, Codex, Opencode, OpenClaw or Hermes Agent, connect through that app's panel instead.
+Yes. Their own coding agents have connection steps on the Connections tab: Kimi Code (desktop app and CLI) installs a small plugin made for your site and signs in through your browser, MiniMax Code (desktop app and CLI) signs in through your browser on https sites and on http://localhost, and DeepSeek Harness connects with an API key kept in its own settings folder, never in the chat. If you use DeepSeek, Kimi, MiniMax, Qwen or GLM models inside Claude Code, Codex, OpenCode, OpenClaw or Hermes Agent, connect through that app's panel instead.
 
 = Does it work with WooCommerce? =
 
@@ -268,7 +268,7 @@ Yes. When The Events Calendar is active, your agent can create and edit events, 
 
 = Does it work on a local development site (Local, Studio, MAMP, DevKinsta)? =
 
-Yes. Terminal tools like Codex, Cursor and Opencode run on the same computer as your local site, so they sign in with OAuth in your browser - no public URL needed. Claude Code and Claude Desktop sign in that way on localhost and https sites; on http:// sites such as Local's `.local` addresses they use an API key instead, and so does Gemini CLI on most local sites. The Connections tab creates the key in one click. An API key works for headless use too. Claude Desktop connects through a small local bridge (`mcp-remote`); the Connections tab detects local sites and shows the ready-to-copy config. Only the cloud-side apps - claude.ai and ChatGPT - require a public HTTPS address, because they connect from the vendor's servers; a tunnel works for temporary testing, but be aware it exposes your whole dev site while it runs.
+Yes. Terminal tools like Codex, Cursor and OpenCode run on the same computer as your local site, so they sign in with OAuth in your browser - no public URL needed. Claude Code and Claude Desktop sign in that way on localhost and https sites; on http:// sites such as Local's `.local` addresses they use an API key instead, and so does Gemini CLI on most local sites. The Connections tab creates the key in one click. An API key works for headless use too. Claude Desktop connects through a small local bridge (`mcp-remote`); the Connections tab detects local sites and shows the ready-to-copy config. Only the cloud-side apps - claude.ai, ChatGPT, Gemini, Grok, Perplexity and Muse - require a public HTTPS address, because they connect from the vendor's servers; a tunnel works for temporary testing, but be aware it exposes your whole dev site while it runs.
 
 = My host or Jetpack already offers MCP. Do I need this? =
 
@@ -290,7 +290,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. The plugin needs no account with us and no hosted relay: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
 
-**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and opencode.ai, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
+**Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io, code.minimax.io, opencode.ai, vscode.dev and insiders.vscode.dev, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
 
 **Cowboy Hub (hub.cowboymcp.com).** If you start a connection from Cowboy Hub, your site fetches one small public file from hub.cowboymcp.com: the Hub's app description (its name and return address). This happens only while a logged-in administrator has the approval screen open. The request includes your site's address and the plugin version. Nothing else is sent. The Hub is run by Cowboy MCP: [Terms of service](https://hub.cowboymcp.com/terms) and [Privacy policy](https://hub.cowboymcp.com/privacy). To turn Hub connections off, clear **Cowboy Hub connections** under Settings > Cowboy MCP > Settings.
 
