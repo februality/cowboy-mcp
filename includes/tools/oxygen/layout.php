@@ -200,13 +200,14 @@ function cowboy_mcp_oxygen_known( mixed $old ): array {
  * Whether a "[" that is followed by $at in the text is, or could become, one of Oxygen's elements.
  *
  * WordPress takes things out of a text when it saves it and again when it shows it (tags, comments, other shortcodes, %xx,
- * backslashes, control characters), and its functions do not agree on where a messy one ends. So only plain ones, which all of
+ * backslashes, "\0", control characters), and its functions do not agree on where a messy one ends. So only plain ones, which all of
  * them read alike, are passed over here; anything else in front of or inside a possible name counts as one of Oxygen's.
  */
 function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
     $names = [ 'ct_', 'oxy_', 'oxy-', 'oxygen' ];
     $read  = 0;
     $gap   = false;
+    $slash = false;
     for ( $steps = 0; $steps < 2000; $steps++ ) {
         $c = $text[ $at ] ?? '';
         if ( '' === $c ) {
@@ -215,6 +216,7 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
         $left = array_filter( $names, static fn( $n ) => $c === $n[ $read ] );
         if ( $left ) {
             $names = $left;
+            $slash = false;
             $read++;
             $at++;
             foreach ( $names as $n ) {
@@ -230,7 +232,8 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
             continue;
         }
         $gap = true;
-        if ( '\\' === $c || "\x7f" === $c || ( ord( $c ) < 0x20 && ! ctype_space( $c ) ) ) {
+        $slash = $slash || '\\' === $c;
+        if ( '\\' === $c || ( $slash && '0' === $c ) || "\x7f" === $c || ( ord( $c ) < 0x20 && ! ctype_space( $c ) ) ) {
             $at++;
         } elseif ( '%' === $c ) {
             return ! preg_match( '/\G%[0-9a-f]?(?:[^0-9a-f%<\[\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|$)/i', $text, $m, 0, $at );
