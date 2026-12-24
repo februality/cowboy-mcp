@@ -1551,25 +1551,32 @@ class Cowboy_MCP_Rollback {
 	}
 
 	/**
-	 * Write a captured meta value back. The normal way, so that the hooks of other plugins run, when that stores the same
-	 * text again. Else the text itself: an object whose class is not loaded or refuses, or serialized text that is broken.
+	 * Write a captured meta value back, always as exactly the captured text. The normal way, because hooks of other
+	 * plugins rely on it: Polylang gives the translations the field again. Text that WordPress would pack differently
+	 * (broken, or by an older PHP) is then put into the new row. Only what throws is written past the hooks: an object
+	 * whose class is not loaded or refuses.
 	 */
 	private static function add_stored_meta( string $type, int $id, string $key, mixed $stored ): void {
 		global $wpdb;
+		$table = $wpdb->{"{$type}meta"};
+		$field = [ "{$type}_id" => $id, 'meta_key' => $key ]; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 		try {
 			$value = maybe_unserialize( $stored );
-			// Slashed again below: wp_unslash() changes objects in place.
-			$same = ! is_string( $stored ) || maybe_serialize( wp_unslash( self::slash_deep( $value ) ) ) === $stored;
+			// Slashed twice: wp_unslash() changes objects in place.
+			$same  = ! is_string( $stored ) || maybe_serialize( wp_unslash( self::slash_deep( $value ) ) ) === $stored;
+			$value = self::slash_deep( $value );
 		} catch ( \Throwable $e ) {
-			$same = false;
-		}
-		if ( $same ) {
-			( "add_{$type}_meta" )( $id, $key, self::slash_deep( $value ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			$wpdb->insert( $table, $field + [ 'meta_value' => $stored ] );
+			wp_cache_delete( $id, "{$type}_meta" );
 			return;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-		$wpdb->insert( $wpdb->{"{$type}meta"}, [ "{$type}_id" => $id, 'meta_key' => $key, 'meta_value' => $stored ] );
-		wp_cache_delete( $id, "{$type}_meta" );
+		$row = ( "add_{$type}_meta" )( $id, $key, $value );
+		if ( ! $same && is_int( $row ) ) { // A filter may return anything instead of the new row's id: never touch another field.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			$wpdb->update( $table, [ 'meta_value' => $stored ], $field + [ 'user' === $type ? 'umeta_id' : 'meta_id' => $row ] );
+			wp_cache_delete( $id, "{$type}_meta" );
+		}
 	}
 
 	/**
