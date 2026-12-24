@@ -449,11 +449,13 @@ class Cowboy_MCP_Tools {
             }
         }
 
-        // confirm answers a safety question, so only a clear yes counts: `"false"`, `"0"`, `"no"`, a list
-        // or any other value is false (empty() would read the string "false" as confirmed). Every gate
-        // and handler below sees the strict boolean.
-        if ( array_key_exists( 'confirm', $args ) ) {
-            $args['confirm'] = self::is_clear_yes( $args['confirm'] );
+        // confirm and allow_unfiltered_html answer a safety question, so only a clear yes counts: `"false"`,
+        // `"0"`, `"no"`, a list or any other value is false (empty() would read the string "false" as a yes).
+        // Every gate and handler below sees the strict boolean.
+        foreach ( [ 'confirm', 'allow_unfiltered_html' ] as $flag ) {
+            if ( array_key_exists( $flag, $args ) ) {
+                $args[ $flag ] = self::is_clear_yes( $args[ $flag ] );
+            }
         }
 
         // "Mask personal details": form submissions are read through the forms tools only, so
