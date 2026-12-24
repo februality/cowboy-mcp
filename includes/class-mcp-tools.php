@@ -877,6 +877,10 @@ class Cowboy_MCP_Tools {
             $preview['provider']    = explode( '/', $name, 2 )[0];
             $preview['undoable']    = false;
         }
+        if ( $name === 'wp_woo_delete_order' && ! empty( $filtered_args['force'] ) ) {
+            $preview['note']     = "Deletes the order permanently. This can't be undone; without force it goes to the trash.";
+            $preview['undoable'] = false;
+        }
         // Installer tools: resolve the real WP.org plan (versions, download URL,
         // backup/checkpoint intentions) — far more useful than the generic echo.
         if ( class_exists( 'Cowboy_MCP_Installer' ) && in_array( $name, Cowboy_MCP_Installer::TOOLS, true ) ) {

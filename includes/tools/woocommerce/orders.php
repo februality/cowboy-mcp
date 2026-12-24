@@ -305,7 +305,7 @@ return [
 
         Cowboy_MCP_Tools::tool( 'wp_woo_delete_order', '[WooCommerce] Delete or trash a WooCommerce order.', [
             'order_id' => [ 'type' => 'integer', 'description' => 'Order ID', 'required' => true ],
-            'force'    => [ 'type' => 'boolean', 'description' => 'Permanently delete (skip trash)', 'default' => false ],
+            'force'    => [ 'type' => 'boolean', 'description' => "Permanently delete (skip trash). This can't be undone.", 'default' => false ],
         ], [
             'title'           => 'Delete Order',
             'readOnlyHint'    => false,

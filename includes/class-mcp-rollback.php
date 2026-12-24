@@ -2528,6 +2528,13 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 
+		// An order that is gone: the journal has no line items, and WooCommerce mails the customer about the "new" order.
+		if ( 'wc_object' === $type && str_starts_with( $id, 'order:' ) && null !== $row['before_state'] && class_exists( 'WooCommerce' )
+			&& null === self::wc_get_object( 'order', (int) substr( $id, 6 ) ) ) {
+			$what = is_a( (string) ( $row['before_state']['class'] ?? '' ), 'WC_Order_Refund', true ) ? 'refund' : 'order';
+			return new WP_Error( 'not_undoable', "This {$what} was deleted permanently and can't be rebuilt: the change history does not hold its items. Restore a database checkpoint from before the deletion instead." );
+		}
+
 		// ── Conflict check: has the object changed since this edit? ──
 		if ( $type === 'db_rows' ) {
 			$current      = [ 'values' => self::db_rows_current_values( $row['before_state']['rows'] ?? [] ) ];
