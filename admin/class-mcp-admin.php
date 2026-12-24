@@ -919,7 +919,7 @@ class Cowboy_MCP_Admin {
                 echo wp_kses(
                     sprintf(
                         /* translators: %s: Model Context Protocol website URL. */
-                        __( '<strong>Cowboy MCP</strong> turns this WordPress site into a <a href="%s" target="_blank" rel="noopener noreferrer">Model Context Protocol</a> server, so AI coding agents like Claude Code, Codex, and Opencode can read, edit, and manage the whole site through a single authenticated endpoint.', 'cowboy-mcp' ),
+                        __( '<strong>Cowboy MCP</strong> turns this WordPress site into a <a href="%s" target="_blank" rel="noopener noreferrer">Model Context Protocol</a> server, so AI coding agents like Claude Code, Codex, and OpenCode can read, edit, and manage the whole site through a single authenticated endpoint.', 'cowboy-mcp' ),
                         esc_url( 'https://modelcontextprotocol.io/' )
                     ),
                     [ 'strong' => [], 'a' => [ 'href' => [], 'target' => [], 'rel' => [] ] ]
