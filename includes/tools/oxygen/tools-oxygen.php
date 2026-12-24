@@ -37,10 +37,10 @@ return [
                 'properties' => [
                     'action'     => [ 'type' => 'string', 'enum' => [ 'update', 'add', 'move', 'remove' ] ],
                     'id'         => [ 'type' => [ 'integer', 'string' ], 'description' => 'Element id, or the ref of an element added earlier in this call' ],
-                    'type'       => [ 'type' => 'string', 'description' => 'add: element type, e.g. ct_section, ct_div_block, ct_headline, ct_text_block, ct_link_text, ct_link_button, ct_image' ],
+                    'type'       => [ 'type' => 'string', 'description' => 'add: ' . implode( ', ', COWBOY_MCP_OXYGEN_ADDABLE ) ],
                     'parent'     => [ 'type' => [ 'integer', 'string' ], 'description' => 'add, move: id or ref of the element to put it in; 0 is the page itself' ],
                     'position'   => [ 'type' => 'integer', 'description' => 'add, move: place among its siblings, from 0 (default: last)' ],
-                    'text'       => [ 'type' => 'string', 'description' => 'New text (HTML). Keep each <span id="ct-placeholder-N"></span>: a nested element shows there.' ],
+                    'text'       => [ 'type' => 'string', 'description' => 'New text (HTML). Keep each <span id="ct-placeholder-N"></span>: a nested element shows there. For a shortcode of another plugin add a ct_shortcode with the setting full_shortcode.' ],
                     'settings'   => [ 'type' => 'object', 'description' => 'Setting => value, named as wp_oxygen_get_layout shows them; sizes without unit are px. Others stay; null removes one.' ],
                     'state'      => [ 'type' => 'string', 'description' => 'Settings are for this state: original (default), hover, active, focus, before, after' ],
                     'breakpoint' => [ 'type' => 'string', 'description' => 'Settings are for this breakpoint only, e.g. tablet, phone-landscape, phone-portrait' ],
@@ -50,7 +50,7 @@ return [
                 ],
                 'required'   => [ 'action' ],
             ] ],
-            'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit new scripts, custom CSS or JavaScript, iframes and script-capable values. Default false; they run on the front end and can introduce stored XSS.', 'default' => false ],
+            'allow_unfiltered_html' => [ 'type' => 'boolean', 'description' => 'Permit new scripts, custom CSS or JavaScript, shortcodes, iframes and other values that are more than plain text, styles and addresses. Default false; they run on the front end and can introduce stored XSS.', 'default' => false ],
             'confirm' => [ 'type' => 'boolean', 'description' => 'Needed in Safe mode when the call removes elements', 'default' => false ],
         ], [ 'title' => 'Update Oxygen Layout' ] + $cowboy_mcp_oxygen_rw ),
 
@@ -72,6 +72,7 @@ return [
             // Not WP_Query: plugins that filter it can hide Oxygen's templates.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
             $ids   = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_ct_builder_json' AND m.meta_value LIKE %s WHERE p.post_type <> 'revision' AND p.post_status IN ('publish','draft','pending','private','future') AND ( %s = '' OR p.post_type = %s ) AND p.post_title LIKE %s ORDER BY p.post_type, p.ID", '%"children"%', $type, $type, $like ) ) );
+            _prime_post_caches( $ids, false, false );
             $ids   = array_values( array_filter( $ids, static fn( $id ) => current_user_can( 'edit_post', $id ) ) );
             $rows = [];
             foreach ( array_map( 'get_post', array_slice( $ids, $offset, $limit ) ) as $p ) {

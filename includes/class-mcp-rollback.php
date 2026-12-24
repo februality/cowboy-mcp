@@ -2566,6 +2566,14 @@ class Cowboy_MCP_Rollback {
 			return new WP_Error( 'not_undoable', "This {$what} was deleted permanently and can't be rebuilt: the change history does not hold its items. Restore a database checkpoint from before the deletion instead." );
 		}
 
+		// Oxygen's editor holds the whole layout and would save over what the undo puts back, so no $force here either.
+		if ( function_exists( 'is_oxygen_edit_post_locked' ) && (
+			( 'post' === $type && metadata_exists( 'post', (int) $id, '_ct_builder_json' ) && is_oxygen_edit_post_locked( (int) $id ) )
+			|| ( 'option' === $type && in_array( $id, [ 'ct_global_settings', 'oxygen_vsb_global_colors' ], true ) && is_oxygen_edit_post_locked() )
+		) ) {
+			return new WP_Error( 'editor_open', "Oxygen's editor is open right now, and saving there would overwrite the undo. Nothing was changed. Save and close the editor, then undo again." );
+		}
+
 		// ── Conflict check: has the object changed since this edit? ──
 		if ( $type === 'db_rows' ) {
 			$current      = [ 'values' => self::db_rows_current_values( $row['before_state']['rows'] ?? [] ) ];
