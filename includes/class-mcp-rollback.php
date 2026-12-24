@@ -95,6 +95,9 @@ class Cowboy_MCP_Rollback {
 		'customs_commodity_code', 'customs_country_of_origin', 'customs_description',
 	];
 
+	/** What WordPress and WooCommerce note on an object they move to the trash: when, its status and slug, and the status of its comments. */
+	private const TRASH_META = [ '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_trash_meta_comments_status', '_wp_desired_post_slug' ];
+
 	/** Real columns of {$wpdb->comments}; get_comment( …, ARRAY_A ) adds children, populated_children, post_fields. */
 	private const COMMENT_COLUMNS = [
 		'comment_ID', 'comment_post_ID', 'comment_author', 'comment_author_email', 'comment_author_url',
@@ -1675,6 +1678,21 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
+	/** wp_untrash_post(), where every post that comes along gets the status it had before the trash, as in wp-admin. */
+	private static function untrash_post( int $post_id ): bool {
+		// Core untrashes to "draft" by default (WP 5.6+), also the posts a plugin takes along from its untrashed_post
+		// hook (an event's series, a product's variations). Own callback, not core's
+		// wp_untrash_post_set_previous_status: Pro's legacy Children_Events adds AND removes that exact callback
+		// inside untrashed_post, which would strip it before the series is untrashed.
+		$previous = static fn( $new_status, $id, $previous_status ) => $previous_status ?: $new_status;
+		add_filter( 'wp_untrash_post_status', $previous, 10, 3 );
+		try {
+			return (bool) wp_untrash_post( $post_id );
+		} finally {
+			remove_filter( 'wp_untrash_post_status', $previous, 10 );
+		}
+	}
+
 	/** $translation: see restore_translated_row(). Meta and terms are restored the same way for both. */
 	private static function restore_post( int $post_id, ?array $state, bool $translation = false ): bool|WP_Error {
 		if ( $state === null ) {
@@ -1841,20 +1859,7 @@ class Cowboy_MCP_Rollback {
 		$live          = get_post( $post_id );
 		$target_status = (string) ( $state['post']['post']['post_status'] ?? '' );
 		if ( $live instanceof WP_Post && $live->post_status === 'trash' && $target_status !== 'trash' ) {
-			// Core untrashes to "draft" by default (WP 5.6+) — for the event AND for
-			// the series Pro untrashes from its untrashed_post hook. Use the status
-			// each post had before it was trashed, as wp-admin's Undo link does.
-			// Own callback, not core's wp_untrash_post_set_previous_status: Pro's
-			// legacy Children_Events adds AND removes that exact callback inside
-			// untrashed_post, which would strip it before the series is untrashed.
-			$previous = static fn( $new_status, $id, $previous_status ) => $previous_status ?: $new_status;
-			add_filter( 'wp_untrash_post_status', $previous, 10, 3 );
-			try {
-				$untrashed = wp_untrash_post( $post_id );
-			} finally {
-				remove_filter( 'wp_untrash_post_status', $previous, 10 );
-			}
-			if ( ! $untrashed ) {
+			if ( ! self::untrash_post( $post_id ) ) {
 				return new WP_Error( 'undo_failed', "Could not restore event #{$post_id} from the trash." );
 			}
 		} elseif ( $live instanceof WP_Post && $live->post_status !== 'trash' && $target_status === 'trash' && ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS ) ) {
@@ -2420,6 +2425,12 @@ class Cowboy_MCP_Rollback {
 		return $data;
 	}
 
+	/** Whether a WooCommerce object is there, and in the trash. Null: it is not there, or it is of a kind without a trash. */
+	private static function wc_trashed( string $kind, int $id ): ?bool {
+		$obj = 'product' === $kind || 'coupon' === $kind ? self::wc_get_object( $kind, $id ) : null;
+		return $obj && $obj->get_id() ? 'trash' === get_post_status( $id ) : null;
+	}
+
 	/** Restore (or recreate with a NEW id) a WooCommerce object. Null state = delete. */
 	private static function restore_wc_object( string $composite, ?array $state ): bool|WP_Error {
 		if ( ! class_exists( 'WooCommerce' ) ) {
@@ -2434,8 +2445,16 @@ class Cowboy_MCP_Rollback {
 			}
 			return true;
 		}
+		// In and out of the trash the way WooCommerce does it, so that variations and comments go along. It goes in last:
+		// saving a variable product without its variations would make it out of stock.
+		$status   = (string) ( $state['data']['status'] ?? '' );
+		$trashed  = self::wc_trashed( $kind, $oid );
+		$to_trash = false === $trashed && 'trash' === $status && ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS ); // Without a trash it would be deleted.
+		if ( $trashed && '' !== $status && 'trash' !== $status ) {
+			self::untrash_post( $oid );
+		}
 		if ( 'customer' !== $kind ) { // Its id is that of a user.
-			self::comments_out_of_trash( $oid, (string) ( $state['data']['status'] ?? '' ) );
+			self::comments_out_of_trash( $oid, $status ); // Only when that did not work.
 		}
 		$obj = self::wc_get_object( $kind, $oid );
 		if ( ! $obj || ! $obj->get_id() ) {
@@ -2449,6 +2468,9 @@ class Cowboy_MCP_Rollback {
 		$data = $state['data'];
 		$meta = $data['meta_data'] ?? null;
 		unset( $data['id'], $data['meta_data'] );
+		if ( $to_trash ) {
+			unset( $data['status'], $data['slug'] ); // The move changes both.
+		}
 		foreach ( [ 'billing', 'shipping' ] as $address ) { // A customer has a setter for each field only.
 			if ( is_array( $data[ $address ] ?? null ) && ! is_callable( [ $obj, "set_$address" ] ) ) {
 				foreach ( $data[ $address ] as $field => $value ) {
@@ -2466,12 +2488,13 @@ class Cowboy_MCP_Rollback {
 			$obj->set_stock_quantity( '' ); // It would store null as 0.
 		}
 		if ( is_array( $meta ) ) {
-			$rows = []; // key => ids of its rows, so that each value goes back into its own row
+			$noted = $to_trash ? array_flip( self::TRASH_META ) : []; // The move writes them.
+			$rows  = []; // key => ids of its rows, so that each value goes back into its own row
 			foreach ( $obj->get_meta_data() as $m ) {
 				$rows[ $m->key ][] = $m->id;
 			}
 			foreach ( $meta as $m ) {
-				if ( ! isset( $m['key'] ) ) {
+				if ( ! isset( $m['key'] ) || isset( $noted[ $m['key'] ] ) ) {
 					continue;
 				}
 				$row = empty( $rows[ $m['key'] ] ) ? 0 : array_shift( $rows[ $m['key'] ] );
@@ -2488,6 +2511,12 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 		$obj->save();
+		if ( $to_trash ) {
+			$obj = self::wc_get_object( $kind, $oid );
+			if ( ! $obj || ! $obj->delete( false ) ) {
+				return new WP_Error( 'undo_failed', "Could not move {$kind} #{$oid} to the trash." );
+			}
+		}
 		return true;
 	}
 
@@ -3280,6 +3309,9 @@ class Cowboy_MCP_Rollback {
 			unset( $state['data']['date_modified'] );
 			foreach ( $state['data']['meta_data'] ?? [] as $i => $meta ) { // A meta row that is written anew gets a new id.
 				unset( $state['data']['meta_data'][ $i ]['id'] );
+				if ( in_array( $meta['key'] ?? '', [ '_wp_trash_meta_time', '_wp_trash_meta_comments_status' ], true ) ) { // Noted anew by each move to the trash.
+					unset( $state['data']['meta_data'][ $i ] );
+				}
 			}
 			if ( isset( $state['data']['meta_data'] ) ) { // Such a row also comes last; only the order within a key counts.
 				usort( $state['data']['meta_data'], static fn( $x, $y ) => strcmp( (string) ( $x['key'] ?? '' ), (string) ( $y['key'] ?? '' ) ) );
