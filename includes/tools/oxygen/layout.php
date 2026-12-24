@@ -241,15 +241,15 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
             if ( ! str_contains( substr( $text, $at ), '>' ) ) {
                 return false; // Never closed: it stays, or takes all that follows with it.
             }
-            if ( ! preg_match( '/\G<(?:\/?(?!script|style)[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\')?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ) {
+            if ( ! preg_match( '/\G<(?:\/?(?!script|style)[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ) {
                 return true;
             }
             $at += strlen( $m[0] );
         } elseif ( '[' === $c ) {
-            if ( preg_match( '/\G\[(?:$|[^a-z_\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) || ! str_contains( substr( $text, $at ), ']' ) ) {
+            if ( preg_match( '/\G\[(?:$|\d+(?![\w-])|[^\w\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) || ! str_contains( substr( $text, $at ), ']' ) ) {
                 return false; // Not a shortcode, so it stays.
             }
-            if ( ! preg_match( '/\G\[\/?([\w-]+)[^\[\]<]*\]/', $text, $m, 0, $at ) || str_contains( substr( $text, $at + strlen( $m[0] ) ), '[/' ) ) {
+            if ( ! preg_match( '/\G\[\/?([\w-]+)[^\[\]<]*\]/', $text, $m, 0, $at ) || preg_match( '/\[[^\[\]]*\//', substr( $text, $at + strlen( $m[0] ) ) ) ) {
                 return true;
             }
             $at += strlen( $m[0] );
@@ -295,7 +295,7 @@ function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?st
                     continue; // Words in brackets.
                 }
                 $a = (array) shortcode_parse_atts( str_replace( '\"', '"', $tag ) );
-                if ( preg_match( '/[\[<%]/', $tag ) || isset( $a['function'] ) || isset( $a['arguments'] ) || ! in_array( $a['data'] ?? '', COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) || ( isset( $a['link'] ) && ! in_array( $a['link'], COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) ) ) {
+                if ( preg_match( '/[\[<%\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\\\\(?!")/', $tag ) || isset( $a['function'] ) || isset( $a['arguments'] ) || ! in_array( $a['data'] ?? '', COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) || ( isset( $a['link'] ) && ! in_array( $a['link'], COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) ) ) {
                     return "it holds Oxygen's dynamic data, which can run a function or show private data";
                 }
             }
@@ -314,11 +314,16 @@ function cowboy_mcp_oxygen_adds_settings( string $text ): bool {
     return (bool) preg_match( '/(?:^|")\s*[,}\]][\s,{}\[\]]*"(?:[^"\\\\]|\\\\.)*"\s*:|\\\\(?:"|u[0-9a-f]{4}|\s*$)/is', $text );
 }
 
-/** The arguments that end up in a title, an excerpt, a description or a field. */
-const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
-    'title', 'excerpt', 'name', 'short_description', 'description', 'meta', 'value', 'fields', 'alt', 'alt_text', 'caption',
-    'display_name', 'first_name', 'last_name', 'nickname', 'bio', 'url',
+/** Arguments that hold a whole content, code or a structure, not one value that an element could show in a setting. */
+const COWBOY_MCP_OXYGEN_CONTENT_ARGS = [ 
+    'content', 'blocks', 'operations', 'ops', 'edits', 'updates', 'search', 'replace', 'settings', 'global_settings', 'styles', 'css', 'custom_css',
+    'layout_css', 'js', 'html', 'elements', 'nodes', 'widgets', 'layout', 'sections', 'rows', 'panels_data', 'theme_json', 'body', 'message',
 ];
+
+/** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
+function cowboy_mcp_oxygen_cleaned( string $text ): array {
+    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( sanitize_textarea_field( $text ) ), wp_unslash( wp_kses_post( $text ) ) ] );
+}
 
 /** The dynamic data tags in texts, as written. */
 function cowboy_mcp_oxygen_known_data( string ...$texts ): array {
@@ -352,12 +357,16 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
     }
     if ( 'wp_search_replace' === $tool ) {
         unset( $args['search'] ); // Looking for such a text, to take it out, is fine.
+    } elseif ( 'wp_upload_media' === $tool ) {
+        unset( $args['data'] ); // A file as base64, up to many megabytes.
     }
     $why = null;
     array_walk_recursive( $args, static function ( $v ) use ( &$why, $known ) {
-        $why = $why ?? ( is_string( $v ) ? cowboy_mcp_oxygen_content_guard( $v, $known ) : null );
+        foreach ( is_string( $v ) && null === $why ? cowboy_mcp_oxygen_cleaned( $v ) : [] as $text ) {
+            $why = $why ?? cowboy_mcp_oxygen_content_guard( $text, $known );
+        }
     } );
-    foreach ( array_intersect_key( $args, array_flip( COWBOY_MCP_OXYGEN_SHOWN_ARGS ) ) as $field ) {
+    foreach ( array_diff_key( $args, array_flip( COWBOY_MCP_OXYGEN_CONTENT_ARGS ) ) as $field ) {
         $field = [ $field ];
         array_walk_recursive( $field, static function ( $v ) use ( &$why ) {
             $why = $why ?? ( is_string( $v ) && null === json_decode( $v ) && cowboy_mcp_oxygen_adds_settings( $v ) ? COWBOY_MCP_OXYGEN_ADDS_SETTINGS : null );
