@@ -1318,12 +1318,16 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
     } else {
         $o['media'][ $break ][ $state ] = $now;
     }
-    // A smaller breakpoint with a bare number takes its unit from here. From "auto" or none it would get a size that is not one, so it keeps what it had.
+    // A smaller breakpoint with a bare number takes its unit from here. It keeps what it had when that unit is taken away, or is "auto" or none now, which gives no size.
     foreach ( array_keys( (array) ( $o['media'] ?? [] ) ) as $small ) {
         $there = $o['media'][ $small ][ $state ] ?? null;
         foreach ( is_array( $there ) ? array_intersect_key( $units, $now + $old ) : [] as $key => $default ) {
             $was = cowboy_mcp_oxygen_unit_above( $before, (string) $small, $state, $key ) ?? $default;
-            if ( isset( $there[ $key ] ) || ! is_numeric( $there[ substr( $key, 0, -5 ) ] ?? null ) || in_array( $was, [ 'auto', ' ' ], true ) || ! in_array( cowboy_mcp_oxygen_unit_above( $o, (string) $small, $state, $key ), [ 'auto', ' ' ], true ) ) {
+            if ( isset( $there[ $key ] ) || ! is_numeric( $there[ substr( $key, 0, -5 ) ] ?? null ) || in_array( $was, [ 'auto', ' ' ], true ) ) {
+                continue;
+            }
+            $is = cowboy_mcp_oxygen_unit_above( $o, (string) $small, $state, $key ) ?? $default;
+            if ( ! in_array( $is, [ 'auto', ' ' ], true ) && ( $is === $was || ! isset( $old[ $key ] ) || isset( $now[ $key ] ) ) ) {
                 continue;
             }
             $o['media'][ $small ][ $state ][ $key ] = cowboy_mcp_oxygen_number_unit( $was );
