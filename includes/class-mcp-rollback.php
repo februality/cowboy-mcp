@@ -2522,6 +2522,21 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
+	/**
+	 * Before an order is deleted: the stock its items still hold, and its coupon uses. WooCommerce itself takes back only
+	 * the sales then. Not by way of a cancellation or the trash: the first sends mails, the second can be switched off.
+	 */
+	private static function order_gives_back( WC_Order $order ): void {
+		wc_increase_stock_levels( $order ); // By each item's own note, so nothing for an order that took none.
+		$leaves = static fn( $statuses ) => [ ...(array) $statuses, $order->get_status() ];
+		add_filter( 'woocommerce_update_coupon_usage_invalid_statuses', $leaves );
+		try {
+			wc_update_coupon_usage_counts( $order->get_id() );
+		} finally {
+			remove_filter( 'woocommerce_update_coupon_usage_invalid_statuses', $leaves );
+		}
+	}
+
 	/** Whether a WooCommerce object is there, and in the trash. Null: it is not there, or it is of a kind without a trash. */
 	private static function wc_trashed( string $kind, int $id ): ?bool {
 		$obj = 'customer' === $kind ? null : self::wc_get_object( $kind, $id );
@@ -2541,7 +2556,13 @@ class Cowboy_MCP_Rollback {
 		if ( $state === null ) {
 			$obj = self::wc_get_object( $kind, $oid );
 			if ( $obj && $obj->get_id() ) {
+				if ( $obj instanceof WC_Order ) {
+					self::order_gives_back( $obj );
+				}
 				$obj->delete( true );
+				if ( $obj instanceof WC_Order ) {
+					wc_delete_shop_order_transients( $obj ); // The customer's totals, stored again meanwhile.
+				}
 			}
 			return true;
 		}

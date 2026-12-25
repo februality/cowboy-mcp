@@ -404,56 +404,70 @@ return [
                 }
             }
 
-            $order = wc_create_order( [
+            // A status that takes stock comes last: WooCommerce then moves stock and sales and sends its mails for the whole order.
+            $status = is_string( $a['status'] ?? null ) ? preg_replace( '/^wc-/', '', $a['status'] ) : '';
+            $late   = in_array( $status, [ 'processing', 'on-hold', 'completed' ], true );
+            $order  = wc_create_order( [
                 'customer_id' => (int) ( $a['customer_id'] ?? 0 ),
-                'status'      => $a['status'] ?? 'pending',
+                'status'      => $late ? 'pending' : ( $a['status'] ?? 'pending' ),
             ] );
 
             if ( is_wp_error( $order ) ) {
                 return $order;
             }
 
-            // Add line items.
-            foreach ( $a['line_items'] ?? [] as $item ) {
-                $product_id   = (int) ( $item['product_id'] ?? 0 );
-                $quantity     = (int) ( $item['quantity'] ?? 1 );
-                $variation_id = (int) ( $item['variation_id'] ?? 0 );
+            try {
+                // Add line items.
+                foreach ( $a['line_items'] ?? [] as $item ) {
+                    $product_id   = (int) ( $item['product_id'] ?? 0 );
+                    $quantity     = (int) ( $item['quantity'] ?? 1 );
+                    $variation_id = (int) ( $item['variation_id'] ?? 0 );
 
-                $product = wc_get_product( $variation_id ?: $product_id );
-                if ( ! $product ) {
-                    continue;
+                    $product = wc_get_product( $variation_id ?: $product_id );
+                    if ( ! $product ) {
+                        continue;
+                    }
+
+                    $order->add_product( $product, $quantity );
                 }
 
-                $order->add_product( $product, $quantity );
-            }
-
-            // Set addresses.
-            if ( ! empty( $a['billing'] ) && is_array( $a['billing'] ) ) {
-                cowboy_mcp_woo_set_address_fields( $order, 'billing', $a['billing'] );
-            }
-            if ( ! empty( $a['shipping'] ) && is_array( $a['shipping'] ) ) {
-                cowboy_mcp_woo_set_address_fields( $order, 'shipping', $a['shipping'] );
-            }
-
-            if ( isset( $a['payment_method'] ) )  $order->set_payment_method( $a['payment_method'] );
-            if ( isset( $a['customer_note'] ) )    $order->set_customer_note( $a['customer_note'] );
-
-            // Apply coupons.
-            if ( ! empty( $a['coupons'] ) && is_array( $a['coupons'] ) ) {
-                foreach ( $a['coupons'] as $code ) {
-                    $order->apply_coupon( sanitize_text_field( $code ) );
+                // Set addresses.
+                if ( ! empty( $a['billing'] ) && is_array( $a['billing'] ) ) {
+                    cowboy_mcp_woo_set_address_fields( $order, 'billing', $a['billing'] );
                 }
-            }
-
-            $order->calculate_totals();
-            $order->save();
-
-            // Set meta data (blocked keys already refused above, before the create).
-            if ( is_array( $allowed_meta ) ) {
-                foreach ( $allowed_meta as $key => $value ) {
-                    $order->update_meta_data( $key, $value );
+                if ( ! empty( $a['shipping'] ) && is_array( $a['shipping'] ) ) {
+                    cowboy_mcp_woo_set_address_fields( $order, 'shipping', $a['shipping'] );
                 }
-                $order->save_meta_data();
+
+                if ( isset( $a['payment_method'] ) )  $order->set_payment_method( $a['payment_method'] );
+                if ( isset( $a['customer_note'] ) )    $order->set_customer_note( $a['customer_note'] );
+
+                // Apply coupons.
+                if ( ! empty( $a['coupons'] ) && is_array( $a['coupons'] ) ) {
+                    foreach ( $a['coupons'] as $code ) {
+                        $order->apply_coupon( sanitize_text_field( $code ) );
+                    }
+                }
+
+                $order->calculate_totals();
+                $order->save();
+
+                // Set meta data (blocked keys already refused above, before the create).
+                if ( is_array( $allowed_meta ) ) {
+                    foreach ( $allowed_meta as $key => $value ) {
+                        $order->update_meta_data( $key, $value );
+                    }
+                    $order->save_meta_data();
+                }
+
+                if ( $late ) {
+                    WC()->payment_gateways(); // Their hooks, as in WooCommerce's REST route.
+                    $order->set_status( $status );
+                    $order->save();
+                    $order = wc_get_order( $order->get_id() );
+                }
+            } catch ( \Throwable $e ) {
+                return new WP_Error( 'order_incomplete', rtrim( $e->getMessage(), '. ' ) . ". Order #{$order->get_id()} was already created and is incomplete. Check it, or delete it with wp_woo_delete_order." );
             }
 
             return [
