@@ -197,20 +197,87 @@ function cowboy_mcp_oxygen_known( mixed $old ): array {
 }
 
 /**
+ * What esc_url() takes out of an address, and [embed] sends all it holds through esc_url() before the other shortcodes run. A blank
+ * is not in the list, it becomes %20. The single quote is: esc_url() writes it as an entity, so it holds nothing together after that.
+ */
+const COWBOY_MCP_OXYGEN_DROPPED = '"\'<>\\\\^`{}\x00-\x1f\x7f';
+
+/**
+ * Whether $name is one of Oxygen's elements. Its own and its add-ons' go through add_oxygen_element(), on every request that shows a
+ * page; "_2" and so on are the same element inside itself. Without that list every name with the right start counts, and so does
+ * "oxy-", the start all add-ons' elements get, unless only what runs now is asked for.
+ */
+function cowboy_mcp_oxygen_is_element( string $name, bool $only_now = false ): bool {
+    $list = $GLOBALS['oxygen_registered_elements'] ?? null;
+    $run  = $GLOBALS['shortcode_tags'][ $name ] ?? null;
+    $name = (string) preg_replace( '/_\d+$/', '', $name );
+    return ! is_array( $list ) || ! isset( $list['ct_code_block'] ) || isset( $list[ $name ] )
+        || in_array( $name, COWBOY_MCP_OXYGEN_ADDABLE, true ) || in_array( $name, COWBOY_MCP_OXYGEN_OWN, true )
+        || ( ! $only_now && str_starts_with( $name, 'oxy-' ) )
+        || ( is_array( $run ) && is_object( $run[0] ?? null ) && ( is_a( $run[0], 'CT_Component' ) || is_a( $run[0], 'OxygenElement' ) ) );
+}
+
+/** Where the last ">", "]" and "=" are, and the last "[" with a "/" before the next bracket; -1 for none. Once per text, so that a long one stays quick. */
+function cowboy_mcp_oxygen_last( string $text ): array {
+    $closer = -1;
+    for ( $p = strrpos( $text, '/' ), $size = strlen( $text ); false !== $p; $p = strrpos( $text, '/', $end - $size ) ) {
+        $open = strrpos( $text, '[', $p - $size );
+        $end  = strrpos( $text, ']', $p - $size );
+        if ( false !== $open && ( false === $end || $open > $end ) ) {
+            $closer = $open;
+            break;
+        }
+        if ( false === $end ) {
+            break;
+        }
+    }
+    $last = static fn( string $c ) => false === ( $at = strrpos( $text, $c ) ) ? -1 : $at;
+    return [ '>' => $last( '>' ), ']' => $last( ']' ), '=' => $last( '=' ), 'closer' => $closer ];
+}
+
+/**
+ * How much of the text at a "<" or "[" WordPress takes out as one tag, comment or shortcode: 0 when it stays, null when its functions
+ * do not agree. Only plain ones, which all of them read alike, have a length.
+ */
+function cowboy_mcp_oxygen_taken_out( string $text, int $at, array $last ): ?int {
+    if ( '<' === $text[ $at ] ) {
+        if ( $last['>'] < $at ) {
+            return 0; // Never closed: it stays, or takes all that follows with it.
+        }
+        return preg_match( '/\G<(?:\/?(?!script|style)[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ? strlen( $m[0] ) : null;
+    }
+    if ( $last[']'] < $at || preg_match( '/\G\[(?:$|\d+(?![\w<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . '-])|[^\w\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) ) {
+        return 0; // Not a shortcode.
+    }
+    return preg_match( '/\G\[\/?([\w-]+)[^\[\]<]*\]/', $text, $m, 0, $at ) && $last['closer'] < $at + strlen( $m[0] ) ? strlen( $m[0] ) : null;
+}
+
+/** Whether what follows "[oxygen" up to its "]" asks for dynamic data. Without data='…' Oxygen gives nothing, so "[oxygen = 21%]" is a text. */
+function cowboy_mcp_oxygen_asks_for_data( string $body ): bool {
+    return str_contains( $body, '=' )
+        && ( preg_match( '/%[0-9a-f%\[' . COWBOY_MCP_OXYGEN_DROPPED . ']|\\\\|&#|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/i', $body ) || preg_match( '/data=/i', (string) preg_replace( '/[^a-z0-9=_-]+/i', '', $body ) ) );
+}
+
+/**
  * Whether a "[" that is followed by $at in the text is, or could become, one of Oxygen's elements.
  *
- * WordPress takes things out of a text when it saves it and again when it shows it (tags, comments, other shortcodes, %xx,
- * backslashes, "\0", control characters), and its functions do not agree on where a messy one ends. So only plain ones, which all of
- * them read alike, are passed over here; any other character in front of or inside a possible name counts as one that could be taken out.
+ * WordPress takes things out of a text when it saves it and again when it shows it: tags, comments, other shortcodes, %xx, backslashes,
+ * "\0", control characters, some entities, and in an address all of COWBOY_MCP_OXYGEN_DROPPED. So between the letters of a name every
+ * character that is not part of one counts as a gap, and a name with a gap is refused. A name in one piece is refused when it is an
+ * element of Oxygen's. Before a name, quotes and other punctuation of a sentence are passed over without counting as a gap.
+ *
+ * @param array $last    See cowboy_mcp_oxygen_last().
+ * @param bool  $address Such punctuation was already taken out, see cowboy_mcp_oxygen_address_forms().
  */
-function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
+function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bool $address = false ): bool {
     $names = [ 'ct_', 'oxy_', 'oxy-', 'oxygen' ];
     $read  = 0;
     $gap   = false;
+    $soft  = false;
     $slash = false;
     for ( $steps = 0; $steps < 2000; $steps++ ) {
-        $c = $text[ $at ] ?? '';
-        if ( '' === $c ) {
+        $c = $text[ $at ] ?? ']';
+        if ( ']' === $c ) {
             return false;
         }
         $left = array_filter( $names, static fn( $n ) => $c === $n[ $read ] );
@@ -221,90 +288,151 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at ): bool {
             $at++;
             foreach ( $names as $n ) {
                 if ( strlen( $n ) === $read ) {
-                    // "[oxygen" in one piece is judged by what it asks for, "[oxygenated" is a word.
-                    return 'oxygen' !== $n || ( $gap && ! preg_match( '/\G[\w-]/', $text, $m, 0, $at ) );
+                    return 'oxygen' === $n ? cowboy_mcp_oxygen_opens_data( $text, $at, $last, $gap || $soft ) : $gap || cowboy_mcp_oxygen_reads_element( $text, $at, $n, $soft || $address );
                 }
             }
             continue;
         }
-        if ( 0 === $read && ctype_space( $c ) ) {
-            $at++;
-            continue;
-        }
-        $gap = true;
-        $slash = $slash || '\\' === $c;
         if ( '\\' === $c || ( $slash && '0' === $c ) || "\x7f" === $c || ( ord( $c ) < 0x20 && ! ctype_space( $c ) ) ) {
+            $slash = $slash || '\\' === $c;
+            $gap   = true;
             $at++;
-        } elseif ( '%' === $c ) {
-            return ! preg_match( '/\G%[0-9a-f]?(?:[^0-9a-f%<\[\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|$)/i', $text, $m, 0, $at );
-        } elseif ( '<' === $c ) {
-            if ( ! str_contains( substr( $text, $at ), '>' ) ) {
-                return false; // Never closed: it stays, or takes all that follows with it.
-            }
-            if ( ! preg_match( '/\G<(?:\/?(?!script|style)[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ) {
+        } elseif ( preg_match( '/\G(?:%[0-9a-f]{2}|&#\w{1,12};)/i', $text, $m, 0, $at ) ) {
+            $gap = true;
+            $at += strlen( $m[0] );
+        } elseif ( '&' === $c && preg_match( '/\G&(?:amp;)?(?:#x?[0-9a-f]*' . ( $read ? '|[a-z]*' : '' ) . ')[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, 0, $at ) ) {
+            return true; // It could become an entity for a letter.
+        } elseif ( '%' === $c && preg_match( '/\G%[0-9a-f]?[%\[' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, 0, $at ) ) {
+            return true; // It could become a %xx.
+        } elseif ( ( '<' === $c || '[' === $c ) && 0 !== ( $length = cowboy_mcp_oxygen_taken_out( $text, $at, $last ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found
+            if ( null === $length ) {
                 return true;
             }
-            $at += strlen( $m[0] );
-        } elseif ( '[' === $c ) {
-            if ( preg_match( '/\G\[(?:$|\d+(?![\w-])|[^\w\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) || ! str_contains( substr( $text, $at ), ']' ) ) {
-                return false; // Not a shortcode, so it stays.
-            }
-            if ( ! preg_match( '/\G\[\/?([\w-]+)[^\[\]<]*\]/', $text, $m, 0, $at ) || preg_match( '/\[[^\[\]]*\//', substr( $text, $at + strlen( $m[0] ) ) ) ) {
-                return true;
-            }
-            $at += strlen( $m[0] );
+            $gap = true;
+            $at += $length;
+        } elseif ( '[' === $c || ( 0 === $read && '/' === $c ) || preg_match( '/[\w-]/', $c ) ) {
+            return false; // Another word, or the end of a shortcode.
         } else {
+            $gap  = $gap || $read > 0;
+            $soft = true;
+            $at++;
+        }
+    }
+    return true;
+}
+
+/** Whether the name that starts with $name and goes on at $at is an element of Oxygen's, as it is or once a character is taken out. A page shows "--" as a dash, which ends a name. */
+function cowboy_mcp_oxygen_reads_element( string $text, int $at, string $name, bool $only_now ): bool {
+    for ( ; strlen( $name ) < 200; $at += strlen( $m[0] ) ) {
+        preg_match( '/\G[\w-]*/', $text, $m, 0, $at );
+        $name .= $m[0];
+        $at   += strlen( $m[0] );
+        if ( cowboy_mcp_oxygen_is_element( explode( '--', $name )[0], $only_now ) || cowboy_mcp_oxygen_is_element( $name, $only_now ) || preg_match( '/\G(?:[<\[\\\\]|%[0-9a-f%\[' . COWBOY_MCP_OXYGEN_DROPPED . ']|&#|[\x00-\x08\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) ) {
+            return true;
+        }
+        if ( ! preg_match( '/\G[' . COWBOY_MCP_OXYGEN_DROPPED . ']+/', $text, $m, 0, $at ) ) {
             return false;
         }
     }
     return true;
 }
 
-/** Whether a text holds one of Oxygen's elements as a shortcode, or could once it is saved or shown. */
-function cowboy_mcp_oxygen_holds_element( string $text ): bool {
-    for ( $at = 0; false !== ( $at = strpos( $text, '[', $at ) ); ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInForCondition
-        if ( cowboy_mcp_oxygen_opens_element( $text, ++$at ) ) {
-            return true;
+/** Whether "[oxygen", up to $at, could ask for dynamic data in a way that cowboy_mcp_oxygen_content_guard() does not see: with something in it or before it that may be taken out. */
+function cowboy_mcp_oxygen_opens_data( string $text, int $at, array $last, bool $gap ): bool {
+    if ( preg_match( '/\G-[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/', $text, $m, 0, $at ) ) {
+        $gap = true; // A second "-" may follow, and "--" ends a name.
+    } elseif ( preg_match( '/\G(?!--)[\w-]/', $text, $m, 0, $at ) ) {
+        return false; // "[oxygenated" is a word.
+    }
+    if ( $last[']'] < $at ) {
+        return $gap && $last['='] >= $at; // Not closed in this text.
+    }
+    $body = '';
+    for ( $steps = 0; $steps < 2000; $steps++ ) {
+        $plain = strcspn( $text, '<[]', $at );
+        $body .= substr( $text, $at, $plain );
+        $at   += $plain;
+        $c     = $text[ $at ] ?? ']';
+        if ( ']' === $c ) {
+            return $gap && cowboy_mcp_oxygen_asks_for_data( $body );
+        }
+        $length = cowboy_mcp_oxygen_taken_out( $text, $at, $last );
+        if ( null === $length ) {
+            break;
+        }
+        if ( $gap && $length && '[' === $c && cowboy_mcp_oxygen_asks_for_data( $body . substr( $text, $at, $length - 1 ) ) ) {
+            return true; // Nobody may know that shortcode: then it stays, and its "]" ends this one.
+        }
+        $body .= 0 === $length ? $c : '';
+        $gap   = $gap || $length > 0;
+        $at   += max( 1, $length );
+    }
+    return $last['='] >= $at || str_contains( $body, '=' );
+}
+
+/** The first part of a text that is one of Oxygen's elements as a shortcode, or could be once the text is saved or shown; null when there is none. */
+function cowboy_mcp_oxygen_holds_element( string $text, bool $address = false ): ?string {
+    $at   = strpos( $text, '[' );
+    $last = false === $at ? [] : cowboy_mcp_oxygen_last( $text );
+    for ( ; false !== $at; $at = strpos( $text, '[', $at ) ) {
+        if ( cowboy_mcp_oxygen_opens_element( $text, ++$at, $last, $address ) ) {
+            return cowboy_mcp_oxygen_quote( substr( $text, $at - 1, 200 ) );
         }
     }
-    return false;
+    return null;
+}
+
+/** The start of a refused part, short and escaped, for an error. */
+function cowboy_mcp_oxygen_quote( string $part ): string {
+    $part = (string) preg_replace( '/[\x00-\x20\x7f]+/', ' ', wp_check_invalid_utf8( mb_strcut( $part, 0, 60, 'UTF-8' ), true ) );
+    $end  = strpos( $part, ']' );
+    return esc_html( false === $end ? "{$part}…" : substr( $part, 0, $end + 1 ) );
 }
 
 /**
  * Why a text may not be saved anywhere on an Oxygen Classic site, or null. Oxygen's elements are shortcodes, some of them
  * run code, and Oxygen does not check who wrote them when a page shows them from its content, excerpt or a field.
  *
- * This reads a text one character at a time, treating anything WordPress might remove as a gap, so a name split by
- * markup WordPress drops is still caught. One residual stays, accepted for this release: when an agent writes a post's
- * content with allow_unfiltered_html and an Oxygen layout echoes that content inside another element, WordPress's own
- * nested-shortcode reparsing can, in rare cases, rebuild a bare element from fragments this scan passed. It needs that
- * opt-in flag (which already permits raw HTML and scripts) plus that layout, and across ~1.6M fuzzed inputs only ever
- * rebuilt an empty element, never PHP. A runtime guard (blank Oxygen shortcodes firing outside Oxygen's own render) is
- * the complete fix if this is ever upgraded from "minor".
+ * This reads a text one character at a time and counts whatever WordPress may take out as a gap, so a name or a dynamic-data tag that
+ * is split by such things is caught. What may be taken out comes from WordPress's source (7.2): strip_tags(), kses, sanitize_text_field(),
+ * do_blocks(), do_shortcode(), convert_invalid_entities() and, for what stands in [embed], esc_url(). Those parts can hold attributes
+ * too, so a missed one would run PHP on a plain page, without allow_unfiltered_html and without an Oxygen layout. Not covered: another
+ * plugin that takes out something else, or whose shortcode prints an attribute (of WordPress's own only the caption does). The
+ * complete fix would be a guard at run time that keeps Oxygen's shortcodes quiet outside Oxygen's own output.
+ * wp_cli is covered only by what its command itself says, and not in Power mode: a text it takes from a file is not judged.
  *
  * @param string[] $known Dynamic data a person already put there, which may stay: cowboy_mcp_oxygen_known_data().
  */
 function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?string {
-    if ( ! preg_match( '/[\[&\\\\+]|oxy/i', $text ) ) {
+    if ( ! preg_match( '/[\[&\\\\+]|oxy|%[0-9a-f]?%/i', $text ) ) {
         return null;
     }
-    foreach ( cowboy_mcp_oxygen_forms( $text ) as $form ) { // With what may stay, which can give nothing and so leave a gap.
-        if ( cowboy_mcp_oxygen_holds_element( $form ) ) {
-            return 'it holds an Oxygen element written as a shortcode';
+    foreach ( [ cowboy_mcp_oxygen_forms( $text ), cowboy_mcp_oxygen_address_forms( $text ) ] as $address => $forms ) { // With what may stay, which can give nothing and so leave a gap.
+        foreach ( $forms as $form ) {
+            $part = cowboy_mcp_oxygen_holds_element( $form, (bool) $address );
+            if ( null !== $part ) {
+                return "it holds an Oxygen element written as a shortcode, or what could become one: {$part}";
+            }
+            if ( 0 !== preg_match( '/\[(?:wp_)?caption\s[^\[\]]*=\s*(?:"[^"\[\]]*|\'[^\'\[\]]*)\[/', $form, $m ) ) { // Printed as text, it can open a shortcode there.
+                return 'it holds a caption with an opening square bracket in an attribute: ' . cowboy_mcp_oxygen_quote( $m[0] ?? '[caption' );
+            }
         }
     }
-    foreach ( cowboy_mcp_oxygen_forms( str_replace( $known, '(', $text ) ) as $form ) {
-        if ( preg_match( '/\+oxygen[a-z0-9+\/=]{6}|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_/i', $form ) ) {
-            return 'it holds an encoded Oxygen tag';
+    $text = str_replace( $known, '(', $text );
+    foreach ( array_merge( cowboy_mcp_oxygen_forms( $text ), cowboy_mcp_oxygen_address_forms( $text ) ) as $form ) {
+        if ( preg_match( '/\+oxygen[a-z0-9+\/=]{6}|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_/i', $form, $m ) ) {
+            return 'it holds an encoded Oxygen tag: ' . cowboy_mcp_oxygen_quote( $m[0] );
         }
-        if ( preg_match_all( '/\[\s*oxygen(?![\w-])([^\]]*)/i', $form, $m ) ) {
-            foreach ( $m[1] as $tag ) {
-                if ( ! str_contains( $tag, '=' ) ) {
+        if ( preg_match_all( '/\[\s*oxygen(?!(?!--)[\w-])([^\]]*)/i', $form, $m ) ) {
+            foreach ( $m[1] as $i => $tag ) {
+                if ( ! cowboy_mcp_oxygen_asks_for_data( $tag ) ) {
                     continue; // Words in brackets.
                 }
                 $a = (array) shortcode_parse_atts( str_replace( '\"', '"', $tag ) );
-                if ( preg_match( '/[\[<%\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\\\\(?!")/', $tag ) || isset( $a['function'] ) || isset( $a['arguments'] ) || ! in_array( $a['data'] ?? '', COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) || ( isset( $a['link'] ) && ! in_array( $a['link'], COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) ) ) {
-                    return "it holds Oxygen's dynamic data, which can run a function or show private data";
+                // A name inside the value of another attribute counts once the quotes around that are gone.
+                $names = preg_match_all( '/(?:data|link|function|arguments)[^a-z0-9=]*=/i', (string) preg_replace( '/[' . COWBOY_MCP_OXYGEN_DROPPED . ']+/', '', $tag ) );
+                if ( count( array_intersect_key( $a, [ 'data' => 1, 'link' => 1 ] ) ) !== $names || preg_match( '/[\[<%\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\\\\(?!")/', $tag ) || isset( $a['function'] ) || isset( $a['arguments'] ) || ! in_array( $a['data'] ?? '', COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) || ( isset( $a['link'] ) && ! in_array( $a['link'], COWBOY_MCP_OXYGEN_PUBLIC_DATA, true ) ) ) {
+                    return "it holds Oxygen's dynamic data, which can run a function or show private data: " . cowboy_mcp_oxygen_quote( $m[0][ $i ] . ']' );
                 }
             }
         }
@@ -366,12 +494,13 @@ function cowboy_mcp_oxygen_known_in_posts( array $args ): array {
 }
 
 /** Tools whose arguments the guard leaves alone: they have their own check, their steps are checked one by one, or they write code by design. */
-const COWBOY_MCP_OXYGEN_GUARD_SKIPS = [ 'wp_oxygen_update_layout', 'wp_oxygen_update_styles', 'wp_batch_execute', 'wp_write_file', 'wp_cli' ];
+const COWBOY_MCP_OXYGEN_GUARD_SKIPS = [ 'wp_oxygen_update_layout', 'wp_oxygen_update_global_styles', 'wp_batch_execute', 'wp_write_file' ];
 
 /** Judge every text in the arguments of a tool that writes, whatever it writes to, before it does anything. */
 function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known = [] ): ?WP_Error {
-    if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) ) {
-        return null;
+    $command = 'wp_cli' === $tool && is_string( $args['command'] ?? null ) ? $args['command'] : '';
+    if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) || ( 'wp_cli' === $tool && ( Cowboy_MCP_Security::power_mode_enabled() || Cowboy_MCP_Checkpoint::command_is_read_only( $command ) || preg_match( '/^\s*(?:wp\s+)?db\s+query\s/', $command ) ) ) ) {
+        return null; // Without Power mode a "db query" only reads.
     }
     if ( 'wp_search_replace' === $tool ) {
         unset( $args['search'] ); // Looking for such a text, to take it out, is fine.
@@ -380,8 +509,9 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
     }
     $why = null;
     array_walk_recursive( $args, static function ( $v ) use ( &$why, $known ) {
+        $why = $why ?? ( is_string( $v ) ? cowboy_mcp_oxygen_content_guard( $v, $known ) : null ); // First as sent: a text too deep to judge must not reach WordPress's own loops.
         foreach ( is_string( $v ) && null === $why ? cowboy_mcp_oxygen_cleaned( $v ) : [] as $text ) {
-            $why = $why ?? cowboy_mcp_oxygen_content_guard( $text, $known );
+            $why = $why ?? ( $text === $v ? null : cowboy_mcp_oxygen_content_guard( $text, $known ) );
         }
     } );
     foreach ( array_intersect_key( $args, array_flip( COWBOY_MCP_OXYGEN_SHOWN_ARGS ) ) as $field ) {
@@ -390,7 +520,14 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
             $why = $why ?? ( is_string( $v ) && null === json_decode( $v ) && cowboy_mcp_oxygen_adds_settings( $v ) ? COWBOY_MCP_OXYGEN_ADDS_SETTINGS : null );
         } );
     }
-    return null === $why ? null : new WP_Error( 'unsafe_oxygen_content', "The text was refused: {$why}. Nothing was changed. Change what a page shows with wp_oxygen_update_layout, or in Oxygen's editor." );
+    if ( null === $why ) {
+        return null;
+    }
+    $advice = COWBOY_MCP_OXYGEN_ADDS_SETTINGS === $why ? 'Leave out the backslash, or the double quote that stands before a comma, a colon or a bracket.' : 'Leave that part out, or write it without square brackets.';
+    $advice = 'wp_search_replace' === $tool ? "Use another 'replace'." : $advice;
+    $post    = (int) ( is_scalar( $args['post_id'] ?? null ) ? $args['post_id'] : 0 );
+    $advice .= $post > 0 && metadata_exists( 'post', $post, '_ct_builder_json' ) ? ' This post has an Oxygen layout: what that shows is changed with wp_oxygen_update_layout.' : '';
+    return new WP_Error( 'unsafe_oxygen_content', "The text was refused: {$why}. Nothing was changed. {$advice}" );
 }
 
 /**
@@ -432,16 +569,71 @@ function cowboy_mcp_oxygen_guarded( string $tool, array $known, callable $run ):
     return null === $refused ? $result : new WP_Error( 'unsafe_oxygen_content', "A text was refused: {$refused}. The post was not saved. Read it again before you go on, in case the tool changed something else first." );
 }
 
-/** A text in the forms Oxygen or WordPress may read it later: \u005b, entities, without markup, without slashes. */
-function cowboy_mcp_oxygen_forms( string $text ): array {
+/** A text without tags, or without what $pattern matches; up to the last $end only, as looking for one after it takes long in a text with many "<". */
+function cowboy_mcp_oxygen_without_tags( string $text, string $pattern = '/<[^>]*>/', string $end = '>' ): string {
+    $at = strrpos( $text, $end );
+    $at = false === $at ? 0 : $at + strlen( $end );
+    return $at ? ( preg_replace( $pattern, '', substr( $text, 0, $at ) ) ?? '[ct_code_block]' ) . substr( $text, $at ) : $text; // Too long for PHP to tell, so it is refused.
+}
+
+/** A text without %xx, control characters and entities of characters that do not exist: sanitize_text_field(), kses and esc_url() take them out, again and again. */
+function cowboy_mcp_oxygen_without_codes( string $text ): string {
+    for ( $round = 0; $round < 100; $round++ ) {
+        $before = $text;
+        $text   = (string) preg_replace( '/%[a-f0-9]{2}|&#\w{1,12};|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/i', '', $text );
+        if ( $text === $before ) {
+            return $text;
+        }
+    }
+    return '[ct_code_block]'; // Too deep to tell what remains, so it is refused.
+}
+
+/** A text with its entities and \u005b read, also entities that miss their ";". */
+function cowboy_mcp_oxygen_decoded( string $text ): string {
     $plain = (string) preg_replace_callback( '/\\\\+u([0-9a-f]{4})/i', static fn( $m ) => html_entity_decode( '&#x' . $m[1] . ';', ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $text );
-    $plain = html_entity_decode( html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-    $bare  = (string) preg_replace( '/<[^>]*>/', '', $plain );
-    do { // sanitize_text_field() and wp_kses() take these out, again and again.
-        $before = $bare;
-        $bare   = (string) preg_replace( '/%[a-f0-9]{2}|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/i', '', $bare );
-    } while ( $bare !== $before );
-    return array_values( array_unique( [ $text, $plain, (string) preg_replace( '/<[^>]*>/', '', $plain ), $bare, stripslashes( $plain ) ] ) );
+    for ( $round = 0; $round < 2; $round++ ) { // kses gives "&#91<b>" the ";" it lacks. Once the tag is gone nobody can tell where a number ended, so a bracket counts as one first.
+        $plain = (string) preg_replace( [ '/&#(?:0*91|x0*5b)(?!;)/i', '/&#(?:\d++|x[0-9a-f]++)(?!;)/i' ], '$0;', $plain );
+        $plain = html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+    }
+    return $plain;
+}
+
+/** A text in the forms Oxygen or WordPress may read it later: decoded, without markup, without slashes. */
+function cowboy_mcp_oxygen_forms( string $text ): array {
+    $plain = cowboy_mcp_oxygen_decoded( $text );
+    $bare  = cowboy_mcp_oxygen_without_tags( $plain );
+    return array_values( array_unique( [ $text, $plain, $bare, cowboy_mcp_oxygen_without_codes( $bare ), stripslashes( $plain ) ] ) );
+}
+
+/**
+ * "&#9" and "1;" are a bracket too when what stands between them is taken out, whatever that is. So once an entity is cut short by
+ * something that may go, everything that could be the end of one for a bracket counts as a bracket. '' when no entity is cut short.
+ */
+function cowboy_mcp_oxygen_joined( string $text ): string {
+    if ( ! preg_match( '/&(?:amp;)?(?:#x?[0-9a-f]*|[a-z]{0,7})[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, PREG_OFFSET_CAPTURE ) ) {
+        return '';
+    }
+    $end = '/(?:(?<![\w<\/\[])|(?<=%[0-9a-f]{2})|(?<=\\\\0))(?:#?x?0*5?b|#?0*9?1|[lsq]{0,3}b|[lbrac]{0,5}k);?|(?<!\w);/i'; // Of &#91; &#x5b; &lsqb; and &lbrack;
+    return substr( $text, 0, $m[0][1] ) . ( preg_replace( $end, '[', substr( $text, $m[0][1] ) ) ?? '[ct_code_block]' );
+}
+
+/**
+ * A text as esc_url() leaves it (see COWBOY_MCP_OXYGEN_DROPPED), with and without the comments and tags it held, and as
+ * WordPress reads it in an attribute of a shortcode, where \x5b and \133 are brackets.
+ */
+function cowboy_mcp_oxygen_address_forms( string $text ): array {
+    $plain   = cowboy_mcp_oxygen_decoded( $text );
+    $comment = static fn( string $t ) => cowboy_mcp_oxygen_without_tags( $t, '/<!--.*?-->/s', '-->' );
+    $address = static fn( string $t ) => cowboy_mcp_oxygen_without_codes( (string) preg_replace( '/[' . COWBOY_MCP_OXYGEN_DROPPED . ']+/', '', $t ) );
+    return array_values( array_unique( [
+        cowboy_mcp_oxygen_joined( $text ),
+        cowboy_mcp_oxygen_joined( $plain ),
+        $address( str_replace( '&', '&amp;', $text ) ), // As written: an entity ends a name, and one for a "]" ends nothing.
+        $address( $plain ),
+        $address( $comment( $plain ) ),
+        $address( cowboy_mcp_oxygen_without_tags( $plain ) ),
+        (string) preg_replace_callback( '/\\\\+(?:x([0-9a-f]{1,2})|([0-7]{1,3}))/i', static fn( $m ) => chr( '' !== $m[1] ? hexdec( $m[1] ) : octdec( $m[2] ) & 255 ), $plain ),
+    ] ) );
 }
 
 /**
@@ -456,7 +648,7 @@ function cowboy_mcp_oxygen_tag_problem( string $text, array $known, bool $nested
         if ( preg_match( '/\+oxygen|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_|__SINGLE_QUOTE__/i', $form ) ) {
             return 'it holds an encoded Oxygen tag';
         }
-        if ( preg_match( '/\[\s*\/?\s*(?:ct|oxy)[_-]/i', $form ) || cowboy_mcp_oxygen_holds_element( $form ) ) {
+        if ( preg_match( '/\[\s*\/?\s*(?:ct|oxy)[_-]/i', $form ) || null !== cowboy_mcp_oxygen_holds_element( $form ) ) {
             return "it holds an Oxygen element written as a shortcode; use the 'add' action instead";
         }
         // A tag that is not closed in this text could be closed by the next setting.
