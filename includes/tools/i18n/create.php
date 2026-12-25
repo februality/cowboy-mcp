@@ -60,7 +60,7 @@ const COWBOY_MCP_I18N_OWN_ELEMENTOR_META = '/^_elementor_(controls_usage|screens
 const COWBOY_MCP_I18N_OWN_SEO = [ 'canonical_url', 'cornerstone' ];
 
 /** Hidden fields the answer accounts for elsewhere, or that WordPress makes itself: SEO, page builders, image, template, embeds. */
-const COWBOY_MCP_I18N_KNOWN_HIDDEN = '/^_(yoast_wpseo_|seopress_|aioseo_|elementor|fl_builder|oembed_|thumbnail_id$|wp_page_template$)/';
+const COWBOY_MCP_I18N_KNOWN_HIDDEN = '/^_(yoast_wpseo_|seopress_|aioseo_|elementor|fl_builder|oembed_|thumbnail_id$|wp_page_template$|ct_(builder_(json|shortcodes(_revisions(_dates)?)?)|current_revision|page_settings|other_template|preview_url)$)/';
 
 function cowboy_mcp_i18n_is_own_meta( string $key ): bool {
     return Cowboy_MCP_Drafts::skip_meta( $key )
@@ -307,7 +307,7 @@ function cowboy_mcp_i18n_builder( int $id ): ?string {
     if ( get_post_meta( $id, 'panels_data', true ) ) {
         return 'siteorigin';
     }
-    return get_post_meta( $id, '_ct_builder_json', true ) ? 'oxygen' : null;
+    return get_post_meta( $id, '_ct_builder_json', true ) && Cowboy_MCP_Tools::domain_available( 'oxygen/tools-oxygen.php' ) ? 'oxygen' : null;
 }
 
 /**
