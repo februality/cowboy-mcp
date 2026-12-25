@@ -19,7 +19,7 @@ Cowboy MCP connects your WordPress site to Claude, ChatGPT, Cursor, Gemini or an
 
 https://www.youtube.com/watch?v=poFkhBgzq-s
 
-* 💬 **Do everything by chat** - create and edit posts and pages, run your WooCommerce shop, manage users and menus, tidy the media library, change settings, and fix errors when they crop up.
+* 💬 **Do everything by chat** - create and edit posts and pages, run your WooCommerce shop, manage users and menus, tidy the media library, change settings, and fix errors.
 * ↩️ **Undo any change** - a per-change undo journal and one-click database checkpoints let you roll back a single edit or the entire site.
 * 🔄 **Updates plugins & themes safely** - backup and checkpoint first, then a home page check that restores the old version if it fails. One-command undo later.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
@@ -29,7 +29,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
 
-Ask in plain language - "publish these three drafts," "why is the checkout page 500-ing," "bump every Summer Sale price 20%," "clear the cache and re-check site health" - and your agent gets it done. Most WordPress AI plugins let an assistant write blog posts; Cowboy MCP lets your agent actually *run the site*.
+Just ask - "publish these three drafts," "why is the checkout page 500-ing," "bump every Summer Sale price 20%," "clear the cache and re-check site health" - and your agent gets it done. Most WordPress AI plugins let an assistant write blog posts; Cowboy MCP lets your agent actually *run the site*.
 
 Try it first: click **Live Preview** above for a throwaway site with Cowboy MCP active.
 
@@ -41,7 +41,7 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 
 * **Manage content by chat** - draft, edit, schedule, and publish posts and pages; upload media; sort categories and tags; build navigation menus.
 * **Edit pages block by block** - your agent reads any page as a Gutenberg block tree and makes surgical edits: update a heading, move a section, swap a pattern. On Elementor pages it changes texts, links and images element by element; on block themes it can edit Site Editor templates and global styles too - all undoable.
-* **Run the back office** - add and edit users, change roles, and fix every image missing alt text in one go.
+* **Run the back office** - add and edit users, change roles, and fix every image missing alt text.
 * **Run your store** - update WooCommerce products, prices, orders, refunds, coupons and inventory; pull sales reports.
 * **Fix things that break** - read error logs, find out why emails aren't arriving, test HTTP requests, inspect hooks and REST routes, check transients and rewrite rules, and repair database tables.
 * **Do the developer stuff** - run WP-CLI commands and edit files in `wp-content`.
@@ -347,6 +347,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: undo now also brings back attributes, variations and stock in WooCommerce, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
+* Fix: WooCommerce orders your agent creates as processing, on hold or completed now take their stock.
 * Fix: events can be created and edited with a time zone offset written like UTC+5.5.
 * Fix: restoring a database checkpoint no longer fails on WooCommerce sites with a long database table prefix, or when a plugin's tables use foreign keys.
 * Fix: various fixes to tools and the console.
