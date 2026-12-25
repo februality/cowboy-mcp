@@ -342,7 +342,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * New: translations with Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
 * New: edit Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
 * New: Settings and Support links on the Plugins page.
-* Improved: undo now also brings back unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
+* Improved: undo now also brings back attributes, variations and stock in WooCommerce, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
 * Fix: events can be created and edited with a time zone offset written like UTC+5.5.
