@@ -180,6 +180,10 @@ class Cowboy_MCP_Drafts {
         if ( Cowboy_MCP_Polylang::active() ) {
             wp_set_object_terms( $copy->ID, [], 'post_translations' ); // See before_republish().
         }
+        if ( Cowboy_MCP_Tools::domain_available( 'oxygen/tools-oxygen.php' ) && metadata_exists( 'post', $original->ID, '_ct_builder_json' ) ) { // Its layout is the copy's now, its CSS file is not.
+            require_once __DIR__ . '/tools/oxygen/layout.php';
+            cowboy_mcp_oxygen_rebuild_css( $original->ID );
+        }
     }
 
     /** Whether the active credential is a drafts-only one. */
