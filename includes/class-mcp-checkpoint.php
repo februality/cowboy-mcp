@@ -990,27 +990,45 @@ class Cowboy_MCP_Checkpoint {
 		return (int) $result['checkpoint_id'];
 	}
 
+	/** Namespaces of WP-CLI's own commands, whose next word is always a subcommand or one of the groups below, never a free argument. */
+	private const CLI_NAMESPACES = [
+		'ability', 'block', 'cache', 'cap', 'cli', 'comment', 'config', 'connectors', 'core', 'cron', 'db', 'embed', 'font', 'icon', 'language',
+		'maintenance-mode', 'menu', 'network', 'option', 'package', 'plugin', 'post', 'post-type', 'rewrite', 'role', 'sidebar', 'site',
+		'site-health', 'super-admin', 'taxonomy', 'term', 'theme', 'transient', 'user', 'widget',
+	];
+
+	/** Groups inside those namespaces: the subcommand is one word later. */
+	private const CLI_GROUPS = [
+		'ability category', 'block binding', 'block pattern', 'block pattern-category', 'block style', 'block synced-pattern', 'block template', 'block type',
+		'comment meta', 'cron event', 'cron schedule', 'embed cache', 'embed handler', 'embed provider', 'font collection', 'font face', 'font family',
+		'language core', 'language plugin', 'language theme', 'menu item', 'menu location', 'network meta', 'post block', 'post meta', 'post revision', 'post term',
+		'site meta', 'site option', 'term meta', 'theme mod', 'user application-password', 'user meta', 'user session', 'user signup', 'user term',
+	];
+
 	/**
-	 * Read-verb allowlist. Unknown verbs → NOT read-only (checkpoint; fail safe).
-	 * The subcommand is the first non-flag token after the command name.
+	 * Whether a WP-CLI command only reads. Judged on the words WP-CLI gets (quotes read, flags aside) and on the exact place of the
+	 * subcommand, so that "list" as a search word or inside a title is not one. Whatever is unknown or unclear counts as writing.
 	 */
 	public static function command_is_read_only( string $command ): bool {
-		$read   = [ 'list', 'get', 'search', 'info', 'count', 'path', 'help', 'version', 'status', 'check', 'size', 'exists', 'is-active', 'is-installed', 'verify-checksums' ];
-		$tokens = preg_split( '/\s+/', strtolower( trim( $command ) ), -1, PREG_SPLIT_NO_EMPTY ) ?: [];
-		if ( empty( $tokens ) ) {
+		$t     = Cowboy_MCP_Security::cli_tokens( $command );
+		$words = $t['positionals'];
+		if ( $t['unterminated'] || preg_grep( '/^--(?:exec|require|ssh|http|config|prompt)(?:=|$)/i', $t['flags'] ) ) {
+			return false;
+		}
+		if ( [] === $words || 'help' === $words[0] ) {
 			return true;
 		}
-		if ( in_array( $tokens[0], [ 'help', 'cli' ], true ) ) {
-			return true;
+		if ( 'search-replace' === $words[0] ) {
+			return self::command_is_dry_run( $t['flags'] ) && ! preg_grep( '/^--(?:export|log)(?:=|$)/i', $t['flags'] );
 		}
-		$count = count( $tokens );
-		for ( $i = 1; $i < $count; $i++ ) {
-			if ( str_starts_with( $tokens[ $i ], '--' ) ) {
-				continue;
-			}
-			return in_array( $tokens[ $i ], $read, true );
-		}
-		return false; // single-token command → assume mutating
+		$read = [ 'list', 'get', 'search', 'info', 'count', 'path', 'version', 'status', 'check', 'size', 'exists', 'is-active', 'is-installed', 'verify-checksums' ];
+		$at   = in_array( $words[0] . ' ' . ( $words[1] ?? '' ), self::CLI_GROUPS, true ) ? 2 : 1;
+		return in_array( $words[0], self::CLI_NAMESPACES, true ) && in_array( $words[ $at ] ?? '', $read, true );
+	}
+
+	/** Whether --dry-run is on for certain: written plainly, and nothing else about it, as the last one would win. */
+	public static function command_is_dry_run( array $flags ): bool {
+		return [ '--dry-run' ] === array_values( array_unique( preg_grep( '/^--(?:no-)?dry-run/i', $flags ) ) );
 	}
 
 	/** Auto-checkpoint before a plugin/theme update (setting: auto_checkpoint_updates). Fail-open. */
