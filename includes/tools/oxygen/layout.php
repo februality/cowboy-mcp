@@ -280,7 +280,7 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bo
         if ( ']' === $c ) {
             return false;
         }
-        $left = array_filter( $names, static fn( $n ) => $c === $n[ $read ] );
+        $left = strspn( $c, 'ct_oxy-gen' ) ? array_filter( $names, static fn( $n ) => $c === $n[ $read ] ) : [];
         if ( $left ) {
             $names = $left;
             $slash = false;
@@ -300,7 +300,7 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bo
         } elseif ( preg_match( '/\G(?:%[0-9a-f]{2}|&#\w{1,12};)/i', $text, $m, 0, $at ) ) {
             $gap = true;
             $at += strlen( $m[0] );
-        } elseif ( '&' === $c && preg_match( '/\G&(?:amp;)?(?:#x?[0-9a-f]*' . ( $read ? '|[a-z]*' : '' ) . ')[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, 0, $at ) ) {
+        } elseif ( '&' === $c && cowboy_mcp_oxygen_entity_cut( $text, $at + 1, $read > 0 ) ) {
             return true; // It could become an entity for a letter.
         } elseif ( '%' === $c && preg_match( '/\G%[0-9a-f]?[%\[' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, 0, $at ) ) {
             return true; // It could become a %xx.
@@ -319,6 +319,20 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bo
         }
     }
     return true;
+}
+
+/** Whether the entity whose "&" stands before $at is cut short by something that may be taken out. A named one counts only with $named. No pattern: PHP would look through the whole text for a "#", each time. */
+function cowboy_mcp_oxygen_entity_cut( string $text, int $at, bool $named ): bool {
+    $at += 0 === substr_compare( $text, 'amp;', $at, 4, true ) ? 4 : 0;
+    if ( '#' === ( $text[ $at ] ?? '' ) ) {
+        $at += 1 + strspn( $text, 'xX', $at + 1, 1 );
+        $at += strspn( $text, '0123456789abcdefABCDEF', $at );
+    } elseif ( $named ) {
+        $at += strspn( $text, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $at );
+    } else {
+        return false;
+    }
+    return isset( $text[ $at ] ) && preg_match( '/[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/', $text[ $at ] );
 }
 
 /** Whether the name that starts with $name and goes on at $at is an element of Oxygen's, as it is or once a character is taken out. A page shows "--" as a dash, which ends a name. */
@@ -407,7 +421,8 @@ function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?st
     if ( ! preg_match( '/[\[&\\\\+]|oxy|%[0-9a-f]?%/i', $text ) ) {
         return null;
     }
-    foreach ( [ cowboy_mcp_oxygen_forms( $text ), cowboy_mcp_oxygen_address_forms( $text ) ] as $address => $forms ) { // With what may stay, which can give nothing and so leave a gap.
+    $all = [ cowboy_mcp_oxygen_forms( $text ), cowboy_mcp_oxygen_address_forms( $text ) ];
+    foreach ( $all as $address => $forms ) { // With what may stay, which can give nothing and so leave a gap.
         foreach ( $forms as $form ) {
             $part = cowboy_mcp_oxygen_holds_element( $form, (bool) $address );
             if ( null !== $part ) {
@@ -418,8 +433,9 @@ function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?st
             }
         }
     }
-    $text = str_replace( $known, '(', $text );
-    foreach ( array_merge( cowboy_mcp_oxygen_forms( $text ), cowboy_mcp_oxygen_address_forms( $text ) ) as $form ) {
+    $rest = str_replace( $known, '(', $text );
+    $all  = $rest === $text ? $all : [ cowboy_mcp_oxygen_forms( $rest ), cowboy_mcp_oxygen_address_forms( $rest ) ];
+    foreach ( array_merge( ...$all ) as $form ) {
         if ( preg_match( '/\+oxygen[a-z0-9+\/=]{6}|oxy_base64_encoded|_OXY_(?:OPENING|CLOSING)_BRACKET|_OXYGEN_DATA_/i', $form, $m ) ) {
             return 'it holds an encoded Oxygen tag: ' . cowboy_mcp_oxygen_quote( $m[0] );
         }
@@ -468,7 +484,8 @@ const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
 
 /** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
 function cowboy_mcp_oxygen_cleaned( string $text ): array {
-    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( sanitize_textarea_field( $text ) ), wp_unslash( wp_kses_post( $text ) ), wp_strip_all_tags( $text ) ] );
+    $lines = preg_match( '/[\r\n\t]|  /', $text ); // Without them both text cleaners give the same.
+    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( $lines ? sanitize_textarea_field( $text ) : $text ), wp_unslash( wp_kses_post( $text ) ), wp_strip_all_tags( $text ) ] );
 }
 
 /** The dynamic data tags in texts, as written. */
@@ -606,15 +623,119 @@ function cowboy_mcp_oxygen_forms( string $text ): array {
 }
 
 /**
- * "&#9" and "1;" are a bracket too when what stands between them is taken out, whatever that is. So once an entity is cut short by
- * something that may go, everything that could be the end of one for a bracket counts as a bracket. '' when no entity is cut short.
+ * "&#9" and "1;" are a bracket too once what stands between them is taken out. This follows every entity that is cut short by something
+ * that may go, over only such things, to see whether it ends up as one for a bracket. Returns the text with a "[" where that is so, ''
+ * when it is nowhere, and an element's tag, which is refused, when there is too much to follow.
  */
 function cowboy_mcp_oxygen_joined( string $text ): string {
-    if ( ! preg_match( '/&(?:amp;)?(?:#x?[0-9a-f]*|[a-z]{0,7})[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', $text, $m, PREG_OFFSET_CAPTURE ) ) {
+    $cut = '/&(?:amp;|#0*+38;|#x0*+26;)*+(?:#x?[0-9a-f]*+|[a-z]{0,7}+)(?=[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . '])/i';
+    if ( ! preg_match( $cut, $text, $m, PREG_OFFSET_CAPTURE ) ) {
         return '';
     }
-    $end = '/(?:(?<![\w<\/\[])|(?<=%[0-9a-f]{2})|(?<=\\\\0))(?:#?x?0*5?b|#?0*9?1|[lsq]{0,3}b|[lbrac]{0,5}k);?|(?<!\w);/i'; // Of &#91; &#x5b; &lsqb; and &lbrack;
-    return substr( $text, 0, $m[0][1] ) . ( preg_replace( $end, '[', substr( $text, $m[0][1] ) ) ?? '[ct_code_block]' );
+    $last  = cowboy_mcp_oxygen_last( $text );
+    $steps = 0;
+    $dropped = "\"'<^`{}\x7f" . implode( '', array_map( 'chr', range( 0, 31 ) ) );
+    $ends  = []; // Where a bracket is complete.
+    $open  = []; // Entities cut by something whose end is not plain, by what is read of them: they may go on behind any later ">", "]" or ";".
+    $walk  = static function ( int $at, string $read ) use ( $text, $last, &$steps, &$ends, &$open ): bool {
+        for ( $todo = [ [ $at, $read ] ]; $todo; ) {
+            [ $at, $read ] = array_pop( $todo );
+            while ( isset( $text[ $at ] ) ) {
+                if ( ++$steps > 500000 ) {
+                    return false;
+                }
+                $c    = strtolower( $text[ $at ] );
+                $amp  = '&#38' === $read || '&#x26' === $read; // An "&" itself, with or without its ";".
+                $next = ( $amp ? '&' : $read ) . $c;
+                if ( $amp && ';' === $c ) {
+                    $read = '&';
+                    $at++;
+                } elseif ( '0' === $c && ( '&#' === $read || '&#x' === $read ) ) {
+                    $at += strspn( $text, '0', $at );
+                } elseif ( in_array( $next, [ '&#91', '&#x5b', '&#38', '&#x26' ], true ) ) { // Needs no ";".
+                    if ( strspn( $text, '&#x' === substr( $next, 0, 3 ) ? '0123456789abcdefABCDEF' : '0123456789', $at + 1, 1 ) ) {
+                        break; // Another number.
+                    }
+                    $read = $next;
+                    $at++;
+                    if ( '&#91' === $next || '&#x5b' === $next ) {
+                        $ends[ $at + ( ';' === ( $text[ $at ] ?? '' ) ? 1 : 0 ) ] = true;
+                        break;
+                    }
+                } elseif ( '&lsqb;' === $next || '&lbrack;' === $next ) {
+                    $ends[ $at + 1 ] = true;
+                    break;
+                } elseif ( '&amp;' === $next ) {
+                    $read = '&';
+                    $at++;
+                } elseif ( preg_match( '/^&(?:#(?:9|3|x[52]?)?|l(?:s(?:qb?)?|b(?:r(?:a(?:ck?)?)?)?)?|a(?:mp?)?)$/D', $next ) ) {
+                    $read = $next;
+                    $at++;
+                } elseif ( '<' === $c || '[' === $c ) {
+                    $length = cowboy_mcp_oxygen_taken_out( $text, $at, $last );
+                    if ( null === $length ) {
+                        $open[ $read ] = true;
+                    } elseif ( $length ) {
+                        $todo[] = [ $at + $length, $read ];
+                    }
+                    if ( '[' === $c ) {
+                        break;
+                    }
+                    $at++; // An address loses the "<" alone.
+                } elseif ( '\\' === $c ) {
+                    $at++;
+                    $at += strspn( $text, '0', $at );
+                } elseif ( '%' === $c || '&' === $c ) {
+                    if ( preg_match( '/^(?:%[0-9a-f]{2}|&#\w{1,12};)/i', substr( $text, $at, 15 ), $m ) ) {
+                        $at += strlen( $m[0] );
+                    } elseif ( '%' === $c && preg_match( '/^%[0-9a-f]?[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', substr( $text, $at, 3 ) ) ) {
+                        return false; // It could become a %xx.
+                    } elseif ( '&' === $c && preg_match( '/^&#\w{0,12}[<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . ']/i', substr( $text, $at, 15 ) ) ) {
+                        return false; // Itself cut short.
+                    } else {
+                        break;
+                    }
+                } elseif ( preg_match( '/[' . COWBOY_MCP_OXYGEN_DROPPED . ']/', $c ) ) {
+                    $at++;
+                } else {
+                    break;
+                }
+            }
+        }
+        return true;
+    };
+    for ( $from = $m[0][1]; ; ) {
+        $start = preg_match( $cut, $text, $m, PREG_OFFSET_CAPTURE, $from ) ? $m[0][1] : strlen( $text );
+        while ( $open && $from < $start ) { // The places behind which an earlier one may go on.
+            $from += strcspn( $text, '>];', $from ) + 1;
+            $on    = $from + strspn( $text, $dropped, $from ); // Without the ">": what stands behind that has its own turn. So has what stands behind a whole tag.
+            if ( strspn( $text, '#0123456789xabcklmpqrsXABCKLMPQRS;%&\\', $on, 1 ) ) {
+                foreach ( $open as $read => $x ) {
+                    if ( ! $walk( $on, $read ) ) {
+                        return '[ct_code_block]';
+                    }
+                }
+            }
+        }
+        if ( $start >= strlen( $text ) ) {
+            break;
+        }
+        if ( ! $walk( $start + 1, '&' ) ) {
+            return '[ct_code_block]';
+        }
+        $from = $start + 1;
+    }
+    ksort( $ends );
+    $joined = '';
+    $from   = 0;
+    foreach ( $ends as $at => $x ) {
+        if ( cowboy_mcp_oxygen_opens_element( $text, $at, $last, true ) ) {
+            return '[' . substr( $text, $at );
+        }
+        $joined .= substr( $text, $from, $at - $from ) . '[';
+        $from    = $at;
+    }
+    return $ends ? $joined . substr( $text, $from ) : '';
 }
 
 /**
