@@ -2467,6 +2467,48 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
+	/**
+	 * Runs $fn, the save of an order, so that WooCommerce takes back only the stock the order held when $data was captured.
+	 * By itself it takes what was ordered, also for an order that never took any or had some of it restocked by a refund.
+	 */
+	private static function with_held_stock( int $order_id, array $data, callable $fn ): mixed {
+		$held = []; // Item id => pieces. An item that was added since is not in here and is left to WooCommerce.
+		foreach ( (array) ( $data['line_items'] ?? [] ) as $item ) {
+			$notes = array_column( $item['meta_data'] ?? [], 'value', 'key' );
+			$held[ (int) ( $item['id'] ?? 0 ) ] = wc_stock_amount( $notes['_reduced_stock'] ?? 0 );
+		}
+		// Other orders can be saved by hooks meanwhile, so each filter looks at the order or the item.
+		$ours = static fn( $order ) => $order instanceof WC_Order && $order->get_id() === $order_id;
+		// An item without a product is passed over. A quantity of 0 would still leave a note, and could mail "low in stock".
+		$product = static fn( $product, $item ) => 0 == ( $held[ $item->get_id() ] ?? 1 ) ? false : $product;
+		$filters = [
+			[ 'woocommerce_payment_complete_reduce_order_stock', static fn( $take, $id = 0 ) => $take && ( (int) $id !== $order_id || ! empty( $data['order_stock_reduced'] ) ) ],
+			[ 'woocommerce_order_item_quantity', static fn( $quantity, $order, $item ) => $held[ $item->get_id() ] ?? $quantity ],
+			// Only between these two, while WooCommerce goes through the items: mails need the product.
+			[ 'woocommerce_can_reduce_order_stock', static function ( $can, $order = null ) use ( $ours, $product ) {
+				if ( $can && $ours( $order ) ) {
+					add_filter( 'woocommerce_order_item_product', $product, PHP_INT_MAX, 2 );
+				}
+				return $can;
+			} ],
+			[ 'woocommerce_reduce_order_stock', static function ( $order ) use ( $ours, $product ) {
+				if ( $ours( $order ) ) {
+					remove_filter( 'woocommerce_order_item_product', $product, PHP_INT_MAX );
+				}
+			} ],
+		];
+		foreach ( $filters as [ $hook, $filter ] ) {
+			add_filter( $hook, $filter, PHP_INT_MAX, 3 );
+		}
+		try {
+			return $fn();
+		} finally {
+			foreach ( [ ...$filters, [ 'woocommerce_order_item_product', $product ] ] as [ $hook, $filter ] ) {
+				remove_filter( $hook, $filter, PHP_INT_MAX );
+			}
+		}
+	}
+
 	/** Whether a WooCommerce object is there, and in the trash. Null: it is not there, or it is of a kind without a trash. */
 	private static function wc_trashed( string $kind, int $id ): ?bool {
 		$obj = 'customer' === $kind ? null : self::wc_get_object( $kind, $id );
@@ -2568,6 +2610,8 @@ class Cowboy_MCP_Rollback {
 		}
 		if ( $in_trash ) {
 			self::without_order_stock( [ $obj, 'save' ] );
+		} elseif ( 'order' === $kind ) {
+			self::with_held_stock( $oid, $state['data'], [ $obj, 'save' ] );
 		} else {
 			$obj->save();
 		}
