@@ -747,9 +747,9 @@ function cowboy_mcp_oxygen_type_label( string $type ): string {
     return ucfirst( trim( str_replace( [ 'ct_', 'oxy_', 'oxy-', '_', '-' ], [ '', '', '', ' ', ' ' ], $type ) ) );
 }
 
-/** A layout as [ id => [ node without children, parent, kids ] ]; 0 is the page itself. */
+/** A layout as [ id => [ node without children, parent, kids ] ]; 0 is the page itself, and knows the highest id a removed element had. */
 function cowboy_mcp_oxygen_index( array $tree ): array {
-    $index = [ 0 => [ 'node' => [], 'parent' => null, 'kids' => [] ] ];
+    $index = [ 0 => [ 'node' => [], 'parent' => null, 'kids' => [], 'gone' => 0 ] ];
     cowboy_mcp_oxygen_walk( $tree['children'], static function ( $n, $parent ) use ( &$index ) {
         $id = (int) ( $n['id'] ?? 0 );
         unset( $n['children'] );
@@ -805,6 +805,9 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
     $allow  = $allow && in_array( $type, array_merge( COWBOY_MCP_OXYGEN_ADDABLE, COWBOY_MCP_OXYGEN_OWN ), true );
     $state  = (string) ( $change['state'] ?? 'original' );
     $break  = (string) ( $change['breakpoint'] ?? '' );
+    if ( ! is_array( $node['options'] ?? null ) ) {
+        $node['options'] = [];
+    }
     $o      = &$node['options'];
     $states = [ 'original', 'hover', 'active', 'focus', 'before', 'after' ];
     $mine   = array_keys( array_filter( $o, static fn( $v, $k ) => is_array( $v ) && ! in_array( $k, [ 'media', 'classes' ], true ), ARRAY_FILTER_USE_BOTH ) );
@@ -888,6 +891,20 @@ function cowboy_mcp_oxygen_is_nested( array $index, int $parent ): bool {
     return false;
 }
 
+/** Why a change or a child has a name that is not known, or null. Left alone, such a name would be dropped without a word. */
+function cowboy_mcp_oxygen_names_problem( array $change, string $what ): ?string {
+    $content = [ 'text', 'settings', 'classes', 'state', 'breakpoint' ];
+    $may     = [
+        'update' => [ 'action', 'id', ...$content ],
+        'add'    => [ 'action', 'type', 'parent', 'position', ...$content, 'children', 'ref' ],
+        'move'   => [ 'action', 'id', 'parent', 'position' ],
+        'remove' => [ 'action', 'id' ],
+        'child'  => [ 'type', ...$content, 'children', 'ref' ],
+    ][ $what ];
+    $extra   = array_diff( array_map( 'strval', array_keys( $change ) ), $may );
+    return $extra ? "'" . sanitize_text_field( (string) reset( $extra ) ) . "' is not known here; " . ( 'child' === $what ? 'a child' : "'{$what}'" ) . ' takes ' . implode( ', ', array_diff( $may, [ 'action' ] ) ) : null;
+}
+
 /** Add an element and its children to the index. Returns its id, or why not. */
 function cowboy_mcp_oxygen_add_element( array &$index, array $spec, int $parent, ?int $position, int $post_id, bool $allow, array &$refs, int &$left, bool $nested = false ): int|string {
     $type = (string) ( $spec['type'] ?? '' );
@@ -899,7 +916,11 @@ function cowboy_mcp_oxygen_add_element( array &$index, array $spec, int $parent,
     if ( --$left < 0 ) {
         return 'one call may add ' . COWBOY_MCP_OXYGEN_MAX_ADDED . ' elements';
     }
-    $id   = max( array_filter( array_keys( $index ), static fn( $i ) => $i < 100000 ) ) + 1; // Oxygen numbers from 100000 itself while it shows a template.
+    $ref = $spec['ref'] ?? null;
+    if ( null !== $ref && ( ! is_string( $ref ) || '' === trim( $ref ) || is_numeric( $ref ) || isset( $refs[ $ref ] ) ) ) {
+        return "'ref' must be a name of its own for each new element, not a number";
+    }
+    $id   = max( $index[0]['gone'], ...array_filter( array_keys( $index ), static fn( $i ) => $i < 100000 ) ) + 1; // Oxygen numbers from 100000 itself while it shows a template.
     $slug = str_replace( [ 'ct_', 'oxy_', 'oxy-' ], [ '', '_', '-' ], $type );
     $node = [
         'id'      => $id,
@@ -913,8 +934,8 @@ function cowboy_mcp_oxygen_add_element( array &$index, array $spec, int $parent,
     }
     $index[ $id ] = [ 'node' => $node, 'parent' => $parent, 'kids' => [] ];
     array_splice( $index[ $parent ]['kids'], $position ?? count( $index[ $parent ]['kids'] ), 0, [ $id ] );
-    if ( isset( $spec['ref'] ) ) {
-        $refs[ (string) $spec['ref'] ] = $id;
+    if ( null !== $ref ) {
+        $refs[ $ref ] = $id;
     }
     $children = $spec['children'] ?? [];
     if ( $children && ! in_array( $type, COWBOY_MCP_OXYGEN_CONTAINERS, true ) ) {
@@ -924,7 +945,7 @@ function cowboy_mcp_oxygen_add_element( array &$index, array $spec, int $parent,
         return COWBOY_MCP_OXYGEN_TEXT_AND_CHILDREN;
     }
     foreach ( (array) $children as $child ) {
-        $got = is_array( $child ) ? cowboy_mcp_oxygen_add_element( $index, $child, $id, null, $post_id, $allow, $refs, $left, $nested ) : 'each child must be an object with a type';
+        $got = is_array( $child ) ? cowboy_mcp_oxygen_names_problem( $child, 'child' ) ?? cowboy_mcp_oxygen_add_element( $index, $child, $id, null, $post_id, $allow, $refs, $left, $nested ) : 'each child must be an object with a type';
         if ( is_string( $got ) ) {
             return $got;
         }
@@ -973,6 +994,10 @@ function cowboy_mcp_oxygen_layout_plan( array $args ): array|WP_Error {
         $action = is_array( $c ) ? (string) ( $c['action'] ?? '' ) : '';
         if ( ! in_array( $action, [ 'update', 'add', 'move', 'remove' ], true ) ) {
             return $no( $i, "'action' must be update, add, move or remove" );
+        }
+        $why = cowboy_mcp_oxygen_names_problem( $c, $action );
+        if ( null !== $why ) {
+            return $no( $i, $why );
         }
         $id = 'add' === $action ? null : $find( $c['id'] ?? null );
         if ( 'add' !== $action && ! $id ) {
@@ -1039,6 +1064,7 @@ function cowboy_mcp_oxygen_layout_plan( array $args ): array|WP_Error {
                     $next              = array_pop( $gone );
                     $gone              = array_merge( $gone, $index[ $next ]['kids'] );
                     $done['removed'][] = $next;
+                    $index[0]['gone']  = max( $index[0]['gone'], $next < 100000 ? $next : 0 );
                     unset( $index[ $next ] );
                 }
                 break;
@@ -1116,7 +1142,9 @@ function cowboy_mcp_oxygen_store( int $post_id, array $tree ): bool|WP_Error {
     do_action( 'save_post', $post_id, get_post( $post_id ), true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook; Oxygen's editor fires it too, page caches listen.
     wp_cache_delete( $post_id, 'post_meta' );
     if ( cowboy_mcp_oxygen_comparable( cowboy_mcp_oxygen_tree( $post_id ) ) !== cowboy_mcp_oxygen_comparable( json_decode( (string) wp_json_encode( $tree ), true ) ) ) {
-        return new WP_Error( 'oxygen_error', 'Oxygen did not store the layout as sent: another plugin probably changed it during the save.' );
+        return new WP_Error( 'oxygen_error', 'Oxygen did not store the layout as sent: ' . ( preg_match( '/\[oxygen [^\]]*\\\\/i', implode( "\n", cowboy_mcp_oxygen_strings( $tree ) ) )
+            ? "it holds dynamic data with a backslash, such as a date format, and the save takes backslashes in it away. Change this page in Oxygen's editor." // Also when the change is elsewhere.
+            : 'another plugin probably changed it during the save.' ) );
     }
     if ( ! cowboy_mcp_oxygen_rebuild_css( $post_id ) ) {
         return new WP_Error( 'oxygen_error', "Oxygen could not write the page's CSS file. Check that wp-content/uploads/oxygen/css is writable." );
