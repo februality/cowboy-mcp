@@ -949,7 +949,9 @@ class Cowboy_MCP_Rollback {
 				if ( ! $obj || ! $obj->get_id() ) {
 					return null;
 				}
-				return [ 'class' => get_class( $obj ), 'data' => self::wc_clean_data( $obj->get_data() ) ];
+				$state = [ 'class' => get_class( $obj ), 'data' => self::wc_clean_data( $obj->get_data() ) ];
+				$alone = $obj instanceof WC_Product_Variable && 'trash' !== $obj->get_status() ? get_posts( [ 'post_type' => 'product_variation', 'post_parent' => $obj->get_id(), 'post_status' => 'trash', 'numberposts' => -1, 'fields' => 'ids' ] ) : [];
+				return $state + ( $alone ? [ '_volatile' => [ 'trashed_variations' => $alone ] ] : [] ); // Trashed on their own, see untrash_post().
 			}
 
 			case 'wf_config': {
@@ -1692,18 +1694,24 @@ class Cowboy_MCP_Rollback {
 		}
 	}
 
-	/** wp_untrash_post(), where every post that comes along gets the status it had before the trash, as in wp-admin. */
-	private static function untrash_post( int $post_id ): bool {
+	/**
+	 * wp_untrash_post(), where every post that comes along gets the status it had before the trash, as in wp-admin.
+	 * Those in $stay don't come along: WooCommerce would bring back every variation, also one that was trashed on its own.
+	 */
+	private static function untrash_post( int $post_id, array $stay = [] ): bool {
 		// Core untrashes to "draft" by default (WP 5.6+), also the posts a plugin takes along from its untrashed_post
 		// hook (an event's series, a product's variations). Own callback, not core's
 		// wp_untrash_post_set_previous_status: Pro's legacy Children_Events adds AND removes that exact callback
 		// inside untrashed_post, which would strip it before the series is untrashed.
 		$previous = static fn( $new_status, $id, $previous_status ) => $previous_status ?: $new_status;
+		$skip     = static fn( $untrash, $post ) => in_array( $post->ID, $stay, true ) ? false : $untrash;
 		add_filter( 'wp_untrash_post_status', $previous, 10, 3 );
+		add_filter( 'pre_untrash_post', $skip, 10, 2 );
 		try {
 			return (bool) wp_untrash_post( $post_id );
 		} finally {
 			remove_filter( 'wp_untrash_post_status', $previous, 10 );
+			remove_filter( 'pre_untrash_post', $skip, 10 );
 		}
 	}
 
@@ -2428,6 +2436,11 @@ class Cowboy_MCP_Rollback {
 				$attribute->set_position( $value['position'] ?? 0 );
 				$attribute->set_visible( $value['visible'] ?? false );
 				$attribute->set_variation( $value['variation'] ?? false );
+				if ( is_callable( [ $attribute, 'set_extra_data' ] ) ) { // WooCommerce 10.6: what a plugin keeps on it.
+					foreach ( array_diff_key( $value, $attribute->get_data() ) as $extra => $kept ) {
+						$attribute->set_extra_data( (string) $extra, $kept );
+					}
+				}
 				$data['attributes'][ $key ] = $attribute;
 			}
 		}
@@ -2543,7 +2556,7 @@ class Cowboy_MCP_Rollback {
 				$order = self::wc_get_object( $kind, $oid );
 				is_callable( [ $order, 'untrash' ] ) && self::without_order_stock( [ $order, 'untrash' ] );
 			} else {
-				self::untrash_post( $oid );
+				self::untrash_post( $oid, array_map( 'intval', (array) ( $state['_volatile']['trashed_variations'] ?? [] ) ) );
 			}
 		}
 		if ( 'customer' !== $kind ) { // Its id is that of a user.
@@ -2575,6 +2588,9 @@ class Cowboy_MCP_Rollback {
 					$data[ "{$address}_{$field}" ] = $value;
 				}
 			}
+		}
+		if ( isset( $data['attributes'] ) && wp_json_encode( $data['attributes'] ) === wp_json_encode( self::wc_clean_data( $obj->get_data() )['attributes'] ?? null ) ) {
+			unset( $data['attributes'] ); // As they are: a plugin can keep data on them that only it reads.
 		}
 		$obj->set_props( self::wc_setter_values( $data ) );
 		foreach ( self::WC_CAN_BE_EMPTY as $prop ) {
@@ -2619,6 +2635,15 @@ class Cowboy_MCP_Rollback {
 			$obj = self::wc_get_object( $kind, $oid );
 			if ( ! $obj || ! $obj->delete( false ) ) {
 				return new WP_Error( 'undo_failed', "Could not move {$kind} #{$oid} to the trash." );
+			}
+			// The move noted the status and slug it had just now; those from before the trash are what it goes back to.
+			$was = array_intersect_key( array_column( $meta ?? [], 'value', 'key' ), [ '_wp_trash_meta_status' => 1, '_wp_desired_post_slug' => 1 ] );
+			$obj = $was ? self::wc_get_object( $kind, $oid ) : null;
+			if ( $obj ) {
+				foreach ( $was as $key => $value ) {
+					$obj->update_meta_data( $key, $value );
+				}
+				$obj->save_meta_data();
 			}
 		}
 		return true;
