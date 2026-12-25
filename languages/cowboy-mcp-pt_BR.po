@@ -4015,3 +4015,7 @@ msgstr "Aprovar"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Redireciona para: %s"
+
+#: admin/class-mcp-admin.php:670
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "Não foi possível restaurar algumas chaves estrangeiras: %s. Os dados foram restaurados, mas essas relações estão faltando — verifique as tabelas envolvidas."

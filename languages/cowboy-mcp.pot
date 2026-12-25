@@ -3415,3 +3415,8 @@ msgstr ""
 #, php-format
 msgid "Redirects to: %s"
 msgstr ""
+
+#. translators: %s: comma-separated list of foreign keys (table.name) that could not be restored
+#: admin/class-mcp-admin.php:670
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr ""

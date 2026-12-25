@@ -3934,3 +3934,7 @@ msgstr "승인"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "리디렉션 대상: %s"
+
+#: admin/class-mcp-admin.php:670
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "일부 외래 키를 복원하지 못했습니다: %s. 데이터는 복원되었지만 해당 관계가 누락되었습니다 — 관련 테이블을 확인하세요."

@@ -3998,3 +3998,7 @@ msgstr "Setujui"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Mengalihkan ke: %s"
+
+#: admin/class-mcp-admin.php:670
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "Beberapa foreign key tidak dapat dipulihkan: %s. Data sudah dipulihkan, tetapi relasi tersebut hilang — periksa tabel yang terkait."

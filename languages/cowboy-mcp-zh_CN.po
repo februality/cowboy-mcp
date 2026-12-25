@@ -3818,3 +3818,7 @@ msgstr "批准"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "重定向到：%s"
+
+#: admin/class-mcp-admin.php:670
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "部分外键无法恢复：%s。数据已恢复，但缺少这些关联 — 请检查相关的数据表。"
