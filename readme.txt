@@ -23,7 +23,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * ↩️ **Undo any change** - a per-change undo journal and one-click database checkpoints let you roll back a single edit or the entire site.
 * 🔄 **Updates plugins & themes safely** - backup and checkpoint first, then a home page check that restores the old version if it fails. One-command undo later.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
-* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Oxygen Classic, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
+* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
 * 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code and MiniMax Code connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
@@ -66,7 +66,7 @@ Up to 234 tools. The core set is always on; integrations light up automatically 
 * **Wordfence** - scans, blocks, firewall, live traffic, activity, settings (17)
 * **ACF MCP** - field groups, fields, values, repeaters (9)
 * **Elementor MCP** - templates, reading and editing page layouts, global styles, widgets (8)
-* **Oxygen Classic** - pages and templates made with Oxygen 4: read and edit layouts, global colors and fonts (5)
+* **Oxygen Classic** - layouts, global styles (5)
 * **Beaver Builder** - builder pages, layouts, modules, global settings (7)
 * **SiteOrigin Page Builder** - layouts, row and widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation (12)
 * **Events** - The Events Calendar events, venues, organizers (11) plus Events Calendar Pro recurrence and occurrences (2)
