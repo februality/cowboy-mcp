@@ -4021,3 +4021,8 @@ msgstr "Подтвердить"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Перенаправление на: %s"
+
+#: admin/class-mcp-admin.php:670
+#, php-format
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "Не удалось восстановить некоторые внешние ключи: %s. Данные восстановлены, но эти связи отсутствуют — проверьте затронутые таблицы."

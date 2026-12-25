@@ -4096,3 +4096,8 @@ msgstr "Genehmigen"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Weiterleitung zu: %s"
+
+#: admin/class-mcp-admin.php:670
+#, php-format
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "Einige Fremdschlüssel konnten nicht wiederhergestellt werden: %s. Die Daten wurden wiederhergestellt, aber diese Beziehungen fehlen — prüfe die betroffenen Tabellen."

@@ -663,7 +663,13 @@ class Cowboy_MCP_Admin {
                     /* translators: 1: restored checkpoint ID, 2: number of tables, 3: number of rows (formatted), 4: pre-restore safety checkpoint ID */
                     $msg = __( 'Database restored from checkpoint #%1$d — %2$d tables, %3$s rows checked. Pre-restore safety checkpoint: #%4$d.', 'cowboy-mcp' );
                 }
-                add_settings_error( 'cowboy_mcp', 'cp_restored', esc_html( sprintf( $msg, (int) $r['checkpoint_id'], (int) $r['verification']['tables'], number_format_i18n( (int) $r['verification']['rows'] ), (int) $r['pre_restore_checkpoint_id'] ) ), 'success' );
+                $failed = (array) ( $r['foreign_keys_failed'] ?? [] );
+                $notice = esc_html( sprintf( $msg, (int) $r['checkpoint_id'], (int) $r['verification']['tables'], number_format_i18n( (int) $r['verification']['rows'] ), (int) $r['pre_restore_checkpoint_id'] ) );
+                if ( $failed ) {
+                    /* translators: %s: comma-separated list of foreign keys (table.name) that could not be restored */
+                    $notice .= ' ' . esc_html( sprintf( __( 'Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved.', 'cowboy-mcp' ), implode( ', ', $failed ) ) );
+                }
+                add_settings_error( 'cowboy_mcp', 'cp_restored', $notice, $failed ? 'warning' : 'success' );
                 if ( class_exists( 'Cowboy_MCP_Audit_Log' ) ) {
                     Cowboy_MCP_Audit_Log::log( 'admin_restore_checkpoint', [ 'key_id' => 'admin', 'tool' => 'wp_restore_checkpoint', 'args' => [ 'checkpoint_id' => absint( wp_unslash( $_POST['checkpoint_id'] ?? 0 ) ) ] ] );
                 }

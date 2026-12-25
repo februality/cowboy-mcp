@@ -17,11 +17,23 @@ class Cowboy_MCP_Checkpoint {
 	/** Longest table name MySQL and MariaDB accept. */
 	const MAX_TABLE_NAME = 64;
 
+	/**
+	 * Room to leave below MAX_TABLE_NAME for a name a RENAME will grow. InnoDB renames an unnamed
+	 * key `<table>_ibfk_N` along with its table, so after `<table>` becomes `_cmcp_old_<table>` the
+	 * key `_cmcp_old_<table>_ibfk_N` must still fit. `_ibfk_` (6) + up to 10 digits + one spare = 17.
+	 */
+	const KEY_NAME_ROOM = 17;
+
 	/** The $wpdb placeholder esc_sql() leaves in place of `%` (found in pre-1.7.1 dumps). */
 	const PLACEHOLDER_RE = '/\{[0-9a-f]{64}\}/';
 
-	/** A foreign key in SHOW CREATE TABLE output (1 = the clause, 2 = its name, 3 = the table it points at). Quoted text is skipped. */
-	const FOREIGN_KEY_RE = "/'(?:[^'\\\\]|\\\\.|'')*+'(*SKIP)(*FAIL)|,\s*(CONSTRAINT `((?:[^`]|``)+)` FOREIGN KEY \([^)]+\) REFERENCES ((?:`(?:[^`]|``)+`\.)?`(?:[^`]|``)+`) \([^)]+\)(?: ON (?:DELETE|UPDATE) (?:CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*)/s";
+	/**
+	 * A foreign key in SHOW CREATE TABLE output (1 = the clause, 2 = its name, 3 = the table it points at).
+	 * A string literal and a whole backticked identifier are each skipped first (`(*SKIP)(*FAIL)`), so a
+	 * key-like run of text inside a default, a comment or a column name is never matched. Column lists are
+	 * read as backticked names, so a column whose name holds a space or a `)` does not throw the match off.
+	 */
+	const FOREIGN_KEY_RE = "/'(?:[^'\\\\]|\\\\.|'')*+'(*SKIP)(*FAIL)|`(?:[^`]|``)*+`(*SKIP)(*FAIL)|,\s*(CONSTRAINT `((?:[^`]|``)+)` FOREIGN KEY \(\s*`(?:[^`]|``)++`(?:\s*,\s*`(?:[^`]|``)++`)*\s*\) REFERENCES ((?:`(?:[^`]|``)+`\.)?`(?:[^`]|``)+`) \(\s*`(?:[^`]|``)++`(?:\s*,\s*`(?:[^`]|``)++`)*\s*\)(?: ON (?:DELETE|UPDATE) (?:CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*)/s";
 
 	/** Max bytes per generated INSERT statement (~256 KB — far under max_allowed_packet). */
 	const MAX_STMT = 262144;
@@ -471,6 +483,36 @@ class Cowboy_MCP_Checkpoint {
 			}
 		}
 
+		// Lift the request's limits before the guards and the swap: their information_schema lookups and
+		// the key step must not be cut off. Aborting here (a guard failing) still leaves the live tables
+		// untouched, so from this point it is safe to ignore a client disconnect. Both are guarded: a host
+		// may list either in disable_functions, where calling it unguarded would fatal on PHP 8.
+		if ( function_exists( 'ignore_user_abort' ) ) {
+			ignore_user_abort( true );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,Squiz.PHP.DiscouragedFunctions.Discouraged -- guarded by function_exists(); a restore must not time out mid-way.
+		}
+
+		// 4d. Every foreign key the dump carried must have been recognised and stripped from the temp
+		//     tables; the keys go back by name after the swap. If any work table still has one — a name
+		//     the pattern missed, or a database that let a duplicate name import — or the check itself
+		//     fails, stop now, with the live tables untouched.
+		$stray = self::work_tables_have_keys();
+		if ( is_wp_error( $stray ) ) {
+			self::drop_prefixed( self::TEMP_PREFIX );
+			return $stray;
+		}
+
+		// 4e. Keys of tables outside the restore that point at a restored one (the swap would leave them
+		//     on the old copy). A failed lookup, a key the pattern cannot read, or a child in another
+		//     database all abort here, before anything live changes.
+		$outside = self::outside_foreign_keys( $tables );
+		if ( is_wp_error( $outside ) ) {
+			self::drop_prefixed( self::TEMP_PREFIX );
+			return $outside;
+		}
+
 		// 5. Atomic multi-table swap.
 		$live  = self::site_tables();
 		$pairs = [];
@@ -481,16 +523,40 @@ class Cowboy_MCP_Checkpoint {
 			$pairs[] = '`' . self::work_table( self::TEMP_PREFIX, $t ) . '` TO `' . $t . '`';
 		}
 		self::drop_prefixed( self::OLD_PREFIX );
-		$outside = self::outside_foreign_keys( $tables );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$swapped = $wpdb->query( 'RENAME TABLE ' . implode( ', ', $pairs ) );
 		if ( $swapped === false ) {
+			$err = $wpdb->last_error; // keep it: drop_prefixed() runs its own queries and would clear it
 			self::drop_prefixed( self::TEMP_PREFIX );
-			return new WP_Error( 'checkpoint_failed', 'RENAME TABLE swap failed; originals untouched. ' . $wpdb->last_error );
+			return new WP_Error( 'checkpoint_failed', 'RENAME TABLE swap failed; originals untouched. ' . $err );
 		}
 
-		// 6. Cleanup + cache flush + bootstrap invariant.
+		$summary = sprintf( '%d tables, %s rows, %s', count( $tables ), number_format( $total ), 'content' === $method ? 'verified' : 'rows checked' );
+		$pending = $foreign_keys || $outside; // keys still to put back
+
+		// 6. The swap is done and the restore is committed. Record it in the ledger BEFORE the keys go
+		//    back, with their outcome still open, so a request that dies while adding them leaves a trace
+		//    that says keys may be missing. Step 7 completes the label once they are settled.
+		$journal_id = null;
+		if ( class_exists( 'Cowboy_MCP_Rollback' ) ) {
+			$journal_id = Cowboy_MCP_Rollback::insert_row( [
+				'tool'                => 'wp_restore_checkpoint',
+				'action'              => 'update',
+				'object_type'         => 'checkpoint',
+				'object_id'           => (string) $id,
+				'object_label'        => 'Database restore from checkpoint #' . $id . ' — ' . $summary . ( $pending ? ', foreign keys not yet put back' : '' ),
+				'key_id'              => $actor,
+				'status'              => Cowboy_MCP_Rollback::STATUS_NOT_UNDOABLE,
+				'not_undoable_reason' => 'Whole-DB restore. To reverse it, restore pre-restore checkpoint #' . $pre['checkpoint_id'] . '.',
+			] );
+		}
+
+		// 7. Give the live tables their foreign keys back, flush caches, re-apply the bootstrap options.
 		$keys_failed = self::restore_foreign_keys( $foreign_keys, $outside );
+		foreach ( self::keys_pointing_at_old() as $dangling ) {
+			$keys_failed[] = $dangling; // a key missed everywhere else: removed so it cannot break every write
+		}
+		$orphans = self::count_outside_orphans( $outside );
 		wp_cache_flush();
 		foreach ( $preserved as $opt => $val ) {
 			if ( '__cmcp_absent__' === $val ) {
@@ -500,23 +566,16 @@ class Cowboy_MCP_Checkpoint {
 			}
 		}
 
-		$summary = sprintf( '%d tables, %s rows, %s', count( $tables ), number_format( $total ), 'content' === $method ? 'verified' : 'rows checked' );
 		if ( $keys_failed ) {
 			$summary .= sprintf( ', %d foreign keys could not be put back', count( $keys_failed ) );
 		}
 
-		// Ledger entry: the restore itself (reversible via the pre-restore checkpoint).
-		if ( class_exists( 'Cowboy_MCP_Rollback' ) ) {
-			Cowboy_MCP_Rollback::insert_row( [
-				'tool'                => 'wp_restore_checkpoint',
-				'action'              => 'update',
-				'object_type'         => 'checkpoint',
-				'object_id'           => (string) $id,
-				'object_label'        => 'Database restore from checkpoint #' . $id . ' — ' . $summary,
-				'key_id'              => $actor,
-				'status'              => Cowboy_MCP_Rollback::STATUS_NOT_UNDOABLE,
-				'not_undoable_reason' => 'Whole-DB restore. To reverse it, restore pre-restore checkpoint #' . $pre['checkpoint_id'] . '.',
-			] );
+		// Complete the ledger label now the keys are settled (so it no longer reads "not yet put back"
+		// and names any that failed). If this update does not run — the request died during the keys —
+		// the row still says the keys were open, which is the point.
+		if ( null !== $journal_id && $pending ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update( $wpdb->prefix . 'cowboy_mcp_undo_journal', [ 'object_label' => Cowboy_MCP_Compat::cut_text( 'Database restore from checkpoint #' . $id . ' — ' . $summary, 255 ) ], [ 'id' => $journal_id ] );
 		}
 
 		// Scan after the journal row exists: a slow or failing scan must never lose the ledger entry.
@@ -538,6 +597,9 @@ class Cowboy_MCP_Checkpoint {
 		];
 		if ( $keys_failed ) {
 			$result['foreign_keys_failed'] = $keys_failed;
+		}
+		if ( $orphans ) {
+			$result['outside_rows_without_a_parent'] = $orphans;
 		}
 		if ( $skipped ) {
 			$result['skipped_tables'] = count( $skipped );
@@ -649,11 +711,12 @@ class Cowboy_MCP_Checkpoint {
 
 	/**
 	 * Name of a table's temporary copy during a restore. A name that would not fit (WooCommerce's
-	 * longest table on a long table prefix) is hashed; the work prefix stays, so cleanup finds it.
+	 * longest table on a long table prefix), or that leaves no room for a renamed key suffix, is
+	 * hashed; the work prefix stays, so cleanup finds it.
 	 */
 	private static function work_table( string $prefix, string $table ): string {
 		$name = $prefix . $table;
-		return strlen( $name ) <= self::MAX_TABLE_NAME ? $name : $prefix . md5( $table );
+		return strlen( $name ) <= self::MAX_TABLE_NAME - self::KEY_NAME_ROOM ? $name : $prefix . md5( $table );
 	}
 
 	/** Foreign keys in a CREATE TABLE statement: name => [ clause, table it points at ]. */
@@ -666,30 +729,146 @@ class Cowboy_MCP_Checkpoint {
 		return $keys;
 	}
 
-	/**
-	 * Foreign keys of tables that are not restored (made after the checkpoint, say) but point at
-	 * one that is. The swap would leave them pointing at the old copy.
-	 */
-	private static function outside_foreign_keys( array $tables ): array {
+	/** This database's name (cached): what DATABASE() returns, to compare a schema against. */
+	private static function current_database(): string {
 		global $wpdb;
+		static $db = null;
+		if ( null === $db ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$db = (string) $wpdb->get_var( 'SELECT DATABASE()' );
+		}
+		return $db;
+	}
+
+	/**
+	 * Guard before the swap: the import leaves the temp tables without foreign keys (they go back by
+	 * name afterwards). If any still has one — a name FOREIGN_KEY_RE missed, or a database that lets a
+	 * duplicate key name import — or the lookup itself fails, return a WP_Error so the restore stops
+	 * with the live tables untouched, rather than drop a parent out from under a key that remains.
+	 */
+	private static function work_tables_have_keys(): bool|WP_Error {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results( 'SELECT DISTINCT TABLE_NAME AS child, REFERENCED_TABLE_NAME AS parent FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()', ARRAY_A );
-		$out  = [];
+		$rows = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s', $wpdb->esc_like( self::TEMP_PREFIX ) . '%' ) );
+		$err = $wpdb->last_error;
+		$wpdb->suppress_errors( $quiet );
+		if ( '' !== $err ) {
+			return new WP_Error( 'checkpoint_failed', 'Could not check the imported tables for foreign keys; aborting restore (originals untouched).' );
+		}
+		if ( $rows ) {
+			return new WP_Error( 'checkpoint_failed', 'A foreign key in the checkpoint was not recognised; aborting restore so the live tables are left untouched.' );
+		}
+		return true;
+	}
+
+	/**
+	 * Foreign keys of tables that are not restored (made after the checkpoint, say) but point at one
+	 * that is; the swap would leave them pointing at the old copy, so they are moved after it. The
+	 * lookup is by the parent's schema, so it also sees a child in another database — which cannot be
+	 * moved safely and aborts the restore. A failed lookup, or a key the pattern cannot read, aborts
+	 * too; all of these return before anything live has changed.
+	 */
+	private static function outside_foreign_keys( array $tables ): array|WP_Error {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results( 'SELECT CONSTRAINT_SCHEMA AS child_schema, TABLE_NAME AS child, REFERENCED_TABLE_NAME AS parent FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE UNIQUE_CONSTRAINT_SCHEMA = DATABASE()', ARRAY_A );
+		$err = $wpdb->last_error;
+		$wpdb->suppress_errors( $quiet );
+		if ( '' !== $err ) {
+			return new WP_Error( 'checkpoint_failed', 'Could not read the database\'s foreign keys; aborting restore (originals untouched).' );
+		}
+		$listed = []; // same-database child => number of its keys into the tables being restored
 		foreach ( (array) $rows as $row ) {
-			if ( in_array( $row['child'], $tables, true ) || ! in_array( $row['parent'], $tables, true ) || isset( $out[ $row['child'] ] ) ) {
+			if ( null === $row['parent'] || ! in_array( $row['parent'], $tables, true ) ) {
 				continue;
 			}
+			if ( (string) $row['child_schema'] !== self::current_database() ) {
+				return new WP_Error( 'checkpoint_failed', sprintf( 'A table in another database (%s.%s) has a foreign key to a table this checkpoint restores; restore refused so no key is left pointing at a dropped copy.', $row['child_schema'], $row['child'] ) );
+			}
+			if ( in_array( $row['child'], $tables, true ) ) {
+				continue; // a key between two restored tables comes back from the dump
+			}
+			$listed[ $row['child'] ] = ( $listed[ $row['child'] ] ?? 0 ) + 1;
+		}
+		$out = [];
+		foreach ( $listed as $child => $count ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
-			$create = $wpdb->get_row( $wpdb->prepare( 'SHOW CREATE TABLE %i', $row['child'] ), ARRAY_N );
-			$out[ $row['child'] ] = array_filter( self::foreign_keys( (string) ( $create[1] ?? '' ) ), fn( $k ) => in_array( $k[1], $tables, true ) );
+			$create = $wpdb->get_row( $wpdb->prepare( 'SHOW CREATE TABLE %i', $child ), ARRAY_N );
+			$keys   = array_filter( self::foreign_keys( (string) ( $create[1] ?? '' ) ), fn( $k ) => in_array( $k[1], $tables, true ) );
+			if ( count( $keys ) < $count ) {
+				return new WP_Error( 'checkpoint_failed', sprintf( 'A foreign key on %s could not be read; aborting restore (originals untouched).', $child ) );
+			}
+			$out[ $child ] = $keys;
 		}
 		return $out;
 	}
 
 	/**
+	 * After the keys are back, any live key still pointing at an `_cmcp_old_` table is one every earlier
+	 * guard missed. The old table is gone, so that key refuses every write to its table: drop it and name
+	 * it in the result rather than leave the table unusable. Normally finds nothing.
+	 */
+	private static function keys_pointing_at_old(): array {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT TABLE_NAME AS child, CONSTRAINT_NAME AS name FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME LIKE %s', $wpdb->esc_like( self::OLD_PREFIX ) . '%' ), ARRAY_A );
+		$wpdb->suppress_errors( $quiet );
+		$failed = [];
+		foreach ( (array) $rows as $row ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+			$dropped  = false !== $wpdb->query( "ALTER TABLE `{$row['child']}` DROP FOREIGN KEY `{$row['name']}`" );
+			$failed[] = $dropped
+				? sprintf( '%s.%s referenced a replaced table and was removed', $row['child'], $row['name'] )
+				: sprintf( '%s.%s references a replaced table and could not be removed (%s); that table may refuse writes', $row['child'], $row['name'], $wpdb->last_error );
+		}
+		return $failed;
+	}
+
+	/**
+	 * Outside rows that now point at a parent the checkpoint did not have (an outside row added after it).
+	 * The key is put back with checks off, so the row stays; this counts them for the result. Best-effort:
+	 * any key it cannot resolve is skipped, and it never fails the restore.
+	 */
+	private static function count_outside_orphans( array $outside ): int {
+		global $wpdb;
+		if ( ! $outside ) {
+			return 0;
+		}
+		$db    = self::current_database();
+		$n     = 0;
+		$quiet = $wpdb->suppress_errors( true );
+		foreach ( $outside as $child => $keys ) {
+			foreach ( array_keys( $keys ) as $name ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				$cols = $wpdb->get_results( $wpdb->prepare( 'SELECT COLUMN_NAME AS col, REFERENCED_TABLE_NAME AS parent, REFERENCED_COLUMN_NAME AS pcol FROM information_schema.KEY_COLUMN_USAGE WHERE CONSTRAINT_SCHEMA = %s AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY ORDINAL_POSITION', $db, $child, $name ), ARRAY_A );
+				if ( ! $cols ) {
+					continue;
+				}
+				$parent = $cols[0]['parent'];
+				$on     = [];
+				$where  = [];
+				foreach ( $cols as $c ) {
+					$on[]    = 'p.`' . str_replace( '`', '``', $c['pcol'] ) . '` = c.`' . str_replace( '`', '``', $c['col'] ) . '`';
+					$where[] = 'c.`' . str_replace( '`', '``', $c['col'] ) . '` IS NOT NULL';
+				}
+				// Identifiers come from information_schema (not input) and are backtick-escaped; no value is interpolated.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+				$n += (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . str_replace( '`', '``', $child ) . '` c LEFT JOIN `' . str_replace( '`', '``', $parent ) . '` p ON ' . implode( ' AND ', $on ) . ' WHERE ' . implode( ' AND ', $where ) . ' AND p.`' . str_replace( '`', '``', $cols[0]['pcol'] ) . '` IS NULL' );
+			}
+		}
+		$wpdb->suppress_errors( $quiet );
+		return $n;
+	}
+
+	/**
 	 * After the swap: drop the old tables, then give the live ones their foreign keys back. Key names
-	 * are unique in a database, so they are free only once the old tables are gone. Rows are not
-	 * checked again: they are the checkpoint's own. Returns the keys that could not be added.
+	 * are unique in a database, so they are free only once the old tables are gone. Keys go back with
+	 * checks off: a restored table's rows are the checkpoint's own and already consistent, while an
+	 * outside table may hold a row added after the checkpoint whose parent is now gone — that row is
+	 * kept (count_outside_orphans() reports it). Returns the keys that could not be added.
 	 */
 	private static function restore_foreign_keys( array $restored, array $outside ): array {
 		global $wpdb;
@@ -731,7 +910,7 @@ class Cowboy_MCP_Checkpoint {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->query( "DROP TABLE IF EXISTS `{$t}`" );
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$wpdb->query( 'SET SESSION foreign_key_checks = ' . $checks );
 	}
 

@@ -3912,3 +3912,8 @@ msgstr "स्वीकृत करें"
 #, php-format
 msgid "Redirects to: %s"
 msgstr "यहाँ पुनर्निर्देशित करता है: %s"
+
+#: admin/class-mcp-admin.php:670
+#, php-format
+msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
+msgstr "कुछ फ़ॉरेन की वापस नहीं लगाई जा सकीं: %s. डेटा बहाल कर दिया गया है, लेकिन वे संबंध मौजूद नहीं हैं — संबंधित तालिकाओं की जाँच करें।"
