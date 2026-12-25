@@ -247,12 +247,26 @@ function cowboy_mcp_oxygen_taken_out( string $text, int $at, array $last ): ?int
         if ( $last['>'] < $at ) {
             return 0; // Never closed: it stays, or takes all that follows with it.
         }
-        return preg_match( '/\G<(?:\/?(?!' . COWBOY_MCP_OXYGEN_TAKES_CONTENT . ')[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ? strlen( $m[0] ) : null;
+        return preg_match( '/\G<(?:(?:\/(?!script|style)|(?!' . COWBOY_MCP_OXYGEN_TAKES_CONTENT . '))[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ? strlen( $m[0] ) : null;
     }
     if ( $last[']'] < $at || preg_match( '/\G\[(?:$|\d+(?![\w<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . '-])|[^\w\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) ) {
         return 0; // Not a shortcode.
     }
     return preg_match( '/\G\[\/?([\w-]+)[^\[\]<]*\]/', $text, $m, 0, $at ) && $last['closer'] < $at + strlen( $m[0] ) ? strlen( $m[0] ) : null;
+}
+
+/**
+ * Where a text can go on at the start tag of an element that WordPress may take out with its content, such as an icon in brackets:
+ * right behind the tag, or behind the whole element. Null when the element is not plain enough to tell where it ends.
+ */
+function cowboy_mcp_oxygen_goes_on( string $text, int $at ): ?array {
+    $rest = '(?:\s+[a-z][\w:-]*(?:="[^"<>]*"|=\'[^\'<>]*\'|=[\w#.:-]+)?)*\s*\/?>';
+    if ( ! preg_match( '/\G<(?!script|style)(' . COWBOY_MCP_OXYGEN_TAKES_CONTENT . ")$rest/i", $text, $m, 0, $at ) || ! preg_match( "/<\/{$m[1]}>/i", $text, $end, PREG_OFFSET_CAPTURE, $at + strlen( $m[0] ) ) ) {
+        return null;
+    }
+    $from = $at + strlen( $m[0] );
+    $in   = preg_replace( "/<\/?(?!{$m[1]}|(?:b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|font|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strike|strong|sub|sup|table|tt|u|ul|var)[\s\/>])[a-z][\w:-]*$rest/i", '', substr( $text, $from, $end[0][1] - $from ) ); // Those tags end a picture or a formula.
+    return null === $in || str_contains( $in, '<' ) ? null : [ $from, $end[0][1] + strlen( $end[0][0] ) ];
 }
 
 /** Whether what follows "[oxygen" up to its "]" asks for dynamic data. Without data='…' Oxygen gives nothing, so "[oxygen = 21%]" is a text. */
@@ -271,11 +285,12 @@ function cowboy_mcp_oxygen_asks_for_data( string $body ): bool {
  *
  * @param array $last    See cowboy_mcp_oxygen_last().
  * @param bool  $address Such punctuation was already taken out, see cowboy_mcp_oxygen_address_forms().
+ * @param int   $depth   How many elements with a content were passed over before $at.
  */
-function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bool $address = false ): bool {
+function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bool $address = false, int $depth = 0 ): bool {
     $names = [ 'ct_', 'oxy_', 'oxy-', 'oxygen' ];
     $read  = 0;
-    $gap   = false;
+    $gap   = $depth > 0;
     $soft  = false;
     $slash = false;
     for ( $steps = 0; $steps < 2000; $steps++ ) {
@@ -309,7 +324,8 @@ function cowboy_mcp_oxygen_opens_element( string $text, int $at, array $last, bo
             return true; // It could become a %xx.
         } elseif ( ( '<' === $c || '[' === $c ) && 0 !== ( $length = cowboy_mcp_oxygen_taken_out( $text, $at, $last ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.Found
             if ( null === $length ) {
-                return true;
+                $ways = 0 === $read && $depth < 5 ? cowboy_mcp_oxygen_goes_on( $text, $at ) : null;
+                return null === $ways || cowboy_mcp_oxygen_opens_element( $text, $ways[0], $last, $address, $depth + 1 ) || cowboy_mcp_oxygen_opens_element( $text, $ways[1], $last, $address, $depth + 1 );
             }
             $gap = true;
             $at += $length;
@@ -487,10 +503,38 @@ const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
     'display_name', 'first_name', 'last_name', 'nickname', 'bio', 'url', 'address', 'city', 'cost',
 ];
 
-/** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
+/**
+ * A text in which each "<script" and "<style" that is never closed has another name. WordPress looks for the end of every one in all that
+ * follows, which takes minutes in a long text; then it takes the tag out like any other.
+ */
+function cowboy_mcp_oxygen_quick_tags( string $text ): string {
+    foreach ( [ 'script' => '<xcript', 'style' => '<xtyle' ] as $name => $other ) {
+        $end  = strripos( $text, "</{$name}>" );
+        $from = false === $end ? 0 : (int) strrpos( substr( $text, 0, $end ), '>' ); // A tag that ends before the last closing one is closed.
+        $text = substr( $text, 0, $from ) . str_ireplace( "<{$name}", $other, substr( $text, $from ) );
+    }
+    return $text;
+}
+
+/** A text after many saves: convert_invalid_entities() takes these five codes out each time, and "&#1&#157;29;" is one after the first. */
+function cowboy_mcp_oxygen_saved( string $text ): string {
+    for ( $round = 0; $round < 100; $round++ ) {
+        $text = (string) preg_replace( '/&#(?:129|14[134]|157);/', '', $text, -1, $count );
+        if ( ! $count ) {
+            return $text;
+        }
+    }
+    return '[ct_code_block]'; // Too deep to tell what remains, so it is refused.
+}
+
+/** A text as an agent sent it, and as WordPress's own cleaning functions leave it, at once and after many saves. */
 function cowboy_mcp_oxygen_cleaned( string $text ): array {
+    $quick = cowboy_mcp_oxygen_quick_tags( $text );
     $lines = preg_match( '/[\r\n\t]|  /', $text ); // Without them both text cleaners give the same.
-    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( $lines ? sanitize_textarea_field( $text ) : $text ), wp_unslash( wp_kses_post( $text ) ), wp_unslash( wp_kses( $text, 'data' ) ), wp_strip_all_tags( $text ) ] ); // 'data': the few tags that descriptions and comments may have.
+    $all   = array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $quick ) ), wp_unslash( $lines ? sanitize_textarea_field( $quick ) : $text ), wp_unslash( wp_kses_post( $text ) ), wp_unslash( wp_kses( $text, 'data' ) ), wp_strip_all_tags( $quick ) ] ); // 'data': the few tags that descriptions and comments may have.
+    $bare  = (string) preg_replace( '/[' . COWBOY_MCP_OXYGEN_DROPPED . ']+/', '', $text ); // An address.
+    $saved = cowboy_mcp_oxygen_saved( $bare );
+    return array_unique( array_merge( $all, array_map( 'cowboy_mcp_oxygen_saved', $all ), $saved === $bare ? [] : [ $saved ] ) );
 }
 
 /** The dynamic data tags in texts, as written. */
