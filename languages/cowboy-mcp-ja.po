@@ -3998,5 +3998,6 @@ msgid "Redirects to: %s"
 msgstr "リダイレクト先: %s"
 
 #: admin/class-mcp-admin.php:670
+#, php-format
 msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
 msgstr "一部の外部キーを復元できませんでした: %s。データは復元されましたが、これらの関連付けがありません — 対象のテーブルを確認してください。"

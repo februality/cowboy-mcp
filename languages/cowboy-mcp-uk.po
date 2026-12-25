@@ -4010,5 +4010,6 @@ msgid "Redirects to: %s"
 msgstr "Перенаправлення на: %s"
 
 #: admin/class-mcp-admin.php:670
+#, php-format
 msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
 msgstr "Не вдалося відновити деякі зовнішні ключі: %s. Дані відновлено, але ці зв'язки відсутні — перевірте відповідні таблиці."

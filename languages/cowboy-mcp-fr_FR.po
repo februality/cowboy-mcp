@@ -4086,5 +4086,6 @@ msgid "Redirects to: %s"
 msgstr "Redirige vers : %s"
 
 #: admin/class-mcp-admin.php:670
+#, php-format
 msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
 msgstr "Certaines clés étrangères n'ont pas pu être rétablies : %s. Les données ont été restaurées, mais ces relations manquent — vérifiez les tables concernées."

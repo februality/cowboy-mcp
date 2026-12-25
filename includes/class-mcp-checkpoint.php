@@ -483,6 +483,17 @@ class Cowboy_MCP_Checkpoint {
 			}
 		}
 
+		// Lift the request's limits before the guards and the swap: their information_schema lookups and
+		// the key step must not be cut off. Aborting here (a guard failing) still leaves the live tables
+		// untouched, so from this point it is safe to ignore a client disconnect. Both are guarded: a host
+		// may list either in disable_functions, where calling it unguarded would fatal on PHP 8.
+		if ( function_exists( 'ignore_user_abort' ) ) {
+			ignore_user_abort( true );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,Squiz.PHP.DiscouragedFunctions.Discouraged -- guarded by function_exists(); a restore must not time out mid-way.
+		}
+
 		// 4d. Every foreign key the dump carried must have been recognised and stripped from the temp
 		//     tables; the keys go back by name after the swap. If any work table still has one — a name
 		//     the pattern missed, or a database that let a duplicate name import — or the check itself
@@ -502,8 +513,7 @@ class Cowboy_MCP_Checkpoint {
 			return $outside;
 		}
 
-		// 5. Atomic multi-table swap. From here the restore is committed: finish even if the client
-		//    disconnects, and take the time the key step may need.
+		// 5. Atomic multi-table swap.
 		$live  = self::site_tables();
 		$pairs = [];
 		foreach ( $tables as $t ) {
@@ -513,10 +523,6 @@ class Cowboy_MCP_Checkpoint {
 			$pairs[] = '`' . self::work_table( self::TEMP_PREFIX, $t ) . '` TO `' . $t . '`';
 		}
 		self::drop_prefixed( self::OLD_PREFIX );
-		ignore_user_abort( true );
-		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,Squiz.PHP.DiscouragedFunctions.Discouraged -- guarded by function_exists(); the key step must not time out mid-way.
-		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$swapped = $wpdb->query( 'RENAME TABLE ' . implode( ', ', $pairs ) );
 		if ( $swapped === false ) {
@@ -526,16 +532,19 @@ class Cowboy_MCP_Checkpoint {
 		}
 
 		$summary = sprintf( '%d tables, %s rows, %s', count( $tables ), number_format( $total ), 'content' === $method ? 'verified' : 'rows checked' );
+		$pending = $foreign_keys || $outside; // keys still to put back
 
 		// 6. The swap is done and the restore is committed. Record it in the ledger BEFORE the keys go
-		//    back, so a request that dies while adding them still leaves a trace of the restore.
+		//    back, with their outcome still open, so a request that dies while adding them leaves a trace
+		//    that says keys may be missing. Step 7 completes the label once they are settled.
+		$journal_id = null;
 		if ( class_exists( 'Cowboy_MCP_Rollback' ) ) {
-			Cowboy_MCP_Rollback::insert_row( [
+			$journal_id = Cowboy_MCP_Rollback::insert_row( [
 				'tool'                => 'wp_restore_checkpoint',
 				'action'              => 'update',
 				'object_type'         => 'checkpoint',
 				'object_id'           => (string) $id,
-				'object_label'        => 'Database restore from checkpoint #' . $id . ' — ' . $summary,
+				'object_label'        => 'Database restore from checkpoint #' . $id . ' — ' . $summary . ( $pending ? ', foreign keys not yet put back' : '' ),
 				'key_id'              => $actor,
 				'status'              => Cowboy_MCP_Rollback::STATUS_NOT_UNDOABLE,
 				'not_undoable_reason' => 'Whole-DB restore. To reverse it, restore pre-restore checkpoint #' . $pre['checkpoint_id'] . '.',
@@ -559,6 +568,14 @@ class Cowboy_MCP_Checkpoint {
 
 		if ( $keys_failed ) {
 			$summary .= sprintf( ', %d foreign keys could not be put back', count( $keys_failed ) );
+		}
+
+		// Complete the ledger label now the keys are settled (so it no longer reads "not yet put back"
+		// and names any that failed). If this update does not run — the request died during the keys —
+		// the row still says the keys were open, which is the point.
+		if ( null !== $journal_id && $pending ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update( $wpdb->prefix . 'cowboy_mcp_undo_journal', [ 'object_label' => Cowboy_MCP_Compat::cut_text( 'Database restore from checkpoint #' . $id . ' — ' . $summary, 255 ) ], [ 'id' => $journal_id ] );
 		}
 
 		// Scan after the journal row exists: a slow or failing scan must never lose the ledger entry.
@@ -802,8 +819,10 @@ class Cowboy_MCP_Checkpoint {
 		$failed = [];
 		foreach ( (array) $rows as $row ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$wpdb->query( "ALTER TABLE `{$row['child']}` DROP FOREIGN KEY `{$row['name']}`" );
-			$failed[] = sprintf( '%s.%s referenced a replaced table and was removed', $row['child'], $row['name'] );
+			$dropped  = false !== $wpdb->query( "ALTER TABLE `{$row['child']}` DROP FOREIGN KEY `{$row['name']}`" );
+			$failed[] = $dropped
+				? sprintf( '%s.%s referenced a replaced table and was removed', $row['child'], $row['name'] )
+				: sprintf( '%s.%s references a replaced table and could not be removed (%s); that table may refuse writes', $row['child'], $row['name'], $wpdb->last_error );
 		}
 		return $failed;
 	}
