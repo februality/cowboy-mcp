@@ -1116,32 +1116,62 @@ function cowboy_mcp_oxygen_default_units( string $type ): array {
     return array_map( static fn( $u ) => is_string( $u ) ? $u : '', array_filter( (array) ( $all[ $type ] ?? [] ), static fn( $k ) => str_ends_with( (string) $k, '-unit' ), ARRAY_FILTER_USE_KEY ) );
 }
 
+/** Settings to which Oxygen puts "px" itself, whatever unit is stored. */
+const COWBOY_MCP_OXYGEN_PX_ONLY = '/^(?:icon-size|icon-space-between-icons|button-size|space_around_image|image_min_width|superbox_(?:primary|secondary)_slide_distance|menu_responsive_(?:icon_size|icon_margin|padding_(?:size|top|right|bottom|left))|(?:box|text)-shadow-(?:horizontal-offset|vertical-offset|blur|spread))$/';
+
+/** The unit a setting of an element gets at a breakpoint that has none of its own: that of the next larger one with a unit, or null. $key: "<name>-unit". */
+function cowboy_mcp_oxygen_unit_above( array $options, string $break, string $state, string $key ): ?string {
+    if ( '' === $break ) {
+        return null;
+    }
+    $unit = function_exists( 'oxy_get_closest_breakpoint_value' ) ? oxy_get_closest_breakpoint_value( $key, $break, $state, $options ) : ( $options[ $state ][ $key ] ?? null );
+    return is_string( $unit ) ? $unit : null;
+}
+
+/** The unit a bare number needs where "auto" or none would come from above. */
+function cowboy_mcp_oxygen_number_unit( string $default ): string {
+    return in_array( $default, [ 'auto', '', ' ' ], true ) ? 'px' : $default;
+}
+
 /**
  * Sizes the way Oxygen keeps them: "50%" is 50 with the setting <name>-unit at %. In the CSS it puts the two together, so a unit in the
  * value would be there twice. "auto" is a unit too, and calc(…) or another whole value goes with a blank, the editor's unit "none".
  *
- * @param array $old The settings that are there now, and $above those of the same state without a breakpoint: a number keeps their unit.
+ * @param array $old   The settings that are there now.
+ * @param array $above The units that come from a larger breakpoint: a number keeps them.
+ * @param bool  $small A breakpoint is changed.
  * @return array|string The settings, or why not.
  */
-function cowboy_mcp_oxygen_split_units( array $units, array $values, array $old, array $above ): array|string {
+function cowboy_mcp_oxygen_split_units( array $units, array $values, array $old, array $above, bool $small = false ): array|string {
     foreach ( $values as $name => $value ) {
         if ( is_array( $value ) ) {
-            $values[ $name ] = cowboy_mcp_oxygen_split_units( $units, $value, (array) ( $old[ $name ] ?? [] ), [] );
+            $values[ $name ] = cowboy_mcp_oxygen_split_units( $units, $value, (array) ( $old[ $name ] ?? [] ), [], $small );
             if ( is_string( $values[ $name ] ) ) {
                 return $values[ $name ];
             }
             continue;
         }
         $key = "{$name}-unit";
-        if ( ! isset( $units[ $key ] ) || ! is_string( $value ) || '' === trim( $value ) || str_contains( $value, '[' ) ) {
+        if ( ! is_string( $value ) || '' === trim( $value ) || str_contains( $value, '[' ) ) {
             continue;
         }
         $value  = trim( $value );
         $number = '[+-]?(?:\d+\.?\d*|\.\d+)';
+        $fixed  = preg_match( COWBOY_MCP_OXYGEN_PX_ONLY, (string) $name ) || ( $small && 'icon-padding' === $name ) ? 'px' : ( 'sticky_header_fade_in_speed' === $name ? 's' : '' );
+        if ( '' !== $fixed ) {
+            if ( ! preg_match( "/^({$number})\s*(?:{$fixed})?$/i", $value, $m ) || ! in_array( $values[ $key ] ?? $fixed, [ $fixed, '' ], true ) ) {
+                return "'{$name}' is always in {$fixed} in Oxygen; send the number of {$fixed}, without another unit";
+            }
+            $values[ $name ] = $m[1];
+            continue;
+        }
+        if ( ! isset( $units[ $key ] ) ) {
+            continue;
+        }
         if ( preg_match( "/^{$number}$/", $value ) ) {
             $has = $old[ $key ] ?? $above[ $key ] ?? $units[ $key ];
             if ( ! isset( $values[ $key ] ) && in_array( $has, [ 'auto', ' ' ], true ) ) {
-                $values[ $key ] = in_array( $units[ $key ], [ 'auto', '' ], true ) ? 'px' : $units[ $key ];
+                $values[ $key ] = cowboy_mcp_oxygen_number_unit( $units[ $key ] );
             }
             continue;
         }
@@ -1189,7 +1219,12 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
     $known  = cowboy_mcp_oxygen_known( $o );
     $now    = $old;
     $text   = static fn( $v ) => is_int( $v ) || is_float( $v ) ? (string) $v : ( is_bool( $v ) ? ( $v ? 'true' : 'false' ) : $v ); // The editor stores text.
-    $values = cowboy_mcp_oxygen_split_units( cowboy_mcp_oxygen_default_units( $type ), array_map( $text, $values ), $old, '' === $break ? [] : (array) ( $o[ $state ] ?? [] ) );
+    $units  = cowboy_mcp_oxygen_default_units( $type );
+    $above  = [];
+    foreach ( array_keys( array_intersect_key( $units, array_flip( array_map( static fn( $k ) => "{$k}-unit", array_keys( $values ) ) ) ) ) as $key ) {
+        $above[ $key ] = cowboy_mcp_oxygen_unit_above( $o, $break, $state, $key );
+    }
+    $values = cowboy_mcp_oxygen_split_units( $units, array_map( $text, $values ), $old, $above, '' !== $break );
     if ( is_string( $values ) ) {
         return $values;
     }
@@ -1203,6 +1238,9 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
                 return $why;
             }
             unset( $now[ $name ] );
+            if ( isset( $units[ "{$name}-unit" ] ) && ! isset( $values[ "{$name}-unit" ] ) ) {
+                unset( $now[ "{$name}-unit" ] ); // "auto" is stored there.
+            }
             continue;
         }
         $why = cowboy_mcp_oxygen_unsafe( $value, $old[ $name ] ?? null, $allow, $known, (string) $name, $nested );
@@ -1214,10 +1252,22 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
         }
         $now[ $name ] = $value;
     }
+    $before = $o;
     if ( '' === $break ) {
         $o[ $state ] = $now;
     } else {
         $o['media'][ $break ][ $state ] = $now;
+    }
+    // A smaller breakpoint with a bare number takes its unit from here. From "auto" or none it would get a size that is not one, so it keeps what it had.
+    foreach ( array_keys( (array) ( $o['media'] ?? [] ) ) as $small ) {
+        $there = $o['media'][ $small ][ $state ] ?? null;
+        foreach ( is_array( $there ) ? array_intersect_key( $units, $now + $old ) : [] as $key => $default ) {
+            $was = cowboy_mcp_oxygen_unit_above( $before, (string) $small, $state, $key ) ?? $default;
+            if ( isset( $there[ $key ] ) || ! is_numeric( $there[ substr( $key, 0, -5 ) ] ?? null ) || in_array( $was, [ 'auto', ' ' ], true ) || ! in_array( cowboy_mcp_oxygen_unit_above( $o, (string) $small, $state, $key ), [ 'auto', ' ' ], true ) ) {
+                continue;
+            }
+            $o['media'][ $small ][ $state ][ $key ] = cowboy_mcp_oxygen_number_unit( $was );
+        }
     }
     return null;
 }
