@@ -519,6 +519,9 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
     if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) || ( 'wp_cli' === $tool && ( Cowboy_MCP_Security::power_mode_enabled() || Cowboy_MCP_Checkpoint::command_is_read_only( $command ) || preg_match( '/^\s*(?:wp\s+)?db\s+query\s/', $command ) ) ) ) {
         return null; // Without Power mode a "db query" only reads.
     }
+    if ( '' !== $command ) { // Taking such a text out is fine here too.
+        $args['command'] = (string) preg_replace( '/^(\s*(?:wp\s+)?search-replace\s+)(?:"[^"\\\\]*"|\'[^\'\\\\]*\')(?=\s+(?:""|\'\')(?:\s|$))/', '$1', $command );
+    }
     if ( 'wp_search_replace' === $tool ) {
         unset( $args['search'] ); // Looking for such a text, to take it out, is fine.
     } elseif ( 'wp_upload_media' === $tool ) {
@@ -541,6 +544,7 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
         return null;
     }
     $advice = COWBOY_MCP_OXYGEN_ADDS_SETTINGS === $why ? 'Leave out the backslash, or the double quote that stands before a comma, a colon or a bracket.' : 'Leave that part out, or write it without square brackets.';
+    $advice = str_contains( $why, 'an encoded Oxygen tag: +' ) ? "Put a space behind the '+'." : $advice;
     $advice = 'wp_search_replace' === $tool ? "Use another 'replace'." : $advice;
     $post    = (int) ( is_scalar( $args['post_id'] ?? null ) ? $args['post_id'] : 0 );
     $advice .= $post > 0 && metadata_exists( 'post', $post, '_ct_builder_json' ) ? ' This post has an Oxygen layout: what that shows is changed with wp_oxygen_update_layout.' : '';
@@ -1312,6 +1316,11 @@ function cowboy_mcp_oxygen_is_nested( array $index, int $parent ): bool {
     return false;
 }
 
+/** A change or a child without the names that hold null: some clients send all they know. Inside 'settings' a null takes a setting away. */
+function cowboy_mcp_oxygen_sent( array $change ): array {
+    return array_filter( $change, static fn( $v ) => null !== $v );
+}
+
 /** Why a change or a child has a name that is not known, or null. Left alone, such a name would be dropped without a word. */
 function cowboy_mcp_oxygen_names_problem( array $change, string $what ): ?string {
     $content = [ 'text', 'settings', 'classes', 'state', 'breakpoint' ];
@@ -1366,7 +1375,8 @@ function cowboy_mcp_oxygen_add_element( array &$index, array $spec, int $parent,
         return COWBOY_MCP_OXYGEN_TEXT_AND_CHILDREN;
     }
     foreach ( (array) $children as $child ) {
-        $got = is_array( $child ) ? cowboy_mcp_oxygen_names_problem( $child, 'child' ) ?? cowboy_mcp_oxygen_add_element( $index, $child, $id, null, $post_id, $allow, $refs, $left, $nested ) : 'each child must be an object with a type';
+        $child = is_array( $child ) ? cowboy_mcp_oxygen_sent( $child ) : $child;
+        $got   = is_array( $child ) ? cowboy_mcp_oxygen_names_problem( $child, 'child' ) ?? cowboy_mcp_oxygen_add_element( $index, $child, $id, null, $post_id, $allow, $refs, $left, $nested ) : 'each child must be an object with a type';
         if ( is_string( $got ) ) {
             return $got;
         }
@@ -1412,6 +1422,7 @@ function cowboy_mcp_oxygen_layout_plan( array $args ): array|WP_Error {
         }
     };
     foreach ( $changes as $i => $c ) {
+        $c      = is_array( $c ) ? cowboy_mcp_oxygen_sent( $c ) : $c;
         $action = is_array( $c ) ? (string) ( $c['action'] ?? '' ) : '';
         if ( ! in_array( $action, [ 'update', 'add', 'move', 'remove' ], true ) ) {
             return $no( $i, "'action' must be update, add, move or remove" );
