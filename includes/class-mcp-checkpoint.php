@@ -991,7 +991,7 @@ class Cowboy_MCP_Checkpoint {
 	}
 
 	/** Namespaces of WP-CLI's own commands, whose next word is always a subcommand or one of the groups below, never a free argument. */
-	private const CLI_NAMESPACES = [
+	public const CLI_NAMESPACES = [
 		'ability', 'block', 'cache', 'cap', 'cli', 'comment', 'config', 'connectors', 'core', 'cron', 'db', 'embed', 'font', 'icon', 'language',
 		'maintenance-mode', 'menu', 'network', 'option', 'package', 'plugin', 'post', 'post-type', 'rewrite', 'role', 'sidebar', 'site',
 		'site-health', 'super-admin', 'taxonomy', 'term', 'theme', 'transient', 'user', 'widget',

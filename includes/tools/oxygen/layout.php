@@ -599,7 +599,7 @@ function cowboy_mcp_oxygen_cli_problem( string $command ): ?string {
     $path  = strtolower( implode( ' ', array_slice( $words, 0, 2 ) ) );
     $third = strtolower( $words[2] ?? '' );
     if ( 'search-replace' === strtolower( $words[0] ?? '' ) ) {
-        return Cowboy_MCP_Checkpoint::command_is_dry_run( $t['flags'] ) ? null : 'what search-replace leaves in a text cannot be checked before it runs. Use wp_search_replace, or add --dry-run to only look.';
+        return Cowboy_MCP_Checkpoint::command_is_dry_run( $t['flags'] ) ? null : 'what search-replace leaves in a text cannot be checked before it runs. Use wp_search_replace, which changes post content only, or add --dry-run to only look.';
     }
     if ( 'post block' === $path && ! in_array( $third, [ 'render', 'parse', 'extract' ], true ) ) {
         return 'what this command leaves in the post cannot be checked before it runs. Use wp_edit_blocks.';
@@ -625,12 +625,17 @@ function cowboy_mcp_oxygen_cli_problem( string $command ): ?string {
     $file = 'it takes text from a file or an address, which cannot be checked here.';
     if ( 'post edit' === $path || ( 'post create' === $path && isset( $words[2] ) ) || ( 'post update' === $path && array_filter( array_slice( $words, 2 ), static fn( $w ) => ! is_numeric( $w ) ) )
         || ( 'block synced-pattern' === $path && count( $words ) > ( 'update' === $third ? 4 : 3 ) && 'delete' !== $third ) ) {
-        return "{$file} Send the text itself, or use wp_update_post.";
+        $tool = ( in_array( 'create', [ $words[1], $third ], true ) ? 'wp_create_' : 'wp_update_' ) . ( 'block synced-pattern' === $path ? 'pattern' : 'post' );
+        return "{$file} Send the text itself, or use {$tool}.";
     }
-    if ( in_array( $path, [ 'media import', 'media replace' ], true ) ) {
+    if ( 'media import' === $path ) {
         return "{$file} Use wp_upload_media.";
     }
-    if ( str_contains( $path, 'import' ) || str_starts_with( $third, 'import' ) || 'embed fetch' === $path ) {
+    if ( 'media replace' === $path ) {
+        return "{$file} wp_upload_media can only add it as a new file.";
+    }
+    // The third word names a command in a plugin only ("elementor library import-dir"). WP-CLI's own have a value there, such as the name of a menu.
+    if ( str_contains( $path, 'import' ) || ( str_starts_with( $third, 'import' ) && ! in_array( $words[0], Cowboy_MCP_Checkpoint::CLI_NAMESPACES, true ) ) || 'embed fetch' === $path ) {
         return $file;
     }
     foreach ( in_array( strtolower( $words[0] ?? '' ), [ 'plugin', 'theme', 'core', 'language' ], true ) ? [] : $t['tokens'] as $word ) { // Those four install code.
