@@ -499,18 +499,22 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 			'clicks'      => (int) ( $found['clicks'] ?? 0 ),
 			'impressions' => (int) ( $found['impressions'] ?? 0 ),
 			'ctr'         => round( (float) ( $found['ctr'] ?? 0 ), 4 ),
-			'position'    => round( (float) ( $found['position'] ?? 0 ), 1 ),
+			// By date, Google also lists the days without impressions, with position 0: not a place in the results.
+			'position'    => empty( $found['impressions'] ) ? null : round( (float) ( $found['position'] ?? 0 ), 1 ),
 		];
 	}
 	$scanned = count( $data );
 	$usable  = count( $rows );
+	// Rows that are all days without impressions are no data either.
+	$no_data = $scanned === $usable && ! array_filter( array_column( $rows, 'impressions' ) );
 	// Taken before the floor and the limit: how far Google's list got, when it is by date.
 	$reached = in_array( 'date', $a['dimensions'], true ) && $rows ? max( array_column( $rows, 'date' ) ) : null;
 	$rows    = array_values( array_filter( $rows, static fn( array $row ): bool => $row['impressions'] >= $a['min_impressions'] ) );
-	// Highest first, except position (1 is the top of the results) and date (oldest first). Ties keep Google's order.
+	// Highest first, except position (1 is the top of the results, none comes last) and date (oldest first).
+	// Ties keep Google's order.
 	$column    = $a['sort_by'];
 	$direction = in_array( $column, [ 'position', 'date' ], true ) ? 1 : -1;
-	usort( $rows, static fn( array $x, array $y ): int => $direction * ( $x[ $column ] <=> $y[ $column ] ) );
+	usort( $rows, static fn( array $x, array $y ): int => [ null === $x[ $column ], $direction * ( $x[ $column ] <=> $y[ $column ] ) ] <=> [ null === $y[ $column ], 0 ] );
 	$limited   = count( $rows ) > $a['limit'];
 	$truncated = $limited || $scanned >= COWBOY_MCP_SITEKIT_SEARCH_ROWS;
 	$rows      = array_slice( $rows, 0, $a['limit'] );
@@ -544,23 +548,23 @@ function cowboy_mcp_sitekit_search( array $a ): array|WP_Error {
 	if ( $scanned > $usable ) {
 		$notes[] = cowboy_mcp_sitekit_unread_note( 'Search Console', $scanned - $usable, $scanned );
 	}
-	if ( ! $rows && $usable ) {
-		$notes[] = "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$usable} rows Search Console returned.";
-	} elseif ( ! $rows && ! $scanned ) {
+	if ( $no_data ) {
 		$notes[] = 'No Search Console data for these dates and filters. Google keeps 16 months, and the last two or three days may be incomplete, so try a longer or more recent range.';
+	} elseif ( ! $rows && $usable ) {
+		$notes[] = "No row reached min_impressions ({$a['min_impressions']}). Lower it to see the {$usable} rows Search Console returned.";
 	}
 	if ( isset( $a['_url'] ) ) {
-		if ( ( ! $rows && ! $scanned ) || cowboy_mcp_sitekit_other_slash( $a ) ) {
+		if ( $no_data || cowboy_mcp_sitekit_other_slash( $a ) ) {
 			$notes[] = cowboy_mcp_sitekit_exact_note( 'Search Console matches the page address', $a );
 		}
 		// Site Kit lowercases the filter (Core/Util/Google_URL_Normalizer). Percent-escapes are decoded
 		// after that, so their capitals don't matter.
 		$address = wp_parse_url( $a['_url'], PHP_URL_PATH ) . '?' . wp_parse_url( $a['_url'], PHP_URL_QUERY );
 		if ( preg_match( '/[A-Z]/', (string) preg_replace( '/%[0-9A-Fa-f]{2}/', '', $address ) ) ) {
-			if ( $rows ) {
-				$notes[] = 'Site Kit looks pages up in lowercase, so these numbers are for the lowercase spelling of this address. If that is another page, leave out url/post_id and add "page" to dimensions.';
-			} elseif ( ! $scanned ) {
+			if ( $no_data ) {
 				$notes[] = 'Site Kit looks pages up in lowercase, so an address with capital letters can come back empty even when it has data. To find it, leave out url/post_id and add "page" to dimensions.';
+			} elseif ( $rows ) {
+				$notes[] = 'Site Kit looks pages up in lowercase, so these numbers are for the lowercase spelling of this address. If that is another page, leave out url/post_id and add "page" to dimensions.';
 			}
 		}
 	}
