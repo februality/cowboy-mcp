@@ -235,6 +235,9 @@ function cowboy_mcp_oxygen_last( string $text ): array {
     return [ '>' => $last( '>' ), ']' => $last( ']' ), '=' => $last( '=' ), 'closer' => $closer ];
 }
 
+/** Elements that WordPress can take out together with what is in them, or with all that follows: kses does since 7.2 where they are not allowed, and wp_strip_all_tags() always did with the first two. */
+const COWBOY_MCP_OXYGEN_TAKES_CONTENT = 'script|style|iframe|no(?:embed|frames|script)|plaintext|xmp|svg|math|template|textarea|title';
+
 /**
  * How much of the text at a "<" or "[" WordPress takes out as one tag, comment or shortcode: 0 when it stays, null when its functions
  * do not agree. Only plain ones, which all of them read alike, have a length.
@@ -244,7 +247,7 @@ function cowboy_mcp_oxygen_taken_out( string $text, int $at, array $last ): ?int
         if ( $last['>'] < $at ) {
             return 0; // Never closed: it stays, or takes all that follows with it.
         }
-        return preg_match( '/\G<(?:\/?(?!script|style)[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ? strlen( $m[0] ) : null;
+        return preg_match( '/\G<(?:\/?(?!' . COWBOY_MCP_OXYGEN_TAKES_CONTENT . ')[a-z][a-z0-9]*(?:\s+(?!data-fn)[a-z][a-z-]*(?:="[^"<>\\\\]*"|=\'[^\'"<>\\\\]*\'|=[\w#.:-]+)?)*\s*\/?|!--(?!\s*\/?wp:)[^<>"\'\\\\]*--)>/i', $text, $m, 0, $at ) ? strlen( $m[0] ) : null;
     }
     if ( $last[']'] < $at || preg_match( '/\G\[(?:$|\d+(?![\w<\[%&' . COWBOY_MCP_OXYGEN_DROPPED . '-])|[^\w\/<\[%\\\\\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i', $text, $m, 0, $at ) ) {
         return 0; // Not a shortcode.
@@ -413,7 +416,9 @@ function cowboy_mcp_oxygen_quote( string $part ): string {
  * too, so a missed one would run PHP on a plain page, without allow_unfiltered_html and without an Oxygen layout. Not covered: another
  * plugin that takes out something else, or whose shortcode prints an attribute (of WordPress's own only the caption does). The
  * complete fix would be a guard at run time that keeps Oxygen's shortcodes quiet outside Oxygen's own output.
- * wp_cli is covered only by what its command itself says, and not in Power mode: a text it takes from a file is not judged.
+ * wp_cli writes in a process of its own, where the texts it saves are not judged. So without Power mode its command is: each of its
+ * words, and a command whose words do not show what it stores is refused (cowboy_mcp_oxygen_cli_problem()). In Power mode it is not
+ * judged. Code is not either: a plugin or theme that is installed, or a file that is written, can store anything.
  *
  * @param string[] $known Dynamic data a person already put there, which may stay: cowboy_mcp_oxygen_known_data().
  */
@@ -485,7 +490,7 @@ const COWBOY_MCP_OXYGEN_SHOWN_ARGS = [
 /** A text as an agent sent it, and as WordPress's own cleaning functions leave it. */
 function cowboy_mcp_oxygen_cleaned( string $text ): array {
     $lines = preg_match( '/[\r\n\t]|  /', $text ); // Without them both text cleaners give the same.
-    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( $lines ? sanitize_textarea_field( $text ) : $text ), wp_unslash( wp_kses_post( $text ) ), wp_strip_all_tags( $text ) ] );
+    return array_unique( [ $text, wp_unslash( $text ), wp_unslash( sanitize_text_field( $text ) ), wp_unslash( $lines ? sanitize_textarea_field( $text ) : $text ), wp_unslash( wp_kses_post( $text ) ), wp_unslash( wp_kses( $text, 'data' ) ), wp_strip_all_tags( $text ) ] ); // 'data': the few tags that descriptions and comments may have.
 }
 
 /** The dynamic data tags in texts, as written. */
@@ -513,14 +518,65 @@ function cowboy_mcp_oxygen_known_in_posts( array $args ): array {
 /** Tools whose arguments the guard leaves alone: they have their own check, their steps are checked one by one, or they write code by design. */
 const COWBOY_MCP_OXYGEN_GUARD_SKIPS = [ 'wp_oxygen_update_layout', 'wp_oxygen_update_global_styles', 'wp_batch_execute', 'wp_write_file' ];
 
+/** The words of a WP-CLI command as it gets them, and what is in those that are JSON, for the guard to judge one by one. */
+function cowboy_mcp_oxygen_cli_texts( string $command ): array {
+    $texts = Cowboy_MCP_Security::cli_tokens( $command )['tokens'];
+    foreach ( $texts as $word ) {
+        $data = json_decode( (string) preg_replace( '/^--[^=]+=/', '', $word ), true );
+        if ( is_string( $data ) || is_array( $data ) ) {
+            $texts[] = print_r( $data, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- Names and values as they are.
+        }
+    }
+    return $texts;
+}
+
+/** Why a WP-CLI command that writes cannot be judged by its words: it puts texts together from what is stored, or reads them from a file or an address. Null when it can. */
+function cowboy_mcp_oxygen_cli_problem( string $command ): ?string {
+    $t     = Cowboy_MCP_Security::cli_tokens( $command );
+    $words = $t['positionals'];
+    $path  = strtolower( implode( ' ', array_slice( $words, 0, 2 ) ) );
+    $third = strtolower( $words[2] ?? '' );
+    if ( 'search-replace' === strtolower( $words[0] ?? '' ) ) {
+        return Cowboy_MCP_Checkpoint::command_is_dry_run( $t['flags'] ) ? null : 'what search-replace leaves in a text cannot be checked before it runs. Use wp_search_replace, or add --dry-run to only look.';
+    }
+    if ( 'post block' === $path && ! in_array( $third, [ 'render', 'parse', 'extract' ], true ) ) {
+        return 'what this command leaves in the post cannot be checked before it runs. Use wp_edit_blocks.';
+    }
+    $file = 'it takes text from a file or an address, which cannot be checked here.';
+    if ( 'post edit' === $path || ( 'post create' === $path && isset( $words[2] ) ) || ( 'post update' === $path && array_filter( array_slice( $words, 2 ), static fn( $w ) => ! is_numeric( $w ) ) )
+        || ( 'block synced-pattern' === $path && count( $words ) > ( 'update' === $third ? 4 : 3 ) && 'delete' !== $third ) ) {
+        return "{$file} Send the text itself, or use wp_update_post.";
+    }
+    if ( in_array( $path, [ 'media import', 'media replace' ], true ) ) {
+        return "{$file} Use wp_upload_media.";
+    }
+    if ( str_contains( $path, 'import' ) || str_starts_with( $third, 'import' ) || 'embed fetch' === $path ) {
+        return $file;
+    }
+    foreach ( in_array( strtolower( $words[0] ?? '' ), [ 'plugin', 'theme', 'core', 'language' ], true ) ? [] : $t['tokens'] as $word ) { // Those four install code.
+        $word = (string) preg_replace( '/^--[^=]+=/', '', $word );
+        if ( preg_match( '#^(?:(?!https?:)[a-z][a-z0-9.+-]*://|data:\S*,|/(?:dev|proc)/)#i', $word ) || ( strlen( $word ) < 2048 && ( @is_file( $word ) || @is_file( ABSPATH . $word ) ) ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Outside open_basedir it warns.
+            return 'it names a file, whose text cannot be checked here.';
+        }
+    }
+    return null;
+}
+
 /** Judge every text in the arguments of a tool that writes, whatever it writes to, before it does anything. */
 function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known = [] ): ?WP_Error {
-    $command = 'wp_cli' === $tool && is_string( $args['command'] ?? null ) ? $args['command'] : '';
-    if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) || ( 'wp_cli' === $tool && ( Cowboy_MCP_Security::power_mode_enabled() || Cowboy_MCP_Checkpoint::command_is_read_only( $command ) || preg_match( '/^\s*(?:wp\s+)?db\s+query\s/', $command ) ) ) ) {
-        return null; // Without Power mode a "db query" only reads.
+    if ( in_array( $tool, COWBOY_MCP_OXYGEN_GUARD_SKIPS, true ) || ( 'wp_cli' === $tool && Cowboy_MCP_Security::power_mode_enabled() ) ) {
+        return null;
     }
-    if ( '' !== $command ) { // Taking such a text out is fine here too.
-        $args['command'] = (string) preg_replace( '/^(\s*(?:wp\s+)?search-replace\s+)(?:"[^"\\\\]*"|\'[^\'\\\\]*\')(?=\s+(?:""|\'\')(?:\s|$))/', '$1', $command );
+    if ( 'wp_cli' === $tool && is_string( $args['command'] ?? null ) ) {
+        $words = Cowboy_MCP_Security::cli_tokens( $args['command'] )['positionals'];
+        if ( Cowboy_MCP_Checkpoint::command_is_read_only( $args['command'] ) || [ 'db', 'query' ] === array_slice( $words, 0, 2 ) ) {
+            return null; // Without Power mode a "db query" only reads.
+        }
+        $why = cowboy_mcp_oxygen_cli_problem( $args['command'] );
+        if ( null !== $why ) {
+            return new WP_Error( 'unsafe_oxygen_content', "The command was refused, because Oxygen Classic runs its elements from any text: {$why} Nothing was changed. An administrator can enable Power mode to allow it." );
+        }
+        $args['command'] = cowboy_mcp_oxygen_cli_texts( $args['command'] );
     }
     if ( 'wp_search_replace' === $tool ) {
         unset( $args['search'] ); // Looking for such a text, to take it out, is fine.

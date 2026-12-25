@@ -489,7 +489,7 @@ class Cowboy_MCP_Tools {
             $args = $checked;
         }
 
-        // Oxygen Classic runs its elements from any text a page shows, so no tool may write one there.
+        // Oxygen Classic runs its elements from any text a page shows, so no tool may write one there. The limits (Power mode, code) stand at cowboy_mcp_oxygen_content_guard().
         $oxygen_known = [];
         if ( function_exists( 'cowboy_mcp_oxygen_guard_args' ) && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
             $oxygen_known = cowboy_mcp_oxygen_known_in_posts( array_intersect_key( $args, (array) ( self::$tool_map[ $name ]['inputSchema']['properties'] ?? [] ) ) );
