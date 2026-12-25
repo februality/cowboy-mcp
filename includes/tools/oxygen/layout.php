@@ -574,6 +574,24 @@ function cowboy_mcp_oxygen_cli_texts( string $command ): array {
     return $texts;
 }
 
+/**
+ * Whether a text names the post meta that holds an Oxygen layout, also in a spelling that ends up as the same row: WordPress takes
+ * backslashes out of a key, and MySQL ignores case, accents and some characters, and takes others ("ü", a wide "c") for the plain letter.
+ */
+function cowboy_mcp_oxygen_names_layout( string $text ): bool {
+    $text = strtolower( (string) preg_replace( '/[\\\\\x00-\x1f\x7f]+/', '', cowboy_mcp_oxygen_decoded( $text ) ) );
+    if ( preg_match( '/ct_builder_(?:json|shortcodes)/', $text ) ) {
+        return true;
+    }
+    foreach ( preg_split( '/[^a-z0-9_\x80-\xff]+/', $text ) as $word ) { // Its plain letters in the right order, other characters between them, and all three underscores, wide ones too.
+        if ( preg_match( '/[\x80-\xff]/', $word ) && preg_match( '/^_?c?t?_?b?u?i?l?d?e?r?_?(?:j?s?o?n?|s?h?o?r?t?c?o?d?e?s?)$/', (string) preg_replace( '/[\x80-\xff]+/', '', $word ) )
+            && preg_match_all( '/_|\xef(?:\xbc\xbf|\xb8[\xb3\xb4]|\xb9[\x8d-\x8f])/', $word ) > 2 ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Why a WP-CLI command that writes cannot be judged by its words: it puts texts together from what is stored, or reads them from a file or an address. Null when it can. */
 function cowboy_mcp_oxygen_cli_problem( string $command ): ?string {
     $t     = Cowboy_MCP_Security::cli_tokens( $command );
@@ -585,6 +603,24 @@ function cowboy_mcp_oxygen_cli_problem( string $command ): ?string {
     }
     if ( 'post block' === $path && ! in_array( $third, [ 'render', 'parse', 'extract' ], true ) ) {
         return 'what this command leaves in the post cannot be checked before it runs. Use wp_edit_blocks.';
+    }
+    // A layout names its elements without brackets, so its key alone decides. Where WP-CLI has the key at a known place, only that counts; a command of a plugin may have it anywhere.
+    $keys = null;
+    if ( 'post meta' === $path ) {
+        $keys = 'pluck' === $third ? [] : [ $words[ 'patch' === $third ? 5 : 4 ] ?? '' ];
+    } elseif ( 'post create' === $path || 'post update' === $path ) {
+        $keys = [];
+        foreach ( preg_grep( '/^--meta_input=/', $t['flags'] ) as $flag ) {
+            $keys = array_merge( $keys, array_map( 'strval', array_keys( (array) json_decode( substr( $flag, 13 ), true ) ) ) );
+        }
+    }
+    foreach ( $keys ?? cowboy_mcp_oxygen_cli_texts( $command ) as $key ) {
+        if ( cowboy_mcp_oxygen_names_layout( $key ) ) {
+            return 'it may write an Oxygen layout, which can hold elements that run code. Use wp_oxygen_update_layout.';
+        }
+        if ( null !== $keys && preg_match( '/[^\x20-\x7e]/', $key ) ) {
+            return 'the database may take a meta key with special characters for another one, such as that of an Oxygen layout. Write the key in plain letters.';
+        }
     }
     $file = 'it takes text from a file or an address, which cannot be checked here.';
     if ( 'post edit' === $path || ( 'post create' === $path && isset( $words[2] ) ) || ( 'post update' === $path && array_filter( array_slice( $words, 2 ), static fn( $w ) => ! is_numeric( $w ) ) )
@@ -613,10 +649,11 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
     }
     if ( 'wp_cli' === $tool && is_string( $args['command'] ?? null ) ) {
         $words = Cowboy_MCP_Security::cli_tokens( $args['command'] )['positionals'];
-        if ( Cowboy_MCP_Checkpoint::command_is_read_only( $args['command'] ) || [ 'db', 'query' ] === array_slice( $words, 0, 2 ) ) {
+        $moved = preg_grep( '/^-(?:-|[a-z](?:=.*)?)$/is', $words ); // WP-CLI 3 drops these from the words of a command, WP-CLI 2 does not.
+        if ( ! $moved && ( Cowboy_MCP_Checkpoint::command_is_read_only( $args['command'] ) || [ 'db', 'query' ] === array_slice( $words, 0, 2 ) ) ) {
             return null; // Without Power mode a "db query" only reads.
         }
-        $why = cowboy_mcp_oxygen_cli_problem( $args['command'] );
+        $why = $moved ? 'WP-CLI versions read a word like "--" or "-a" in different ways. Leave it out.' : cowboy_mcp_oxygen_cli_problem( $args['command'] );
         if ( null !== $why ) {
             return new WP_Error( 'unsafe_oxygen_content', "The command was refused, because Oxygen Classic runs its elements from any text: {$why} Nothing was changed. An administrator can enable Power mode to allow it." );
         }
