@@ -2539,7 +2539,7 @@ class Cowboy_MCP_Rollback {
 				$rows[ $m->key ][] = $m->id;
 			}
 			foreach ( $meta as $m ) {
-				if ( ! isset( $m['key'] ) || isset( $noted[ $m['key'] ] ) ) {
+				if ( ! isset( $m['key'] ) || '_edit_lock' === $m['key'] || isset( $noted[ $m['key'] ] ) ) {
 					continue;
 				}
 				$row = empty( $rows[ $m['key'] ] ) ? 0 : array_shift( $rows[ $m['key'] ] );
@@ -2549,7 +2549,7 @@ class Cowboy_MCP_Rollback {
 					$obj->add_meta_data( $m['key'], $m['value'] ?? '' );
 				}
 			}
-			foreach ( array_diff_key( $rows, array_flip( self::LINK_META ) ) as $added ) {
+			foreach ( array_diff_key( $rows, array_flip( self::LINK_META ), [ '_edit_lock' => 1 ] ) as $added ) {
 				foreach ( $added as $row ) {
 					$obj->delete_meta_data_by_mid( $row );
 				}
@@ -3123,6 +3123,16 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 		}
+		if ( 'wc_object' === $type && isset( $live['data'] ) ) {
+			// Hashed with the edit lock an order had: the live one, or the one from before the change.
+			$old  = self::edit_lock_out( $live );
+			$lock = array_filter( (array) ( $row['before_state']['data']['meta_data'] ?? [] ), static fn( $m ) => '_edit_lock' === ( $m['key'] ?? '' ) );
+			$old['data']['meta_data'] = array_merge( $old['data']['meta_data'] ?? [], $lock );
+			usort( $old['data']['meta_data'], static fn( $x, $y ) => (int) ( $x['id'] ?? 0 ) <=> (int) ( $y['id'] ?? 0 ) );
+			if ( hash_equals( $hash, self::hash_as_is( $live ) ) || hash_equals( $hash, self::hash_as_is( $old ) ) ) {
+				return true;
+			}
+		}
 		foreach ( $states as $state ) {
 			if ( hash_equals( $hash, self::state_hash( $state ) ) || self::legacy_ping_hash_matches( $type, $state, $hash )
 				|| ( $draft_copy && hash_equals( $hash, self::draft_copy_hash( $state ) ) ) ) {
@@ -3243,7 +3253,7 @@ class Cowboy_MCP_Rollback {
 		// `_volatile`: captured and restored, but rewritten by third-party code on
 		// its own (e.g. TEC's shutdown re-sync) — never evidence of a later edit.
 		unset( $state['_volatile'] );
-		return self::hash_as_is( self::values_as_text( self::redirect_counters_out( $state ) ) );
+		return self::hash_as_is( self::values_as_text( self::redirect_counters_out( self::edit_lock_out( $state ) ) ) );
 	}
 
 	private static function hash_as_is( array $state ): string {
@@ -3279,6 +3289,17 @@ class Cowboy_MCP_Rollback {
 	private static function redirect_counters_out( array $state ): array {
 		if ( isset( $state['row'] ) && is_array( $state['row'] ) && array_key_exists( 'group_exists', $state ) ) {
 			unset( $state['row']['last_count'], $state['row']['last_access'] );
+		}
+		return $state;
+	}
+
+	/**
+	 * A WooCommerce object without the note of who has it open in wp-admin. For an order in WooCommerce's own tables that is
+	 * meta like any other, so looking at an order would count as a change. Orders in posts and products leave it out anyway.
+	 */
+	private static function edit_lock_out( array $state ): array {
+		if ( isset( $state['class'], $state['data']['meta_data'] ) && is_array( $state['data']['meta_data'] ) ) {
+			$state['data']['meta_data'] = array_values( array_filter( $state['data']['meta_data'], static fn( $m ) => '_edit_lock' !== ( $m['key'] ?? '' ) ) );
 		}
 		return $state;
 	}
@@ -3352,7 +3373,7 @@ class Cowboy_MCP_Rollback {
 	private static function verifiable( array $state ): array {
 		// reassigned_to records what a user delete did; a live user snapshot always has null.
 		unset( $state['_volatile'], $state['reassigned_to'] );
-		$state = self::values_as_text( self::redirect_counters_out( $state ) );
+		$state = self::values_as_text( self::redirect_counters_out( self::edit_lock_out( $state ) ) );
 		// WooCommerce stamps date_modified on every save, the undo's own included.
 		if ( isset( $state['class'], $state['data'] ) && is_array( $state['data'] ) ) {
 			unset( $state['data']['date_modified'] );
