@@ -988,6 +988,9 @@ class Cowboy_MCP_Security {
             if ( preg_match( '/^--(all-tables(-with-prefix)?|network)(=|$)/i', (string) $flag ) ) {
                 return 'the all-tables and network flags reach the options table.';
             }
+            if ( preg_match( '/^--(no-)?(old|new)(=|$)/i', (string) $flag ) ) {
+                return 'with --old or --new the other words mean something else. Write search-replace OLD NEW TABLE.';
+            }
         }
         if ( [] === $tables ) {
             return 'without a table list it rewrites every core table, options included. Name the tables.';
@@ -1111,6 +1114,9 @@ class Cowboy_MCP_Security {
                 return 'config list prints every wp-config constant, including the salts and DB_PASSWORD.';
             }
             if ( 'get' === $verb ) {
+                if ( ! isset( $positionals[2] ) ) {
+                    return 'config get without a name prints every wp-config constant. Write config get NAME.';
+                }
                 foreach ( $words as $w ) {
                     if ( preg_match( self::CLI_SECRET_CONSTANTS, $w ) ) {
                         return "config get {$w} would print a secret wp-config constant.";
@@ -1142,16 +1148,11 @@ class Cowboy_MCP_Security {
         if ( 'option' === $noun && 'list' === $verb ) {
             // `option list` prints option_value for every match (secrets of any plugin
             // included, under any name or --search pattern). Names only are fine.
-            $fields = null;
-            foreach ( $tokens as $tok ) {
-                if ( preg_match( '/^--fields?=(.*)$/i', (string) $tok, $m ) ) {
-                    $fields = strtolower( $m[1] );
-                }
-                if ( preg_match( '/^--format=(count|total_bytes)$/i', (string) $tok ) ) {
-                    $fields = 'option_name';
-                }
-            }
-            if ( null === $fields || preg_match( '/(^|,)\s*(option_)?value\s*(,|$)/', $fields ) ) {
+            // A flag may stand there twice, and which one counts differs: all of them must be harmless.
+            $shape  = array_unique( preg_grep( '/^--(?:no-)?(?:fields?|format|json)(?:=|$)/i', $tokens ) );
+            $fields = preg_grep( '/^--(?:no-)?fields?(?:=|$)/i', $shape );
+            $names  = $fields && preg_grep( '/^--fields?=(?!(?:.*,)?\s*(?:option_)?value\s*(?:,|$))\s*[a-z_]/is', $fields ) === $fields;
+            if ( ! $names && ! ( 1 === count( $shape ) && preg_grep( '/^--format=(?:count|total_bytes)$/i', $shape ) ) ) {
                 return 'option list prints every matching option value. List names with --field=option_name, then option get the ones you need.';
             }
             return null;
@@ -1214,7 +1215,9 @@ class Cowboy_MCP_Security {
      * AFTER the shell has removed the quotes: a token is a flag when it starts
      * with `--` and one more character that is not `=`, however it was quoted
      * (`'--require=x'` is the flag --require to WP-CLI). Everything else,
-     * including a lone `--`, `--=x` and single-dash tokens, is positional.
+     * including `--=x` and a word like `-1`, is positional. WP-CLI 3 also drops a
+     * lone `--` and reads `-a` and `-a=x` as flags, WP-CLI 2 does neither; they
+     * count as positional here, and wp_cli_gate() refuses them.
      *
      * @return array{tokens:string[],positionals:string[],flags:string[],unterminated:bool}
      */
@@ -1366,12 +1369,11 @@ class Cowboy_MCP_Security {
      * matching is bypassable) and matches every check against the resulting
      * positional token sequence instead of the raw string.
      *
-     * Check order mirrors the pre-fix handler, with two additions at the front
-     * that reject leading tokens WP-CLI itself would never resolve as a
-     * command (a leading @alias, or a leading `-`/`--`/anything starting with
-     * `-`) — both would otherwise just shift every positional-anchored check
-     * below by one slot — then dangerous global flags, the cowboy_mcp_
-     * option-write guard (never lifted by Power mode — the wp_cli-escape-hatch
+     * Check order mirrors the pre-fix handler, with additions at the front
+     * that reject what would shift every positional-anchored check below or
+     * rename what it looks for (an alias, a leading `-`, words that WP-CLI
+     * versions read differently, old command names) — then dangerous global
+     * flags, the cowboy_mcp_ option-write guard (never lifted by Power mode — the wp_cli-escape-hatch
      * equivalent of the wp_update_option write-denylist), the always-blocked
      * subcommand list, the db query|search SQL blocklist + secret-table check
      * (which fails closed on malformed/ambiguous argument shapes — see
@@ -1418,30 +1420,55 @@ class Cowboy_MCP_Security {
         //    check's anchor, including the bootstrap-invariant option guard).
         //    Only the FIRST positional is checked — an @ inside a later argument
         //    (an email address, etc.) is unaffected.
-        if ( isset( $positionals[0] ) && str_starts_with( $positionals[0], '@' ) ) {
+        //    WP-CLI 3 takes the same name as --alias=name, at any place.
+        if ( ( isset( $positionals[0] ) && str_starts_with( $positionals[0], '@' ) ) || preg_grep( '/^--alias(?:=|$)/i', $t['flags'] ) ) {
             return [
                 'blocked' => true,
                 'code'    => 'blocked',
-                'message' => 'WP-CLI aliases (@alias) are not allowed; this tool always targets the local install.',
+                'message' => 'WP-CLI aliases (@alias, --alias) are not allowed; this tool always targets the local install.',
             ];
         }
 
-        // 0b. Same category of problem, different token: WP-CLI cannot resolve a
-        //     leading `-`, `--`, or anything else starting with `-` as a command name
-        //     at all (verified live: `wp -- option get siteurl` => "'--' is not a
-        //     registered wp command"). Both this and the @alias check above exist
-        //     because a leading token WP-CLI would never resolve as a command only
-        //     ever shifts our positional anchors — it can't run anything legitimate,
-        //     so rejecting it loses nothing. A lone `--` and single-dash words are
-        //     positionals to WP-CLI (see cli_tokens()), so without this they would
-        //     shift the option guard / blocked-paths anchors by one slot (e.g.
-        //     `-- option update cowboy_mcp_settings x`). Unconditional — never lifted
-        //     by Power mode — for the same reason as the @alias check.
+        // 0b. Same category of problem: words that WP-CLI versions read differently.
+        //     WP-CLI 2 keeps a lone `--`, `-a` and `-a=x` (one letter) among the words of
+        //     a command; WP-CLI 3 drops the first and reads the other two as flags, so
+        //     every word behind them stands one place earlier than the checks below
+        //     think. Refused wherever they stand and however they were quoted, also in
+        //     Power mode. Text that merely contains `--` is one word with more in it and
+        //     passes.
+        $moved = preg_grep( '/^-(?:-|[a-z](?:=.*)?)$/is', $positionals );
+        if ( $moved ) {
+            return [
+                'blocked' => true,
+                'code'    => 'blocked',
+                'message' => "WP-CLI versions read the word '" . substr( (string) reset( $moved ), 0, 2 ) . "' differently. Leave it out.",
+            ];
+        }
+        //     Anything else with a leading `-` is no command name to any version, it
+        //     would only shift the checks below.
         if ( isset( $positionals[0] ) && str_starts_with( $positionals[0], '-' ) ) {
             return [
                 'blocked' => true,
                 'code'    => 'blocked',
                 'message' => "'{$positionals[0]}' is not a valid WP-CLI command and is blocked.",
+            ];
+        }
+
+        // 0c. Old names that WP-CLI replaces before it looks the command up (its
+        //     Runner::back_compat_conversions()). The checks below know the current
+        //     names only, so those have to be written, also in Power mode.
+        $first = strtolower( $positionals[0] ?? '' );
+        $now   = [ 'sql' => 'db', 'blog' => 'site' ][ $first ] ?? null;
+        if ( preg_match( '/(post|comment|user|network)-meta/', $first, $m ) ) {
+            $now = "{$m[1]} meta";
+        } elseif ( self::cli_positionals_start_with( $positionals, 'core config' ) ) {
+            $now = 'config create';
+        }
+        if ( null !== $now ) {
+            return [
+                'blocked' => true,
+                'code'    => 'blocked',
+                'message' => "This is an old WP-CLI command name. Write '{$now}' instead.",
             ];
         }
 
@@ -1533,15 +1560,9 @@ class Cowboy_MCP_Security {
                     }
                 }
                 if ( ! $hits_self && preg_grep( '/^--all(=.*)?$/i', $t['flags'] ) ) {
-                    $hits_self = true;
-                    foreach ( $t['flags'] as $flag ) {
-                        if ( preg_match( '/^--exclude=(.*)$/i', $flag, $m ) ) {
-                            $excluded = array_map( fn( $s ) => strtolower( trim( $s ) ), explode( ',', $m[1] ) );
-                            if ( in_array( 'cowboy-mcp', $excluded, true ) ) {
-                                $hits_self = false;
-                            }
-                        }
-                    }
+                    // WP-CLI compares the names as written and one of several flags wins, so each must name it exactly.
+                    $exclude   = preg_grep( '/^--(?:no-)?exclude(?:=|$)/i', $t['flags'] );
+                    $hits_self = ! $exclude || preg_grep( '/^--exclude=(?:.*,)?cowboy-mcp(?:,.*)?$/Ds', $exclude ) !== $exclude;
                 }
                 if ( $hits_self ) {
                     return [

@@ -649,11 +649,10 @@ function cowboy_mcp_oxygen_guard_args( string $tool, array $args, array $known =
     }
     if ( 'wp_cli' === $tool && is_string( $args['command'] ?? null ) ) {
         $words = Cowboy_MCP_Security::cli_tokens( $args['command'] )['positionals'];
-        $moved = preg_grep( '/^-(?:-|[a-z](?:=.*)?)$/is', $words ); // WP-CLI 3 drops these from the words of a command, WP-CLI 2 does not.
-        if ( ! $moved && ( Cowboy_MCP_Checkpoint::command_is_read_only( $args['command'] ) || [ 'db', 'query' ] === array_slice( $words, 0, 2 ) ) ) {
+        if ( Cowboy_MCP_Checkpoint::command_is_read_only( $args['command'] ) || [ 'db', 'query' ] === array_slice( $words, 0, 2 ) ) {
             return null; // Without Power mode a "db query" only reads.
         }
-        $why = $moved ? 'WP-CLI versions read a word like "--" or "-a" in different ways. Leave it out.' : cowboy_mcp_oxygen_cli_problem( $args['command'] );
+        $why = cowboy_mcp_oxygen_cli_problem( $args['command'] );
         if ( null !== $why ) {
             return new WP_Error( 'unsafe_oxygen_content', "The command was refused, because Oxygen Classic runs its elements from any text: {$why} Nothing was changed. An administrator can enable Power mode to allow it." );
         }
