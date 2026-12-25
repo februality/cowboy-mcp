@@ -1063,7 +1063,7 @@ class Cowboy_MCP_Security {
      * cowboy_mcp_ option-write guard below is the one that never lifts.
      */
     private const CLI_BLOCKED_PATHS = [
-        'db drop', 'db reset', 'db import', 'db export', 'db dump',
+        'db drop', 'db clean', 'db reset', 'db import', 'db export', 'db dump',
         'site empty', 'core download',
         'eval', 'eval-file',
         'config set', 'config create', 'config add', 'config update', 'config edit',
