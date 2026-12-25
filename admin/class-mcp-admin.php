@@ -629,8 +629,8 @@ class Cowboy_MCP_Admin {
                 add_settings_error( 'cowboy_mcp', 'undo_failed', esc_html( $result->get_error_message() ), 'error' );
             } else {
                 /* translators: 1: number of entries undone, 2: total number of entries in the batch */
-                $msg = sprintf( esc_html__( '%1$d of %2$d batch entries undone.', 'cowboy-mcp' ), (int) $result['undone_count'], count( $result['results'] ) );
-                add_settings_error( 'cowboy_mcp', 'undo_batch', $msg, $result['stopped_early'] ? 'warning' : 'success' );
+                $msg = sprintf( esc_html__( '%1$d of %2$d batch entries undone.', 'cowboy-mcp' ), (int) $result['undone_count'], count( $result['results'] ) + count( $result['not_undoable'] ?? [] ) );
+                add_settings_error( 'cowboy_mcp', 'undo_batch', $msg, $result['stopped_early'] || ! empty( $result['not_undoable'] ) ? 'warning' : 'success' );
                 if ( class_exists( 'Cowboy_MCP_Audit_Log' ) ) {
                     Cowboy_MCP_Audit_Log::log( 'admin_undo_batch', [ 'key_id' => 'admin', 'tool' => 'wp_undo_change', 'args' => [ 'batch_id' => $batch, 'force' => ! empty( $_POST['force'] ) ] ] );
                 }

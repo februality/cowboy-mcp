@@ -527,7 +527,7 @@ return [
                 'deleted'  => true,
                 'order_id' => $id,
                 'force'    => $force,
-            ];
+            ] + ( wc_get_order( $id ) ? [] : [ 'undoable' => false ] );
         },
 
         'wp_woo_create_refund' => function ( array $a ) {

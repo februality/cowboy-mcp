@@ -604,6 +604,17 @@ class Cowboy_MCP_Rollback {
 			}
 
 			$after = self::snapshot( $capture['type'], $capture['object_id'] );
+			if ( null === $after && 'delete' === $capture['action'] && null !== $capture['before'] && self::is_order( $capture['type'], $capture['object_id'] ) ) {
+				return self::insert_row( [
+					'tool'                => $capture['tool'],
+					'action'              => 'delete',
+					'object_type'         => $capture['type'],
+					'object_id'           => $capture['object_id'],
+					'object_label'        => $capture['object_label'],
+					'status'              => self::STATUS_NOT_UNDOABLE,
+					'not_undoable_reason' => self::order_deleted( $capture['before'] ),
+				] );
+			}
 			if ( $capture['object_label'] === null ) {
 				$capture['object_label'] = self::object_label( $capture['type'], $capture['object_id'], $after, [] );
 			}
@@ -2582,6 +2593,21 @@ class Cowboy_MCP_Rollback {
 
 	/* ── Undo engine ───────────────────────────────────────── */
 
+	/** Whether a journaled object is an order or a refund. */
+	private static function is_order( string $type, string $id ): bool {
+		return 'wc_object' === $type && str_starts_with( $id, 'order:' );
+	}
+
+	/** "order" or "refund", for messages. */
+	private static function order_or_refund( array $state ): string {
+		return is_a( (string) ( $state['class'] ?? '' ), 'WC_Order_Refund', true ) ? 'refund' : 'order';
+	}
+
+	/** Why the permanent deletion of an order can't be undone: the journal has no line items, and WooCommerce mails the customer about the "new" order. */
+	private static function order_deleted( array $state ): string {
+		return 'This ' . self::order_or_refund( $state ) . " was deleted permanently and can't be rebuilt: the change history does not hold its items. Only a database checkpoint from before the deletion has it.";
+	}
+
 	public static function undo( int $change_id, bool $force = false, string $actor = 'mcp' ): array|WP_Error {
 		$undo = static fn() => self::undo_row( $change_id, $force, $actor );
 		$row  = self::get_row( $change_id );
@@ -2648,11 +2674,10 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 
-		// An order that is gone: the journal has no line items, and WooCommerce mails the customer about the "new" order.
-		if ( 'wc_object' === $type && str_starts_with( $id, 'order:' ) && null !== $row['before_state'] && class_exists( 'WooCommerce' )
+		// An order that is gone, see order_deleted(), or that WooCommerce can't load (its storage was switched, for example).
+		if ( self::is_order( $type, $id ) && null !== $row['before_state'] && class_exists( 'WooCommerce' )
 			&& null === self::wc_get_object( 'order', (int) substr( $id, 6 ) ) ) {
-			$what = is_a( (string) ( $row['before_state']['class'] ?? '' ), 'WC_Order_Refund', true ) ? 'refund' : 'order';
-			return new WP_Error( 'not_undoable', "This {$what} was deleted permanently and can't be rebuilt: the change history does not hold its items. Restore a database checkpoint from before the deletion instead." );
+			return new WP_Error( 'not_undoable', 'This ' . self::order_or_refund( $row['before_state'] ) . " no longer exists or can't be loaded, and the change history can't rebuild it: it does not hold its items. If it was deleted, only a database checkpoint from before that has it." );
 		}
 
 		// ── Conflict check: has the object changed since this edit? ──
@@ -2719,6 +2744,10 @@ class Cowboy_MCP_Rollback {
 			// Redo would have to re-trash every file; call wp_delete_media again instead.
 			$redo_supported = false;
 			$redo_reason    = 'Re-deleting a restored attachment is not journaled; call wp_delete_media again.';
+		}
+		if ( null === $after_undo && null !== $pre_undo && self::is_order( $type, $id ) ) { // The undo of a creation.
+			$redo_supported = false;
+			$redo_reason    = self::order_deleted( $pre_undo );
 		}
 		if ( in_array( $type, [ 'plugin_files', 'theme_files' ], true ) && $pre_undo !== null ) {
 			// Redo would need the removed version's bytes, which are not re-zipped
@@ -2919,17 +2948,27 @@ class Cowboy_MCP_Rollback {
 		];
 	}
 
+	/** Undo the active entries of a batch. Steps that can't be undone are left out, and named in `not_undoable`. */
 	public static function undo_batch( string $batch_id, bool $force = false, string $actor = 'mcp' ): array|WP_Error {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$ids = $wpdb->get_col( $wpdb->prepare(
-			'SELECT id FROM %i WHERE batch_id = %s AND status = %s ORDER BY id DESC',
-			self::table(), $batch_id, self::STATUS_ACTIVE
-		) );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			'SELECT id, status, not_undoable_reason FROM %i WHERE batch_id = %s AND status IN ( %s, %s ) ORDER BY id DESC',
+			self::table(), $batch_id, self::STATUS_ACTIVE, self::STATUS_NOT_UNDOABLE
+		), ARRAY_A );
+		$ids  = [];
+		$left = [];
+		foreach ( (array) $rows as $row ) {
+			if ( self::STATUS_ACTIVE === $row['status'] ) {
+				$ids[] = (int) $row['id'];
+			} else {
+				$left[] = [ 'change_id' => (int) $row['id'], 'reason' => (string) $row['not_undoable_reason'] ];
+			}
+		}
 		if ( empty( $ids ) ) {
 			return new WP_Error( 'not_found', "No active journal entries for batch '{$batch_id}'." );
 		}
-		return self::undo_many( array_map( 'intval', $ids ), $force, $actor );
+		return self::undo_many( $ids, $force, $actor ) + ( $left ? [ 'not_undoable' => $left ] : [] );
 	}
 
 	/**
