@@ -303,7 +303,7 @@ return [
             'openWorldHint'   => false,
         ]),
 
-        Cowboy_MCP_Tools::tool( 'wp_woo_delete_order', '[WooCommerce] Delete or trash a WooCommerce order.', [
+        Cowboy_MCP_Tools::tool( 'wp_woo_delete_order', '[WooCommerce] Delete or trash a WooCommerce order. Either way this does not return its stock; setting it to cancelled first does.', [
             'order_id' => [ 'type' => 'integer', 'description' => 'Order ID', 'required' => true ],
             'force'    => [ 'type' => 'boolean', 'description' => "Permanently delete (skip trash). This can't be undone.", 'default' => false ],
         ], [
@@ -467,7 +467,7 @@ return [
                     $order = wc_get_order( $order->get_id() );
                 }
             } catch ( \Throwable $e ) {
-                return new WP_Error( 'order_incomplete', rtrim( $e->getMessage(), '. ' ) . ". Order #{$order->get_id()} was already created and is incomplete. Check it, or delete it with wp_woo_delete_order." );
+                return new WP_Error( 'order_incomplete', rtrim( $e->getMessage(), '. ' ) . ". Order #{$order->get_id()} was already created and is incomplete. Check it. To remove it, set it to cancelled with wp_woo_update_order (this returns any stock it took), then delete it." );
             }
 
             return [
