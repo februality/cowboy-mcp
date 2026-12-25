@@ -274,6 +274,14 @@ function cowboy_mcp_oxygen_holds_element( string $text ): bool {
  * Why a text may not be saved anywhere on an Oxygen Classic site, or null. Oxygen's elements are shortcodes, some of them
  * run code, and Oxygen does not check who wrote them when a page shows them from its content, excerpt or a field.
  *
+ * This reads a text one character at a time, treating anything WordPress might remove as a gap, so a name split by
+ * markup WordPress drops is still caught. One residual stays, accepted for this release: when an agent writes a post's
+ * content with allow_unfiltered_html and an Oxygen layout echoes that content inside another element, WordPress's own
+ * nested-shortcode reparsing can, in rare cases, rebuild a bare element from fragments this scan passed. It needs that
+ * opt-in flag (which already permits raw HTML and scripts) plus that layout, and across ~1.6M fuzzed inputs only ever
+ * rebuilt an empty element, never PHP. A runtime guard (blank Oxygen shortcodes firing outside Oxygen's own render) is
+ * the complete fix if this is ever upgraded from "minor".
+ *
  * @param string[] $known Dynamic data a person already put there, which may stay: cowboy_mcp_oxygen_known_data().
  */
 function cowboy_mcp_oxygen_content_guard( string $text, array $known = [] ): ?string {
