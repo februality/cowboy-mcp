@@ -573,7 +573,7 @@ class Cowboy_MCP_Checkpoint {
 		// Complete the ledger label now the keys are settled (so it no longer reads "not yet put back"
 		// and names any that failed). If this update does not run — the request died during the keys —
 		// the row still says the keys were open, which is the point.
-		if ( null !== $journal_id && $pending ) {
+		if ( null !== $journal_id && ( $pending || $keys_failed ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->update( $wpdb->prefix . 'cowboy_mcp_undo_journal', [ 'object_label' => Cowboy_MCP_Compat::cut_text( 'Database restore from checkpoint #' . $id . ' — ' . $summary, 255 ) ], [ 'id' => $journal_id ] );
 		}
