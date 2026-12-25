@@ -49,6 +49,7 @@ class Cowboy_MCP_Drafts {
         'wp_siteorigin_edit_layout'           => 'post_id',
         'wp_siteorigin_apply_prebuilt_layout' => 'post_id',
         'wp_elementor_update_page'            => 'post_id',
+        'wp_oxygen_update_layout'             => 'post_id',
     ];
 
     /** Read tools that take a target post: tool => argument. */
@@ -61,6 +62,7 @@ class Cowboy_MCP_Drafts {
         'wp_beaver_get_layout'         => 'post_id',
         'wp_siteorigin_get_layout'     => 'post_id',
         'wp_elementor_get_page_content' => 'post_id',
+        'wp_oxygen_get_layout'         => 'post_id',
     ];
 
     /** Post types a drafts credential may never create or edit. */
@@ -68,7 +70,7 @@ class Cowboy_MCP_Drafts {
         'product', 'product_variation', 'shop_order', 'shop_order_refund', 'shop_coupon',
         'nav_menu_item', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_navigation',
         'wp_block', 'attachment', 'revision', 'customize_changeset', 'oembed_cache',
-        'user_request', 'wp_font_family', 'wp_font_face',
+        'user_request', 'wp_font_family', 'wp_font_face', 'ct_template',
     ];
 
     /** Types that are fine while unpublished but unsafe to copy or edit when live. */

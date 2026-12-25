@@ -23,7 +23,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * ↩️ **Undo any change** - a per-change undo journal and one-click database checkpoints let you roll back a single edit or the entire site.
 * 🔄 **Updates plugins & themes safely** - backup and checkpoint first, then a home page check that restores the old version if it fails. One-command undo later.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
-* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
+* 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Oxygen Classic, Beaver Builder, SiteOrigin, Polylang, Site Kit, Wordfence and SEO support. No credits, no usage meter.
 * 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
 * 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code and MiniMax Code connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
@@ -55,7 +55,7 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 
 = Tool coverage =
 
-Up to 229 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
+Up to 234 tools. The core set is always on; integrations light up automatically when their plugin is active. Your agent sees two gateway tools (`cowboy_discover` and `cowboy_run`) and finds the rest on demand, so a big toolset never crowds its context.
 
 * **Content** - posts, pages and custom post types (5) · taxonomies (4) · comments (4) · media (4) · menus (6) · options (1) · revisions: list, diff and restore (3)
 * **Gutenberg MCP** - block tree read/edit with path addressing, block types, patterns, Site Editor templates and template parts, global styles, navigations (15; 8 on classic themes)
@@ -66,6 +66,7 @@ Up to 229 tools. The core set is always on; integrations light up automatically 
 * **Wordfence** - scans, blocks, firewall, live traffic, activity, settings (17)
 * **ACF MCP** - field groups, fields, values, repeaters (9)
 * **Elementor MCP** - templates, reading and editing page layouts, global styles, widgets (8)
+* **Oxygen Classic** - pages and templates made with Oxygen 4: read and edit layouts, global colors and fonts (5)
 * **Beaver Builder** - builder pages, layouts, modules, global settings (7)
 * **SiteOrigin Page Builder** - layouts, row and widget edits, prebuilt layouts, widgets, settings, Widgets Bundle activation (12)
 * **Events** - The Events Calendar events, venues, organizers (11) plus Events Calendar Pro recurrence and occurrences (2)
@@ -229,7 +230,7 @@ Yes. Every tool, every integration and every safety feature is in this free plug
 
 = Is it secure? Can the AI break my site? =
 
-It is built so a mistake can be reversed. Keys are hashed and shown once, requests are rate-limited, destructive actions need confirmation, changes can be previewed with a dry run, and every action is written to an audit log. Content, options, users, media deletions, menus, terms, comments, WooCommerce objects, SEO meta, revisions, events, Gutenberg and Site Editor edits, Elementor, Beaver Builder and SiteOrigin layouts, translations, redirects, search-replace runs and plugin or theme installs, updates and deletions are journaled and can be undone individually or as a batch - seven days by default - and database checkpoints roll every site table back to an earlier moment. Things with no inverse - a sent email, a cache flush, an arbitrary WP-CLI command, an outbound HTTP request - are recorded as not undoable rather than pretended otherwise; take a checkpoint first when you ask for those.
+It is built so a mistake can be reversed. Keys are hashed and shown once, requests are rate-limited, destructive actions need confirmation, changes can be previewed with a dry run, and every action is written to an audit log. Content, options, users, media deletions, menus, terms, comments, WooCommerce objects, SEO meta, revisions, events, Gutenberg and Site Editor edits, Elementor, Oxygen Classic, Beaver Builder and SiteOrigin layouts, translations, redirects, search-replace runs and plugin or theme installs, updates and deletions are journaled and can be undone individually or as a batch - seven days by default - and database checkpoints roll every site table back to an earlier moment. Things with no inverse - a sent email, a cache flush, an arbitrary WP-CLI command, an outbound HTTP request - are recorded as not undoable rather than pretended otherwise; take a checkpoint first when you ask for those.
 
 = Can I limit what an AI agent is allowed to do? =
 
@@ -341,6 +342,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * New: Google numbers. With Google's Site Kit plugin connected, your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
 * New: translations with Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
 * New: edit Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
+* New: edit pages and templates made with Oxygen Classic (Oxygen 4). Your agent can change texts, links, images and other settings, add, move or remove elements, and change the site's global colors and fonts, with undo. PHP code stays off limits.
 * New: Settings and Support links on the Plugins page.
 * Improved: undo now also brings back attributes, variations and stock in WooCommerce, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.

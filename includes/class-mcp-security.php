@@ -2015,4 +2015,40 @@ class Cowboy_MCP_Security {
         }
         return true;
     }
+
+    /**
+     * First unsafe fragment in any nested string, or null: a script/iframe/object/embed
+     * tag, an inline event handler (`<svg/onload=`, `<a onclick=`), or a javascript: URL
+     * in an attribute (entity- and whitespace-obfuscated forms included) or as the whole
+     * value of a link/url/href/src setting. Plain prose ("JavaScript: The Good Parts") passes.
+     */
+    public static function unsafe_markup( $value, string $key = '' ): ?string {
+        if ( is_string( $value ) ) {
+            if ( preg_match( '/<\s*(?:script|iframe|object|embed)\b|<[^>]*[\s\/"\']on[a-z]+\s*=/i', $value, $m ) ) {
+                return $m[0];
+            }
+            $flat = (string) preg_replace( '/[\x00-\x20]+/', '', html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+            if ( preg_match( '/(?:href|src|action|formaction|xlink:href)=["\']?javascript:/i', $flat ) ) {
+                return 'javascript:';
+            }
+            if ( preg_match( '/(?:link|url|href|src)$/i', $key ) && stripos( $flat, 'javascript:' ) === 0 ) {
+                return 'javascript:';
+            }
+            // The shared detector (self::script_capable_count()) reads
+            // entities the way a browser does; anything it flags is refused here too.
+            if ( self::script_capable_count( $value ) > 0 ) {
+                return 'script-capable markup';
+            }
+            return null;
+        }
+        if ( is_array( $value ) || is_object( $value ) ) {
+            foreach ( (array) $value as $k => $v ) {
+                $hit = self::unsafe_markup( $v, is_string( $k ) ? $k : $key );
+                if ( $hit !== null ) {
+                    return $hit;
+                }
+            }
+        }
+        return null;
+    }
 }

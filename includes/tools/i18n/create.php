@@ -23,6 +23,7 @@ const COWBOY_MCP_I18N_BUILDER_META = [
     'elementor'      => [ '_elementor_data', '_elementor_edit_mode', '_elementor_template_type', '_elementor_version', '_elementor_pro_version', '_elementor_page_settings' ],
     'beaver-builder' => [ '_fl_builder_enabled', '_fl_builder_data', '_fl_builder_data_settings', '_fl_builder_draft', '_fl_builder_draft_settings' ],
     'siteorigin'     => [ 'panels_data' ],
+    'oxygen'         => [ '_ct_builder_json', '_ct_builder_shortcodes', '_ct_page_settings', '_ct_other_template' ],
 ];
 
 /** Taxonomy => the tool that sets its terms on a post, and its argument. They all replace the whole list. */
@@ -39,6 +40,7 @@ const COWBOY_MCP_I18N_BUILDERS = [
     'elementor'      => [ 'Elementor', 'wp_elementor_update_page' ],
     'beaver-builder' => [ 'Beaver Builder', 'wp_beaver_update_layout' ],
     'siteorigin'     => [ 'SiteOrigin', 'wp_siteorigin_edit_layout' ],
+    'oxygen'         => [ 'Oxygen Classic', 'wp_oxygen_update_layout' ],
 ];
 
 /** Post meta of the source alone, besides what a draft copy leaves out: see cowboy_mcp_i18n_is_own_meta(). */
@@ -302,7 +304,10 @@ function cowboy_mcp_i18n_builder( int $id ): ?string {
     if ( get_post_meta( $id, '_fl_builder_enabled', true ) ) {
         return 'beaver-builder';
     }
-    return get_post_meta( $id, 'panels_data', true ) ? 'siteorigin' : null;
+    if ( get_post_meta( $id, 'panels_data', true ) ) {
+        return 'siteorigin';
+    }
+    return get_post_meta( $id, '_ct_builder_json', true ) ? 'oxygen' : null;
 }
 
 /**
