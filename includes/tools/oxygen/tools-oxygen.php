@@ -41,7 +41,7 @@ return [
                     'parent'     => [ 'type' => [ 'integer', 'string' ], 'description' => 'add, move: id or ref of the element to put it in; 0 is the page itself' ],
                     'position'   => [ 'type' => 'integer', 'description' => 'add, move: place among its siblings, from 0 (default: last)' ],
                     'text'       => [ 'type' => 'string', 'description' => 'New text (HTML). Keep each <span id="ct-placeholder-N"></span>: a nested element shows there. For a shortcode of another plugin add a ct_shortcode with the setting full_shortcode.' ],
-                    'settings'   => [ 'type' => 'object', 'description' => 'Setting => value, named as wp_oxygen_get_layout shows them; sizes without unit are px. Others stay; null removes one.' ],
+                    'settings'   => [ 'type' => 'object', 'description' => 'Setting => value, named as wp_oxygen_get_layout shows them; to see which ones a type takes, read an element of that type. A size can bring its unit (50%, 2em, auto, calc(…)), which Oxygen keeps as <name>-unit; a number alone keeps the unit that is set, px if none. Others stay; null removes one.' ],
                     'state'      => [ 'type' => 'string', 'description' => 'Settings are for this state: original (default), hover, active, focus, before, after' ],
                     'breakpoint' => [ 'type' => 'string', 'description' => 'Settings are for this breakpoint only, e.g. tablet, phone-landscape, phone-portrait' ],
                     'classes'    => [ 'type' => 'array', 'items' => [ 'type' => 'string' ], 'description' => 'All CSS classes of the element' ],

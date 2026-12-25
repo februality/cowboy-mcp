@@ -796,6 +796,60 @@ function cowboy_mcp_oxygen_text_problem( string $text, array $kids ): ?string {
     return $extra || count( $there ) !== count( $kids ) ? 'it names an element that is not nested in it: ct-placeholder-' . ( $extra ? reset( $extra ) : $there[0] ) : null;
 }
 
+/** The settings an element type has a unit for, as "<name>-unit" => the unit Oxygen takes when none is stored. */
+function cowboy_mcp_oxygen_default_units( string $type ): array {
+    static $all = null;
+    $all = $all ?? (array) apply_filters( 'ct_component_default_params', [] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Oxygen's own.
+    return array_map( static fn( $u ) => is_string( $u ) ? $u : '', array_filter( (array) ( $all[ $type ] ?? [] ), static fn( $k ) => str_ends_with( (string) $k, '-unit' ), ARRAY_FILTER_USE_KEY ) );
+}
+
+/**
+ * Sizes the way Oxygen keeps them: "50%" is 50 with the setting <name>-unit at %. In the CSS it puts the two together, so a unit in the
+ * value would be there twice. "auto" is a unit too, and calc(…) or another whole value goes with a blank, the editor's unit "none".
+ *
+ * @param array $old The settings that are there now, and $above those of the same state without a breakpoint: a number keeps their unit.
+ * @return array|string The settings, or why not.
+ */
+function cowboy_mcp_oxygen_split_units( array $units, array $values, array $old, array $above ): array|string {
+    foreach ( $values as $name => $value ) {
+        if ( is_array( $value ) ) {
+            $values[ $name ] = cowboy_mcp_oxygen_split_units( $units, $value, (array) ( $old[ $name ] ?? [] ), [] );
+            if ( is_string( $values[ $name ] ) ) {
+                return $values[ $name ];
+            }
+            continue;
+        }
+        $key = "{$name}-unit";
+        if ( ! isset( $units[ $key ] ) || ! is_string( $value ) || '' === trim( $value ) || str_contains( $value, '[' ) ) {
+            continue;
+        }
+        $value  = trim( $value );
+        $number = '[+-]?(?:\d+\.?\d*|\.\d+)';
+        if ( preg_match( "/^{$number}$/", $value ) ) {
+            $has = $old[ $key ] ?? $above[ $key ] ?? $units[ $key ];
+            if ( ! isset( $values[ $key ] ) && in_array( $has, [ 'auto', ' ' ], true ) ) {
+                $values[ $key ] = in_array( $units[ $key ], [ 'auto', '' ], true ) ? 'px' : $units[ $key ];
+            }
+            continue;
+        }
+        $time = in_array( $units[ $key ], [ 'seconds', 'minutes', 'hours', 'days' ], true ); // Read by a script, not by CSS.
+        if ( preg_match( "/^({$number})\s*(" . ( $time ? 'milliseconds|seconds|minutes|hours|days' : 'px|%|em|rem|vw|vh|fr|s|ms|deg' ) . ')$/i', $value, $m ) ) {
+            [ , $value, $unit ] = $m;
+            $unit = strtolower( $unit );
+        } elseif ( $time ) {
+            return "'{$name}' must be a number, with its unit in '{$key}'";
+        } else {
+            $unit = 'auto' === strtolower( $value ) ? 'auto' : ' ';
+        }
+        if ( isset( $values[ $key ] ) && $values[ $key ] !== $unit ) {
+            return "'{$name}' brings its own unit and '{$key}' names another; send the number alone, or leave '{$key}' out";
+        }
+        $values[ $name ] = $value;
+        $values[ $key ]  = $unit;
+    }
+    return $values;
+}
+
 /** Put $values into the settings an element has for a state and breakpoint. Returns why not, or null. */
 function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $change, bool $allow, bool $nested = false ): ?string {
     if ( ! is_array( $values ) || ( $values && cowboy_mcp_oxygen_is_list( $values ) ) ) {
@@ -818,9 +872,14 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
     if ( '' !== $break && $breaks && ! in_array( $break, $breaks, true ) ) {
         return "unknown breakpoint '" . sanitize_text_field( $break ) . "'; use one of " . implode( ', ', array_diff( $breaks, [ 'default' ] ) );
     }
-    $old   = (array) ( '' === $break ? ( $o[ $state ] ?? [] ) : ( $o['media'][ $break ][ $state ] ?? [] ) );
-    $known = cowboy_mcp_oxygen_known( $o );
-    $now = $old;
+    $old    = (array) ( '' === $break ? ( $o[ $state ] ?? [] ) : ( $o['media'][ $break ][ $state ] ?? [] ) );
+    $known  = cowboy_mcp_oxygen_known( $o );
+    $now    = $old;
+    $text   = static fn( $v ) => is_int( $v ) || is_float( $v ) ? (string) $v : ( is_bool( $v ) ? ( $v ? 'true' : 'false' ) : $v ); // The editor stores text.
+    $values = cowboy_mcp_oxygen_split_units( cowboy_mcp_oxygen_default_units( $type ), array_map( $text, $values ), $old, '' === $break ? [] : (array) ( $o[ $state ] ?? [] ) );
+    if ( is_string( $values ) ) {
+        return $values;
+    }
     foreach ( $values as $name => $value ) {
         if ( ! preg_match( '/^[A-Za-z0-9_-]{1,80}$/', (string) $name ) || in_array( $name, [ 'ct_id', 'ct_parent', 'selector' ], true ) ) {
             return "'" . sanitize_text_field( (string) $name ) . "' is not a setting";
@@ -833,8 +892,7 @@ function cowboy_mcp_oxygen_apply_settings( array &$node, mixed $values, array $c
             unset( $now[ $name ] );
             continue;
         }
-        $value = is_int( $value ) || is_float( $value ) ? (string) $value : ( is_bool( $value ) ? ( $value ? 'true' : 'false' ) : $value ); // The editor stores text.
-        $why   = cowboy_mcp_oxygen_unsafe( $value, $old[ $name ] ?? null, $allow, $known, (string) $name, $nested );
+        $why = cowboy_mcp_oxygen_unsafe( $value, $old[ $name ] ?? null, $allow, $known, (string) $name, $nested );
         if ( null === $why && ! $allow && 'src' === $name && 'ct_video' === $type && $value !== ( $old['src'] ?? null ) && ! preg_match( '#^https://(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com)/[\w?=&/.-]+$#', (string) $value ) ) {
             $why = "'src' of a video must be a YouTube or Vimeo address. Pass allow_unfiltered_html: true to embed another page.";
         }
