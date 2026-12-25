@@ -147,7 +147,7 @@ return [
             }
             update_option( $plan['option'], $plan['value'] );
             $left = cowboy_mcp_oxygen_rebuild_global_css( $plan['option'] );
-            return [ 'changed' => $plan['changed'] ] + ( $left ? [ 'note' => "{$left} page(s) still show the old colors. Regenerate the CSS cache in Oxygen > Settings > CSS Cache." ] : [] );
+            return [ 'changed' => $plan['changed'] ] + ( $left ? [ 'note' => "{$left} page(s) still show the old " . ( 'ct_global_settings' === $plan['option'] ? 'fonts' : 'colors' ) . ". Regenerate the CSS cache in Oxygen > Settings > CSS Cache." ] : [] );
         },
     ],
 ];

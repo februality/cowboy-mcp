@@ -1201,25 +1201,27 @@ function cowboy_mcp_oxygen_check_styles( array $args ): array|WP_Error {
     return is_wp_error( $plan ) ? $plan : $args;
 }
 
-/** Max pages whose CSS is rebuilt at once after a color change. */
+/** Max pages whose CSS is rebuilt at once after a change of global colors or fonts. */
 const COWBOY_MCP_OXYGEN_MAX_REBUILD = 100;
 
 /**
- * CSS after a change of global colors or fonts, also after its undo. Pages write the colors they use into
+ * CSS after a change of global colors or fonts, also after its undo. Pages write the colors and fonts they use into
  * their own CSS file, so those are rebuilt too. Returns how many pages are left for Oxygen's own button.
  */
 function cowboy_mcp_oxygen_rebuild_global_css( string $option ): int {
     global $wpdb, $oxygen_vsb_global_colors;
-    $left = 0;
-    if ( 'oxygen_vsb_global_colors' === $option ) {
+    $colors = 'oxygen_vsb_global_colors' === $option;
+    if ( $colors ) {
         $oxygen_vsb_global_colors = oxy_get_global_colors(); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Oxygen's own.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-        $ids  = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT m.post_id FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = '_ct_builder_json' AND p.post_type <> 'revision' AND p.post_status <> 'trash' AND m.meta_value LIKE %s", '%' . $wpdb->esc_like( 'color(' ) . '%' ) );
-        $left = max( 0, count( $ids ) - COWBOY_MCP_OXYGEN_MAX_REBUILD );
-        $stop = microtime( true ) + 20; // Well inside the time a web request gets, so the change is always recorded.
-        foreach ( array_slice( $ids, 0, COWBOY_MCP_OXYGEN_MAX_REBUILD ) as $id ) {
-            $left += microtime( true ) < $stop && cowboy_mcp_oxygen_rebuild_css( (int) $id ) ? 0 : 1;
-        }
+    }
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
+    $ids  = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT m.post_id FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = '_ct_builder_json' AND p.post_type <> 'revision' AND p.post_status <> 'trash' AND m.meta_value LIKE %s", '%' . $wpdb->esc_like( $colors ? 'color(' : '"global"' ) . '%' ) );
+    $left = max( 0, count( $ids ) - COWBOY_MCP_OXYGEN_MAX_REBUILD );
+    $stop = microtime( true ) + 20; // Well inside the time a web request gets, so the change is always recorded.
+    foreach ( array_slice( $ids, 0, COWBOY_MCP_OXYGEN_MAX_REBUILD ) as $id ) {
+        $left += microtime( true ) < $stop && cowboy_mcp_oxygen_rebuild_css( (int) $id ) ? 0 : 1;
+    }
+    if ( $colors || $left ) { // Fonts done do not mean that colors are.
         update_option( 'oxygen_global_colors_cache_update_required', $left > 0 ); // Oxygen's own notice asks to regenerate the rest.
     }
     oxygen_vsb_cache_universal_css();
