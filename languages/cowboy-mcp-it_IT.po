@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cowboy MCP 1.6.7\n"
 "Report-Msgid-Bugs-To: https://cowboymcp.com\n"
-"POT-Creation-Date: 2026-12-23 22:06-0800\n"
+"POT-Creation-Date: 2026-12-27 12:55-0800\n"
 "PO-Revision-Date: 2026-08-24 12:26-0700\n"
 "Last-Translator: februality\n"
 "Language-Team: Italian\n"
@@ -699,15 +699,16 @@ msgstr ""
 "Fai clic sul tuo nome in basso a sinistra, poi su <strong>Settings</strong> "
 "→ <strong>Connect Apps</strong>."
 
-#. translators: "Custom", "Add a custom connector", "Name" and "Server URL" are Grok's own labels.
+#. translators: "Add a custom connector" and "Server URL" are Grok's own labels.
 #: admin/class-mcp-admin-connections.php:684
 msgid ""
-"Choose <strong>Custom</strong>, click <strong>Add a custom connector</"
+"Scroll to the end of the list, click <strong>Add a custom connector</"
 "strong>, give it a name and paste the link as the <strong>Server URL</"
 "strong>."
 msgstr ""
-"Scegli <strong>Custom</strong>, fai clic su <strong>Add a custom connector</"
-"strong>, assegna un nome e incolla il link come <strong>Server URL</strong>."
+"Scorri fino alla fine dell’elenco, fai clic su <strong>Add a custom "
+"connector</strong>, assegna un nome e incolla il link come <strong>Server "
+"URL</strong>."
 
 #. translators: "Add MCP" is Grok's own button label.
 #: admin/class-mcp-admin-connections.php:686
@@ -2202,7 +2203,7 @@ msgstr "Accesso completo"
 msgid "Read-only"
 msgstr "Sola lettura"
 
-#: admin/class-mcp-admin-connections.php:2101 includes/class-mcp-oauth.php:2852
+#: admin/class-mcp-admin-connections.php:2101 includes/class-mcp-oauth.php:2857
 msgid "Access level"
 msgstr "Livello di accesso"
 
@@ -2467,7 +2468,7 @@ msgid " + settings"
 msgstr " + impostazioni"
 
 #. translators: %s: human-readable time difference, e.g. "2 hours"
-#: admin/class-mcp-admin-connections.php:2579 admin/class-mcp-admin.php:766
+#: admin/class-mcp-admin-connections.php:2579 admin/class-mcp-admin.php:772
 #, php-format
 msgid "%s ago"
 msgstr "%s fa"
@@ -2746,7 +2747,7 @@ msgstr "Registrazione delle richieste"
 msgid "The audit log in Logs is always on."
 msgstr "Il registro di audit in Registri è sempre attivo."
 
-#: admin/class-mcp-admin-settings.php:36 admin/class-mcp-admin.php:778
+#: admin/class-mcp-admin-settings.php:36 admin/class-mcp-admin.php:784
 msgid "Connections"
 msgstr "Connessioni"
 
@@ -3069,11 +3070,11 @@ msgid "Save Settings"
 msgstr "Salva le impostazioni"
 
 #: admin/class-mcp-admin.php:42 admin/class-mcp-admin.php:43
-#: admin/class-mcp-admin.php:789
+#: admin/class-mcp-admin.php:795
 msgid "Cowboy MCP"
 msgstr "Cowboy MCP"
 
-#: admin/class-mcp-admin.php:65 admin/class-mcp-admin.php:781
+#: admin/class-mcp-admin.php:65 admin/class-mcp-admin.php:787
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -3357,93 +3358,104 @@ msgstr ""
 "Database ripristinato dal checkpoint #%1$d — %2$d tabelle, %3$s righe "
 "controllate. Checkpoint di sicurezza precedente al ripristino: #%4$d."
 
-#: admin/class-mcp-admin.php:677
+#. translators: %s: comma-separated list of foreign keys (table.name) that could not be restored
+#: admin/class-mcp-admin.php:670
+#, php-format
+msgid ""
+"Some foreign keys could not be put back: %s. The data is restored, but those "
+"relationships are missing — check the tables involved."
+msgstr ""
+"Non è stato possibile ripristinare alcune chiavi esterne: %s. I dati sono "
+"stati ripristinati, ma quelle relazioni mancano — controlla le tabelle "
+"interessate."
+
+#: admin/class-mcp-admin.php:683
 msgid "Checkpoint deleted."
 msgstr "Checkpoint eliminato."
 
-#: admin/class-mcp-admin.php:779
+#: admin/class-mcp-admin.php:785
 msgid "Activity"
 msgstr "Attività"
 
-#: admin/class-mcp-admin.php:780
+#: admin/class-mcp-admin.php:786
 msgid "Logs"
 msgstr "Registri"
 
-#: admin/class-mcp-admin.php:782
+#: admin/class-mcp-admin.php:788
 msgid "About"
 msgstr "Informazioni"
 
-#: admin/class-mcp-admin.php:794
+#: admin/class-mcp-admin.php:800
 msgid "Cowboy MCP sections"
 msgstr "Sezioni di Cowboy MCP"
 
-#: admin/class-mcp-admin.php:839
+#: admin/class-mcp-admin.php:845
 msgid "Power mode is on. Open Power mode settings."
 msgstr "Power mode è attiva. Apri le impostazioni della Power mode."
 
-#: admin/class-mcp-admin.php:839
+#: admin/class-mcp-admin.php:845
 msgid "Power mode on"
 msgstr "Power mode attiva"
 
-#: admin/class-mcp-admin.php:841
+#: admin/class-mcp-admin.php:847
 msgid "Power mode is off. Open Power mode settings."
 msgstr "Power mode è disattivata. Apri le impostazioni della Power mode."
 
-#: admin/class-mcp-admin.php:841
+#: admin/class-mcp-admin.php:847
 msgid "Power mode off"
 msgstr "Power mode disattivata"
 
-#: admin/class-mcp-admin.php:844
+#: admin/class-mcp-admin.php:850
 msgid "Safe mode off"
 msgstr "Safe mode disattivata"
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:873
 msgid "Every request from AI apps is rejected."
 msgstr "Ogni richiesta delle app di IA viene rifiutata."
 
-#: admin/class-mcp-admin.php:867
+#: admin/class-mcp-admin.php:873
 msgid "MCP server is off."
 msgstr "Il server MCP è disattivato."
 
-#: admin/class-mcp-admin.php:868
+#: admin/class-mcp-admin.php:874
 msgid "Turn on in Settings"
 msgstr "Attiva nelle Impostazioni"
 
-#: admin/class-mcp-admin.php:896
+#: admin/class-mcp-admin.php:902
 msgid "Pagination"
 msgstr "Paginazione"
 
-#: admin/class-mcp-admin.php:897
+#: admin/class-mcp-admin.php:903
 msgid "Previous"
 msgstr "Precedente"
 
 #. translators: 1: current page number, 2: total number of pages
-#: admin/class-mcp-admin.php:900
+#: admin/class-mcp-admin.php:906
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Pagina %1$d di %2$d"
 
-#: admin/class-mcp-admin.php:902
+#: admin/class-mcp-admin.php:908
 msgid "Next"
 msgstr "Successivo"
 
-#: admin/class-mcp-admin.php:911
+#: admin/class-mcp-admin.php:917
 msgid "Project home, guides, and news."
 msgstr "Home del progetto, guide e novità."
 
-#: admin/class-mcp-admin.php:911
+#: admin/class-mcp-admin.php:917
 msgid "Website"
 msgstr "Sito web"
 
-#: admin/class-mcp-admin.php:912
+#: admin/class-mcp-admin.php:918
 msgid "GitHub"
 msgstr "GitHub"
 
-#: admin/class-mcp-admin.php:912
+#: admin/class-mcp-admin.php:918
 msgid "Source, issues & releases."
 msgstr "Codice sorgente, issue e release."
 
-#: admin/class-mcp-admin.php:913
+#: admin/class-mcp-admin.php:919
 msgid ""
 "Ask in the WordPress.org support forum. Paste your Connection Doctor report "
 "for a fast answer."
@@ -3451,11 +3463,11 @@ msgstr ""
 "Chiedi nel forum di supporto di WordPress.org. Incolla il report della "
 "Diagnostica della connessione per ottenere una risposta più rapida."
 
-#: admin/class-mcp-admin.php:913
+#: admin/class-mcp-admin.php:919
 msgid "Get help"
 msgstr "Ottieni aiuto"
 
-#: admin/class-mcp-admin.php:914
+#: admin/class-mcp-admin.php:920
 msgid ""
 "Enjoying Cowboy MCP? A review on WordPress.org helps other site owners find "
 "it."
@@ -3463,12 +3475,12 @@ msgstr ""
 "Ti piace Cowboy MCP? Una recensione su WordPress.org aiuta altri proprietari "
 "di siti a trovarlo."
 
-#: admin/class-mcp-admin.php:914 admin/class-mcp-feedback.php:192
+#: admin/class-mcp-admin.php:920 admin/class-mcp-feedback.php:192
 msgid "Leave a review"
 msgstr "Lascia una recensione"
 
 #. translators: %s: Model Context Protocol website URL.
-#: admin/class-mcp-admin.php:922
+#: admin/class-mcp-admin.php:928
 #, php-format
 msgid ""
 "<strong>Cowboy MCP</strong> turns this WordPress site into a <a href=\"%s\" "
@@ -3735,15 +3747,15 @@ msgstr "Per rimuovere questo accesso, apri questa pagina e fai clic su Revoca:"
 msgid "Cowboy Hub connected to %s"
 msgstr "Cowboy Hub connesso a %s"
 
-#: includes/class-mcp-oauth.php:1541
+#: includes/class-mcp-oauth.php:1546
 msgid "Unknown client"
 msgstr "Client sconosciuto"
 
-#: includes/class-mcp-oauth.php:2447
+#: includes/class-mcp-oauth.php:2452
 msgid "The OAuth connector is not enabled on this site."
 msgstr "Il connettore OAuth non è abilitato su questo sito."
 
-#: includes/class-mcp-oauth.php:2451 includes/class-mcp-oauth.php:2547
+#: includes/class-mcp-oauth.php:2456 includes/class-mcp-oauth.php:2552
 msgid ""
 "This connection request is for a different address than this site's MCP "
 "endpoint. Check the server URL in your AI app."
@@ -3751,7 +3763,7 @@ msgstr ""
 "Questa richiesta di connessione riguarda un indirizzo diverso dall’endpoint "
 "MCP di questo sito. Controlla l’URL del server nella tua app di IA."
 
-#: includes/class-mcp-oauth.php:2482
+#: includes/class-mcp-oauth.php:2487
 msgid ""
 "This site has no record of this app — it was revoked here, or the site's "
 "database was restored or copied from another site. To let it connect again: "
@@ -3765,16 +3777,16 @@ msgstr ""
 "WordPress e fai clic su «Attiva per 30 minuti» nell'avviso relativo a questa "
 "app, poi riconnettiti nell'app e approvala qui."
 
-#: includes/class-mcp-oauth.php:2502 includes/class-mcp-oauth.php:2527
+#: includes/class-mcp-oauth.php:2507 includes/class-mcp-oauth.php:2532
 msgid "Invalid redirect_uri for this client."
 msgstr "redirect_uri non valido per questo client."
 
-#: includes/class-mcp-oauth.php:2511
+#: includes/class-mcp-oauth.php:2516
 msgid "You must be an administrator to authorize this connection."
 msgstr ""
 "È necessario essere un amministratore per autorizzare questa connessione."
 
-#: includes/class-mcp-oauth.php:2543
+#: includes/class-mcp-oauth.php:2548
 msgid ""
 "This connection request is missing a required security parameter (PKCE "
 "S256). Start the connection again from your AI app."
@@ -3783,7 +3795,7 @@ msgstr ""
 "obbligatorio (PKCE S256). Avvia di nuovo la connessione dalla tua app di IA."
 
 #. translators: %s: host name the app asked to be sent back to
-#: includes/class-mcp-oauth.php:2556
+#: includes/class-mcp-oauth.php:2561
 #, php-format
 msgid ""
 "This connection would send you to %s, which is not an allowed destination on "
@@ -3795,12 +3807,12 @@ msgstr ""
 "aggiungere il suo host in Impostazioni > Cowboy MCP > Impostazioni > "
 "Connessioni."
 
-#: includes/class-mcp-oauth.php:2573
+#: includes/class-mcp-oauth.php:2578
 msgid "Security check failed. Please try again."
 msgstr "Controllo di sicurezza non riuscito. Riprovare."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2718
+#: includes/class-mcp-oauth.php:2723
 #, php-format
 msgid ""
 "This app identifies itself with a document hosted on %s, which is not a "
@@ -3813,7 +3825,7 @@ msgstr ""
 "Impostazioni > Connessioni."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2721
+#: includes/class-mcp-oauth.php:2726
 #, php-format
 msgid ""
 "This app's identity document on %s points to a private or unreachable "
@@ -3823,7 +3835,7 @@ msgstr ""
 "irraggiungibile, quindi non è stato scaricato."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2725
+#: includes/class-mcp-oauth.php:2730
 #, php-format
 msgid ""
 "This site could not download the app's identity document from %s. Check that "
@@ -3835,7 +3847,7 @@ msgstr ""
 "riavvia la connessione dalla tua app di IA."
 
 #. translators: %s: host name
-#: includes/class-mcp-oauth.php:2728
+#: includes/class-mcp-oauth.php:2733
 #, php-format
 msgid ""
 "The app's identity document on %s is invalid, so this connection was "
@@ -3846,38 +3858,38 @@ msgstr ""
 "è stata rifiutata. Riavvia la connessione dalla tua app di IA; se continua a "
 "fallire, il fornitore dell’app deve correggere il documento."
 
-#: includes/class-mcp-oauth.php:2736
+#: includes/class-mcp-oauth.php:2741
 msgid "Connection error"
 msgstr "Errore di connessione"
 
-#: includes/class-mcp-oauth.php:2743
+#: includes/class-mcp-oauth.php:2748
 msgid "An application"
 msgstr "Un'applicazione"
 
-#: includes/class-mcp-oauth.php:2782
+#: includes/class-mcp-oauth.php:2787
 msgid "Authorize connection"
 msgstr "Autorizza connessione"
 
 #. translators: %s: workspace name, chosen by the workspace
-#: includes/class-mcp-oauth.php:2794
+#: includes/class-mcp-oauth.php:2799
 #, php-format
 msgid "Connect to the Cowboy Hub workspace %s"
 msgstr "Connetti all'area di lavoro di Cowboy Hub %s"
 
 #. translators: %s: application/client name
-#: includes/class-mcp-oauth.php:2797
+#: includes/class-mcp-oauth.php:2802
 #, php-format
 msgid "%s wants to connect"
 msgstr "%s vuole connettersi"
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2803
+#: includes/class-mcp-oauth.php:2808
 #, php-format
 msgid "It will act on %s as you, within the access you choose below."
 msgstr "Agirà su %s a tuo nome, entro l'accesso che scegli qui sotto."
 
 #. translators: %s: site name
-#: includes/class-mcp-oauth.php:2806
+#: includes/class-mcp-oauth.php:2811
 #, php-format
 msgid ""
 "It will be able to read and manage %s through the MCP server, acting with "
@@ -3887,18 +3899,18 @@ msgstr ""
 "amministratore."
 
 #. translators: %s: WordPress username
-#: includes/class-mcp-oauth.php:2812
+#: includes/class-mcp-oauth.php:2817
 #, php-format
 msgid "Authorizing as %s"
 msgstr "Autorizzazione come %s"
 
 #. translators: %s: host name of the address the browser is sent to after approval, e.g. chatgpt.com
-#: includes/class-mcp-oauth.php:2817
+#: includes/class-mcp-oauth.php:2822
 #, php-format
 msgid "After you approve, you will be sent to %s"
 msgstr "Dopo l’approvazione verrai indirizzato a %s"
 
-#: includes/class-mcp-oauth.php:2820
+#: includes/class-mcp-oauth.php:2825
 msgid ""
 "This workspace chose its own name. Cowboy Hub has not checked it. Approve "
 "only if you started this from your own Hub account."
@@ -3907,7 +3919,7 @@ msgstr ""
 "Approva solo se hai avviato tu questa richiesta dal tuo account Hub."
 
 #. translators: %s: host name the identity document was fetched from, e.g. claude.ai
-#: includes/class-mcp-oauth.php:2824
+#: includes/class-mcp-oauth.php:2829
 #, php-format
 msgid ""
 "Identity published by %s. Approve only if you just started this connection "
@@ -3917,7 +3929,7 @@ msgstr ""
 "questa connessione."
 
 #. translators: %s: the app's sign-in host, e.g. oauth-redirect.googleusercontent.com
-#: includes/class-mcp-oauth.php:2829
+#: includes/class-mcp-oauth.php:2834
 #, php-format
 msgid ""
 "The app is named after its sign-in address (%s). Approve only if you just "
@@ -3926,7 +3938,7 @@ msgstr ""
 "L'app prende il nome dal suo indirizzo di accesso (%s). Approva solo se hai "
 "appena avviato tu stesso questa connessione."
 
-#: includes/class-mcp-oauth.php:2832
+#: includes/class-mcp-oauth.php:2837
 msgid ""
 "The app name above is supplied by the app and is not verified. Approve only "
 "if you just started this connection yourself."
@@ -3934,7 +3946,7 @@ msgstr ""
 "Il nome dell’app qui sopra è fornito dall’app stessa e non è verificato. "
 "Approva solo se hai appena avviato tu questa connessione."
 
-#: includes/class-mcp-oauth.php:2835
+#: includes/class-mcp-oauth.php:2840
 msgid ""
 "This site has no stored record of this connection. That is normal after a "
 "database restore or a staging sync. If you did not just start this from your "
@@ -3945,7 +3957,7 @@ msgstr ""
 "Se non hai appena avviato tu questa connessione dalla tua app di IA, scegli "
 "Nega."
 
-#: includes/class-mcp-oauth.php:2837
+#: includes/class-mcp-oauth.php:2842
 msgid ""
 "This site has no record of this app. Approving registers it here and sends "
 "you to the address above. That is expected after you revoked the app on this "
@@ -3959,38 +3971,38 @@ msgstr ""
 "Nega."
 
 #. translators: %d: number of tools allowed in the connection's current custom scope
-#: includes/class-mcp-oauth.php:2858
+#: includes/class-mcp-oauth.php:2863
 #, php-format
 msgid "Keep current custom scope (%d tools)"
 msgstr "Mantieni l'ambito personalizzato attuale (%d strumenti)"
 
-#: includes/class-mcp-oauth.php:2864
+#: includes/class-mcp-oauth.php:2869
 msgid "Full access — read and manage the site"
 msgstr "Accesso completo — leggi e gestisci il sito"
 
-#: includes/class-mcp-oauth.php:2867
+#: includes/class-mcp-oauth.php:2872
 msgid "Full access works like an admin login. It can install and run code."
 msgstr ""
 "L'accesso completo equivale a un accesso da amministratore. Può installare "
 "ed eseguire codice."
 
-#: includes/class-mcp-oauth.php:2871
+#: includes/class-mcp-oauth.php:2876
 msgid "Read-only — inspect the site, make no changes"
 msgstr "Sola lettura — ispeziona il sito senza apportare modifiche"
 
-#: includes/class-mcp-oauth.php:2876
+#: includes/class-mcp-oauth.php:2881
 msgid "Drafts only — write drafts and propose changes; you publish"
 msgstr "Solo bozze: scrive bozze e propone modifiche; pubblichi tu"
 
-#: includes/class-mcp-oauth.php:2882
+#: includes/class-mcp-oauth.php:2887
 msgid "Also allow"
 msgstr "Consenti anche"
 
-#: includes/class-mcp-oauth.php:2885
+#: includes/class-mcp-oauth.php:2890
 msgid "Manage this site's Cowboy MCP settings"
 msgstr "Gestisci le impostazioni di Cowboy MCP di questo sito"
 
-#: includes/class-mcp-oauth.php:2887
+#: includes/class-mcp-oauth.php:2892
 msgid ""
 "It may switch Safe mode, undo and the dry-run default, and lower its own "
 "access. This option cannot raise access or turn on Power mode. Read-only and "
@@ -4001,15 +4013,15 @@ msgstr ""
 "l'accesso né attivare la Power mode. Le connessioni in sola lettura e "
 "personalizzate possono solo rendere queste impostazioni più restrittive."
 
-#: includes/class-mcp-oauth.php:2891
+#: includes/class-mcp-oauth.php:2896
 msgid "Approve Power mode, which is already on"
 msgstr "Approva la Power mode, già attiva"
 
-#: includes/class-mcp-oauth.php:2891
+#: includes/class-mcp-oauth.php:2896
 msgid "Turn on Power mode"
 msgstr "Attiva la Power mode"
 
-#: includes/class-mcp-oauth.php:2893
+#: includes/class-mcp-oauth.php:2898
 msgid ""
 "Safety limits are already lifted for every connection on this site. This "
 "records your OK and changes nothing else."
@@ -4017,26 +4029,21 @@ msgstr ""
 "I limiti di sicurezza sono già rimossi per tutte le connessioni di questo "
 "sito. Questo registra il tuo consenso e non cambia nient'altro."
 
-#: includes/class-mcp-oauth.php:2893
+#: includes/class-mcp-oauth.php:2898
 msgid "This lifts safety limits for every connection on this site."
 msgstr ""
 "Questo rimuove i limiti di sicurezza per tutte le connessioni di questo sito."
 
-#: includes/class-mcp-oauth.php:2898
+#: includes/class-mcp-oauth.php:2903
 msgid "Deny"
 msgstr "Nega"
 
-#: includes/class-mcp-oauth.php:2899
+#: includes/class-mcp-oauth.php:2904
 msgid "Approve"
 msgstr "Approva"
 
 #. translators: %s: redirect URI
-#: includes/class-mcp-oauth.php:2904
+#: includes/class-mcp-oauth.php:2909
 #, php-format
 msgid "Redirects to: %s"
 msgstr "Reindirizza a: %s"
-
-#: admin/class-mcp-admin.php:670
-#, php-format
-msgid "Some foreign keys could not be put back: %s. The data is restored, but those relationships are missing — check the tables involved."
-msgstr "Non è stato possibile ripristinare alcune chiavi esterne: %s. I dati sono stati ripristinati, ma quelle relazioni mancano — controlla le tabelle interessate."

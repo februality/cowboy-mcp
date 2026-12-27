@@ -11,7 +11,7 @@ release; older entries are kept here.
 * New: Settings and Support links on the Plugins page.
 * Improved: undo now also brings back attributes, variations and stock in WooCommerce, the orders of a deleted customer, child pages and categories, menu locations, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
-* Improved: up-to-date connection steps, and the newest versions of MiniMax Code can sign in again.
+* Improved: up-to-date connection steps, and the newest versions of MiniMax Code and Hermes Agent can sign in again.
 * Improved: automatic checkpoints no longer push out the ones you made yourself.
 * Fix: refunding a WooCommerce order without an amount now refunds all that is left of it, not 0. An unknown order status, product or coupon is refused.
 * Fix: WooCommerce orders your agent creates as processing, on hold or completed now take their stock.

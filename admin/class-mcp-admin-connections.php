@@ -335,7 +335,7 @@ class Cowboy_MCP_Admin_Connections {
             // (openclaw 2026.10.4, 2026-10-16) or 127.0.0.1:<gateway-port>/oauth/mcp/callback with the Gateway running (2026.12.11, 2026-12-14).
             'openclaw'       => [ 'label' => 'OpenClaw',       'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'openclaw',    'local' => 'works' ],
             // Hermes Agent (Nous Research): `hermes mcp add <name> --url … --auth oauth` signs in at once. It identifies itself with a
-            // CIMD document on main (CIMD_DOCUMENT_HOSTS has nousresearch.github.io) and with DCR "Hermes Agent" on older builds, so
+            // CIMD document (hermesagent.com since v1.1.0, nousresearch.github.io before; both trusted) and with DCR "Hermes Agent" on older builds, so
             // no 'cimd' flag: the Copy still opens the window for the DCR case (verified 2026-10-16).
             'hermes'         => [ 'label' => 'Hermes Agent',   'group' => 'automation',  'type' => 'oauth-cli',  'watch' => 'hermes',      'local' => 'works' ],
         ];
@@ -676,12 +676,12 @@ class Cowboy_MCP_Admin_Connections {
             'grok' => [
                 'top'     => self::grok_blocked_note(),
                 'go'      => 'grok.com/connectors',
-                // Live 2026-12-14: the address no longer opens the list by itself; connectors live in Settings → Connect Apps
-                // (also the Connect apps button next to your name), filter Custom → "Add a custom connector" → form "Add MCP Server".
+                // Live 2026-12-27: the address opens Settings → Connect Apps (on 2026-12-14 it did not, so the way there stays);
+                // no Custom filter without a custom connector: "Add a custom connector" is the last thing in the list → form "Add MCP Server".
                 /* translators: "Settings" and "Connect Apps" are Grok's own menu names. */
                 'go_note' => wp_kses( __( 'Click your name at the bottom left, then <strong>Settings</strong> → <strong>Connect Apps</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
-                /* translators: "Custom", "Add a custom connector", "Name" and "Server URL" are Grok's own labels. */
-                'paste'   => wp_kses( __( 'Choose <strong>Custom</strong>, click <strong>Add a custom connector</strong>, give it a name and paste the link as the <strong>Server URL</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
+                /* translators: "Add a custom connector" and "Server URL" are Grok's own labels. */
+                'paste'   => wp_kses( __( 'Scroll to the end of the list, click <strong>Add a custom connector</strong>, give it a name and paste the link as the <strong>Server URL</strong>.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 /* translators: "Add MCP" is Grok's own button label. */
                 'connect' => wp_kses( __( 'Click <strong>Add MCP</strong> — Grok opens the sign-in in a popup.', 'cowboy-mcp' ), [ 'strong' => [] ] ),
                 'plan'  => esc_html__( 'Connectors are available on every Grok plan, the free plan included (verified 2026-10-12). On Business and Enterprise workspaces an admin provisions the connector first.', 'cowboy-mcp' ),

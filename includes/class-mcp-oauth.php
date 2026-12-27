@@ -582,11 +582,16 @@ class Cowboy_MCP_OAuth {
      * MiniMax Code sends the code.minimax.io address in newer versions (desktop app 3.1.29 and mcode
      * 0.9.2, both packages read 2026-12-23; the document says "MiniMax Code", `none`, loopback
      * redirect). Exact, because nothing else on that host needs to be trusted.
+     * Hermes Agent sends the hermesagent.com address since v1.1.0 (tools/mcp/auth/flows.py, 2026-12-23; the
+     * document says "Hermes Agent", `none`, the same loopback ports). Like before it registers only after an
+     * invalid_client token response, so a refused /authorize dead-ends. Older versions send the
+     * nousresearch.github.io address in CIMD_DOCUMENT_HOSTS.
      */
     const CIMD_DOCUMENT_URLS = [
         'https://vscode.dev/oauth/client-metadata.json',
         'https://insiders.vscode.dev/oauth/client-metadata.json',
         'https://code.minimax.io/minimax-code/oauth/mcp-client-code.json',
+        'https://hermesagent.com/oauth/client-metadata.json',
     ];
 
     /**
