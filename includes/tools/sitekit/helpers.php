@@ -581,6 +581,12 @@ function cowboy_mcp_sitekit_check_report( array $args ): array|WP_Error {
 	if ( is_wp_error( $args ) ) {
 		return $args;
 	}
+	$given             = $args['_url'] ?? '';
+	$plain             = cowboy_mcp_sitekit_without_campaign( $given );
+	$args['_campaign'] = $plain !== $given;
+	if ( $args['_campaign'] ) {
+		$args['_url'] = $plain;
+	}
 
 	$lists = [
 		'metrics'    => [ 'metric', COWBOY_MCP_SITEKIT_METRICS, 10 ],
@@ -615,9 +621,23 @@ function cowboy_mcp_sitekit_check_report( array $args ): array|WP_Error {
 }
 
 /**
+ * An address without the campaign parameters Google Analytics leaves out of page addresses, the query
+ * string included (support.google.com/analytics/answer/10917952): with them, nothing would match.
+ */
+function cowboy_mcp_sitekit_without_campaign( string $url ): string {
+	[ $page, $query ] = explode( '?', $url, 2 ) + [ 1 => '' ];
+	$campaign         = '/\Autm_(?:id|source|medium|campaign|term|content|source_platform|creative_format|marketing_tactic)(?:=|\z)/';
+	$kept             = preg_grep( $campaign, explode( '&', $query ), PREG_GREP_INVERT );
+	return implode( '&', $kept ) === $query ? $url : $page . ( $kept ? '?' . implode( '&', $kept ) : '' );
+}
+
+/**
  * The GA4 filter for one page. Cowboy builds it itself instead of passing Site Kit's `url`: that one takes
  * the site address off and matches the rest against pagePath, so in a subfolder install the folder is
  * missing, and an address with a query never matches.
+ *
+ * Analytics keeps an address in its readable form ("/тест/", not "/%D1%82…/"; seen live 2026-12-27). Where
+ * the two differ, both are asked for, because Google doesn't document what it decodes.
  *
  * @param string $url A page of this site, as cowboy_mcp_sitekit_check_page() returns it.
  */
@@ -634,8 +654,11 @@ function cowboy_mcp_sitekit_page_filter( string $url ): array {
 		$path .= '?' . $parts['query'];
 		$field = 'pagePathPlusQueryString';
 	}
-	// As a browser reports it: anything but printable ASCII percent-encoded.
-	return [ $field => (string) preg_replace_callback( '/[^\x21-\x7E]+/', static fn( array $m ): string => rawurlencode( $m[0] ), $path ) ];
+	// As a browser sends it: anything but printable ASCII percent-encoded.
+	$encoded  = (string) preg_replace_callback( '/[^\x21-\x7E]+/', static fn( array $m ): string => rawurlencode( $m[0] ), $path );
+	$readable = rawurldecode( $path );
+	$is_utf8  = 1 === preg_match( '//u', $readable );
+	return [ $field => $is_utf8 && $readable !== $encoded ? [ $readable, $encoded ] : $encoded ];
 }
 
 /** One report row keyed by dimension and metric names; null when it isn't a row of this report. */
@@ -779,8 +802,11 @@ function cowboy_mcp_sitekit_report_notes( array $a, array $result, int $found, i
 		if ( ! $found || $zeros || cowboy_mcp_sitekit_other_slash( $a, true ) ) {
 			$notes[] = cowboy_mcp_sitekit_exact_note( 'Google Analytics matches the page path', $a );
 		}
+		if ( ! empty( $a['_campaign'] ) ) {
+			$notes[] = 'Google Analytics leaves campaign parameters (utm_…) out of page addresses, so visits to the page from every source are counted. To see one campaign, add the dimensions sessionSource and sessionCampaignName.';
+		}
 		if ( null !== wp_parse_url( $a['_url'], PHP_URL_QUERY ) ) {
-			$notes[] = 'Only visits to exactly this address are counted: visits with extra parameters, such as utm_source or fbclid, are not.';
+			$notes[] = 'Only visits to exactly this address are counted: visits with extra parameters, such as fbclid, are not.';
 		}
 	}
 
