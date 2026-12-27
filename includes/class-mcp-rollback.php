@@ -3053,7 +3053,7 @@ class Cowboy_MCP_Rollback {
 		if ( $type === 'menu' && $row['action'] === 'delete' ) {
 			$note = 'Menu re-created with a NEW id: ' . self::$written_id . ' (the original term_id could not be preserved). Items and theme location assignments were restored; check any hard-coded menu ids.';
 		}
-		$order = self::is_order( $type, $id ) && 'refunded' === ( $pre_undo['data']['status'] ?? '' ) && 'refunded' !== ( $row['before_state']['data']['status'] ?? 'refunded' )
+		$order = self::is_order( $type, $id ) && 'refunded' === ( $pre_undo['data']['status'] ?? '' ) && ! in_array( $row['before_state']['data']['status'] ?? 'refunded', [ 'refunded', 'trash' ], true )
 			? wc_get_order( (int) substr( $id, 6 ) ) : null;
 		if ( $order instanceof WC_Order && $order->get_refunds() && (float) $order->get_remaining_refund_amount() <= 0 ) {
 			$note         = trim( $note . ' WooCommerce had recorded a refund for the whole order when it became "refunded". The undo leaves that refund in place: the owner deletes it on the page of the order in wp-admin.' );
