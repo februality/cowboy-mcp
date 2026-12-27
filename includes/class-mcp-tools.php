@@ -612,7 +612,7 @@ class Cowboy_MCP_Tools {
                 }
             }
 
-            if ( $unknown && is_array( $result ) && ! array_is_list( $result ) ) {
+            if ( $unknown && is_array( $result ) && array_values( $result ) !== $result ) { // Not a list.
                 $result['unknown_arguments'] = $unknown;
             }
 

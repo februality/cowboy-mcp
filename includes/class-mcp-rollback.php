@@ -2428,9 +2428,9 @@ class Cowboy_MCP_Rollback {
 	private static function with_dependents( string $type, string $id, ?array $state ): ?array {
 		global $wpdb;
 		if ( isset( $state['post']['post_type'] ) && 'post' === $type ) {
-			$types = is_post_type_hierarchical( $state['post']['post_type'] ) ? [ $state['post']['post_type'], 'attachment' ] : [ 'attachment', 'attachment' ];
+			$pages = is_post_type_hierarchical( $state['post']['post_type'] ) ? $state['post']['post_type'] : 'attachment';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-			$children = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type IN (%s, %s)', $wpdb->posts, (int) $id, ...$types ) );
+			$children = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type IN (%s, %s)', $wpdb->posts, (int) $id, $pages, 'attachment' ) );
 		} elseif ( isset( $state['tt'] ) && 'term' === $type ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$children = $wpdb->get_col( $wpdb->prepare( 'SELECT term_id FROM %i WHERE parent = %d AND taxonomy = %s', $wpdb->term_taxonomy, (int) $state['tt']['term_id'], $state['tt']['taxonomy'] ) );
