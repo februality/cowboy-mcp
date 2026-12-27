@@ -65,6 +65,25 @@ class Cowboy_MCP_Polylang {
 	}
 
 	/**
+	 * Run $fn with addresses made the way Polylang makes them for text in this language: "ueber-uns" for a German
+	 * "Über uns", which WordPress in another language turns into "uber-uns". Polylang does it in its own editor screens
+	 * and for core's REST routes. Without a language $fn just runs.
+	 */
+	public static function with_slugs_of( ?string $lang, callable $fn ): mixed {
+		$language = $lang && self::active() && class_exists( 'PLL_Filters_Sanitization' ) ? PLL()->model->get_language( $lang ) : null;
+		if ( ! $language ) {
+			return $fn();
+		}
+		$filter = new PLL_Filters_Sanitization( $language->locale ); // It adds these two filters itself, for the languages that need them.
+		try {
+			return $fn();
+		} finally {
+			remove_filter( 'sanitize_title', [ $filter, 'sanitize_title' ], 10 );
+			remove_filter( 'sanitize_user', [ $filter, 'sanitize_user' ], 10 );
+		}
+	}
+
+	/**
 	 * Run $fn so that nothing it writes is copied to other translations, and return its result.
 	 *
 	 * Takes the callbacks of Polylang's sync objects off every hook and puts them back afterwards, also when $fn

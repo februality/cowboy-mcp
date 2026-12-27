@@ -268,6 +268,10 @@ function cowboy_mcp_i18n_find_string( mixed $wanted, array $strings ): string|WP
         return ( ! isset( $wanted['name'] ) || $entry['name'] === (string) $wanted['name'] )
             && ( ! isset( $wanted['string'] ) || in_array( $lines( (string) $wanted['string'] ), [ $lines( $entry['string'] ), $lines( cowboy_mcp_i18n_shown( $entry['string'] ) ) ], true ) );
     } );
+    if ( ! $found && isset( $wanted['string'] ) ) { // WordPress stores the & of a site title as &amp;, and an agent writes either.
+        $plain = static fn( string $text ) => html_entity_decode( $lines( $text ), ENT_QUOTES );
+        $found = array_filter( $strings, static fn( array $entry ) => ( ! isset( $wanted['name'] ) || $entry['name'] === (string) $wanted['name'] ) && $plain( $entry['string'] ) === $plain( (string) $wanted['string'] ) );
+    }
     if ( ! $found ) {
         return new WP_Error( 'unknown_string', 'no such text is listed. Take name or string exactly as wp_i18n_list_strings gives them. Texts of themes and plugins, and values of settings that Cowboy MCP protects or keeps hidden, are translated in wp-admin under Languages > Translations.' );
     }

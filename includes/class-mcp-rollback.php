@@ -114,6 +114,9 @@ class Cowboy_MCP_Rollback {
 	/** @var array|null Current capture handle (between begin() and commit()/discard()). */
 	private static ?array $pending = null;
 
+	/** The id of the menu or WooCommerce object the last restore() wrote: one it made anew has another than before. */
+	private static int $written_id = 0;
+
 	/**
 	 * Capture registry: tool name → strategy config.
 	 * type: snapshot/restore family. action: create|update|delete|toggle.
@@ -435,6 +438,11 @@ class Cowboy_MCP_Rollback {
 					$before['reassigned_to'] = (int) $args['reassign_to'];
 				}
 				$siblings = self::sibling_states( $strategy['type'], $object_id, self::sibling_ids( $strategy['type'], $object_id ) );
+				if ( 'delete' === $strategy['action'] ) {
+					$before = self::with_dependents( $strategy['type'], $object_id, $before );
+				}
+			} elseif ( 'menu' === $strategy['type'] && ! empty( $args['locations'] ) ) {
+				$held = self::menu_locations();
 			}
 
 			$handle = [
@@ -444,6 +452,7 @@ class Cowboy_MCP_Rollback {
 				'object_id'    => $object_id ?? '',
 				'object_label' => self::object_label( $strategy['type'], $object_id, $before, $args ),
 				'before'       => $before,
+				'held'         => $held ?? [],
 				'siblings'     => $siblings,
 				'rows'         => [],
 				'reason'       => null,
@@ -633,7 +642,7 @@ class Cowboy_MCP_Rollback {
 				'object_type'  => $capture['type'],
 				'object_id'    => $capture['object_id'],
 				'object_label' => $capture['object_label'],
-				'before_state' => $capture['before'],
+				'before_state' => $capture['before'] ?? ( empty( $capture['held'] ) ? null : [ 'absent' => true, 'held' => $capture['held'] ] ),
 				'after_hash'   => self::state_hash( $after ),
 			] );
 		} catch ( \Throwable $e ) {
@@ -908,7 +917,7 @@ class Cowboy_MCP_Rollback {
 					] + array_filter( [ 'meta' => self::menu_item_meta( (int) $item->db_id ) ] ); // Only when there is any: other menus keep their hash.
 				}
 				$locations = [];
-				foreach ( get_nav_menu_locations() as $location => $held_by ) {
+				foreach ( self::menu_locations() as $location => $held_by ) {
 					if ( (int) $held_by === (int) $menu->term_id ) {
 						$locations[] = $location;
 					}
@@ -918,7 +927,10 @@ class Cowboy_MCP_Rollback {
 					'menu'      => [ 'name' => $menu->name, 'slug' => $menu->slug, 'description' => $menu->description ],
 					'locations' => $locations,
 					'items'     => $items,
-					'_volatile' => [ 'item_meta' => true ], // Rows of 1.7.11 and earlier don't know that meta: see menu_meta_unknown().
+					'_volatile' => [
+						'item_meta' => true, // Rows of 1.7.11 and earlier don't know that meta: see menu_meta_unknown().
+						'held'      => self::menu_locations(), // For give_back_locations().
+					],
 				];
 			}
 
@@ -1799,6 +1811,11 @@ class Cowboy_MCP_Rollback {
 			wp_set_object_terms( $live_id, $state['terms'][ $tax ] ?? [], $tax );
 		}
 		clean_post_cache( $live_id );
+		foreach ( $existed ? [] : ( $state['_volatile']['children'] ?? [] ) as $child ) { // Only those still where WordPress moved them to.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update( $wpdb->posts, [ 'post_parent' => $live_id ], [ 'ID' => (int) $child, 'post_parent' => (int) $state['post']['post_parent'] ] );
+			clean_post_cache( (int) $child );
+		}
 		self::forget_product_fields( $live_id );
 		// Meta and terms are restored either way: a re-created post has none yet.
 		return $written ? true : self::row_not_written( 'post', $post_id );
@@ -2072,10 +2089,19 @@ class Cowboy_MCP_Rollback {
 				self::add_stored_meta( 'term', $tid, $k, $v );
 			}
 		}
+		$only      = $exists ? [] : array_flip( $state['_volatile']['only'] ?? [] );
+		$stand_ins = $only ? self::stand_in_terms( $tax ) : [];
 		foreach ( $state['objects'] ?? [] as $object_id ) { // A translation's row has none.
-			wp_set_object_terms( (int) $object_id, [ $tid ], $tax, true );
+			$now     = isset( $only[ $object_id ] ) ? wp_get_object_terms( (int) $object_id, $tax, [ 'fields' => 'ids', 'lang' => '' ] ) : [];
+			$replace = is_array( $now ) && 1 === count( $now ) && in_array( (int) $now[0], $stand_ins, true );
+			wp_set_object_terms( (int) $object_id, [ $tid ], $tax, ! $replace );
 		}
-		clean_term_cache( $tid, $tax );
+		$children = $exists ? [] : ( $state['_volatile']['children'] ?? [] );
+		foreach ( $children as $child ) { // Only those still where WordPress moved them to.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update( $wpdb->term_taxonomy, [ 'parent' => $tid ], [ 'term_id' => (int) $child, 'taxonomy' => $tax, 'parent' => (int) $state['tt']['parent'] ] );
+		}
+		clean_term_cache( [ $tid, ...$children ], $tax );
 		return ( $written ?? true ) ? true : self::row_not_written( 'term', $tid );
 	}
 
@@ -2303,6 +2329,7 @@ class Cowboy_MCP_Rollback {
 		}
 
 		$kept = []; // What plugins store on the live items, for a state that does not know it.
+		self::$written_id = $target_id;
 		foreach ( wp_get_nav_menu_items( $target_id ) ?: [] as $existing ) {
 			if ( self::menu_meta_unknown( 'menu', $state ) ) {
 				$kept[ (int) $existing->db_id ] ??= self::menu_item_meta( (int) $existing->db_id );
@@ -2346,7 +2373,7 @@ class Cowboy_MCP_Rollback {
 			$pending = $deferred;
 		}
 
-		$locations = get_nav_menu_locations();
+		$locations = self::menu_locations();
 		foreach ( $locations as $location => $held_by ) {
 			if ( (int) $held_by === $target_id ) {
 				$locations[ $location ] = 0;
@@ -2358,6 +2385,93 @@ class Cowboy_MCP_Rollback {
 		set_theme_mod( 'nav_menu_locations', $locations );
 
 		return true;
+	}
+
+	/** Location => menu id as the theme stores it. In wp-admin, Polylang adds the menus of other languages to what WordPress reports. */
+	public static function menu_locations(): array {
+		$stored = get_theme_mods()['nav_menu_locations'] ?? null;
+		return is_array( $stored ) ? array_map( 'intval', $stored ) : [];
+	}
+
+	/**
+	 * After the undo of a menu: the theme locations the change had taken from other menus go back to them. One that was
+	 * given to yet another menu since stays there. Rows of 1.7.11 and earlier don't know who held them.
+	 *
+	 * @param ?array $live The menu just before the undo.
+	 * @return ?string What could not be given back.
+	 */
+	private static function give_back_locations( array $row, ?array $live ): ?string {
+		$held      = $row['held'] ?? $row['before_state']['_volatile']['held'] ?? [];
+		$locations = self::menu_locations();
+		$back      = $gone = [];
+		foreach ( array_diff( $live['locations'] ?? [], $row['before_state']['locations'] ?? [] ) as $location ) {
+			$menu = (int) ( $held[ $location ] ?? 0 );
+			if ( ! $menu || ! empty( $locations[ $location ] ) ) {
+				continue;
+			}
+			if ( wp_get_nav_menu_object( $menu ) ) {
+				$back[ $location ] = $menu;
+			} else {
+				$gone[] = $location;
+			}
+		}
+		if ( $back ) {
+			set_theme_mod( 'nav_menu_locations', $back + $locations );
+		}
+		return $gone ? 'The menu that was at theme location ' . implode( ', ', $gone ) . ' before the change no longer exists, so no menu is there now.' : null;
+	}
+
+	/**
+	 * What WordPress changes on other objects when this one is deleted for good, added to its state: it moves the
+	 * children up (and files attached to a post), and gives posts whose only term this was the default one.
+	 */
+	private static function with_dependents( string $type, string $id, ?array $state ): ?array {
+		global $wpdb;
+		if ( isset( $state['post']['post_type'] ) && 'post' === $type ) {
+			$types = is_post_type_hierarchical( $state['post']['post_type'] ) ? [ $state['post']['post_type'], 'attachment' ] : [ 'attachment', 'attachment' ];
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$children = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type IN (%s, %s)', $wpdb->posts, (int) $id, ...$types ) );
+		} elseif ( isset( $state['tt'] ) && 'term' === $type ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$children = $wpdb->get_col( $wpdb->prepare( 'SELECT term_id FROM %i WHERE parent = %d AND taxonomy = %s', $wpdb->term_taxonomy, (int) $state['tt']['term_id'], $state['tt']['taxonomy'] ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$only = $wpdb->get_col( $wpdb->prepare( 'SELECT r.object_id FROM %i r WHERE r.term_taxonomy_id = %d AND NOT EXISTS ( SELECT 1 FROM %i o JOIN %i t ON t.term_taxonomy_id = o.term_taxonomy_id WHERE o.object_id = r.object_id AND t.taxonomy = %s AND o.term_taxonomy_id <> r.term_taxonomy_id )', $wpdb->term_relationships, (int) $state['tt']['term_taxonomy_id'], $wpdb->term_relationships, $wpdb->term_taxonomy, $state['tt']['taxonomy'] ) );
+		}
+		if ( 'user' === $type && isset( $state['user'] ) && function_exists( 'wc_get_orders' ) ) {
+			$orders = wc_get_orders( [ 'customer_id' => (int) $id, 'limit' => -1, 'return' => 'ids' ] );
+			if ( $orders ) {
+				$state['_volatile']['orders'] = array_map( 'intval', $orders );
+			}
+		}
+		if ( 'wc_object' === $type && $state && str_starts_with( $id, 'product:' ) ) {
+			$state['_volatile']['lost'] = self::lost_with_product( (int) substr( $id, 8 ) );
+		}
+		if ( ! empty( $children ) ) {
+			$state['_volatile']['children'] = array_map( 'intval', $children );
+		}
+		if ( ! empty( $only ) ) {
+			$state['_volatile']['only'] = array_map( 'intval', $only );
+		}
+		return $state;
+	}
+
+	/** What goes with a product that is deleted for good, and no undo brings back: "3 variations and 2 reviews". */
+	public static function lost_with_product( int $id ): string {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$variations = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_parent = %d AND post_type = 'product_variation'", $wpdb->posts, $id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$reviews = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE comment_post_ID = %d', $wpdb->comments, $id ) );
+		return implode( ' and ', array_filter( [
+			$variations ? $variations . ( 1 === $variations ? ' variation' : ' variations' ) : '',
+			$reviews ? $reviews . ( 1 === $reviews ? ' review' : ' reviews' ) : '',
+		] ) );
+	}
+
+	/** The terms WordPress gives an object that would have none, in every language. */
+	private static function stand_in_terms( string $taxonomy ): array {
+		$default = (int) ( get_option( "default_{$taxonomy}" ) ?: get_option( "default_term_{$taxonomy}" ) );
+		return $default ? [ $default, ...array_values( Cowboy_MCP_Polylang::group( 'term', $default ) ) ] : [];
 	}
 
 	private static function restore_user( int $uid, ?array $state ): bool|WP_Error {
@@ -2403,6 +2517,7 @@ class Cowboy_MCP_Rollback {
 				}
 			}
 			clean_user_cache( $uid );
+			self::orders_back( $uid, $state );
 			return true;
 		}
 
@@ -2433,7 +2548,27 @@ class Cowboy_MCP_Rollback {
 			}
 		}
 		clean_user_cache( $uid );
+		self::orders_back( $uid, $state ); // On a multisite, a deletion only takes the user off this site.
 		return true;
+	}
+
+	/** WooCommerce makes the orders of a deleted user a guest's. Those that still are go back to the restored one. */
+	private static function orders_back( int $uid, array $state ): void {
+		$orders = function_exists( 'wc_get_order' ) ? ( $state['_volatile']['orders'] ?? [] ) : [];
+		foreach ( $orders as $order_id ) {
+			clean_post_cache( (int) $order_id );
+			$order = wc_get_order( (int) $order_id );
+			if ( $order instanceof WC_Order && ! $order->get_customer_id() ) {
+				$order->set_customer_id( $uid );
+				$order->save();
+			}
+		}
+		if ( $orders ) { // Saving an order can count as a visit of its customer.
+			delete_user_meta( $uid, 'wc_last_active' );
+			foreach ( (array) ( $state['meta']['wc_last_active'] ?? [] ) as $v ) {
+				self::add_stored_meta( 'user', $uid, 'wc_last_active', $v );
+			}
+		}
 	}
 
 	/**
@@ -2569,6 +2704,9 @@ class Cowboy_MCP_Rollback {
 		$oid = (int) $oid;
 		if ( $state === null ) {
 			$obj = self::wc_get_object( $kind, $oid );
+			if ( 'customer' === $kind ) { // WooCommerce deletes it with a function that only wp-admin has.
+				return self::restore_user( $oid, null );
+			}
 			if ( $obj && $obj->get_id() ) {
 				if ( $obj instanceof WC_Order ) {
 					self::order_gives_back( $obj );
@@ -2681,6 +2819,7 @@ class Cowboy_MCP_Rollback {
 				$obj->save_meta_data();
 			}
 		}
+		self::$written_id = $obj ? (int) $obj->get_id() : $oid;
 		return true;
 	}
 
@@ -2727,7 +2866,12 @@ class Cowboy_MCP_Rollback {
 		return $undo();
 	}
 
-	private static function undo_row( int $change_id, bool $force, string $actor ): array|WP_Error {
+	/** What undo() would refuse, or the change it would undo. Nothing is written. */
+	public static function undo_plan( int $change_id, bool $force = false, string $actor = 'mcp' ): array|WP_Error {
+		return self::undo_row( $change_id, $force, $actor, true );
+	}
+
+	private static function undo_row( int $change_id, bool $force, string $actor, bool $plan = false ): array|WP_Error {
 		global $wpdb;
 		$row = self::get_row( $change_id );
 		if ( $row === null ) {
@@ -2822,11 +2966,19 @@ class Cowboy_MCP_Rollback {
 			);
 		}
 
+		if ( $plan ) {
+			return [ 'change_id' => $change_id, 'tool' => $row['tool'], 'action' => $row['action'], 'object_type' => $type, 'object_id' => $id, 'object_label' => $label, 'timestamp' => $row['timestamp'] ];
+		}
+
 		// ── Apply the inverse ──
+		if ( null === $row['before_state'] ) { // It deletes: for the undo of the undo.
+			$pre_undo = self::with_dependents( $type, $id, $pre_undo );
+		}
 		$restored = self::restore( $type, $id, $row['before_state'] );
 		if ( is_wp_error( $restored ) ) {
 			return $restored;
 		}
+		$location_note = 'menu' === $type ? self::give_back_locations( $row, $pre_undo ) : null;
 
 		// ── Journal the undo itself (redo capability) ──
 		$redo_action = match ( $row['action'] ) {
@@ -2895,10 +3047,20 @@ class Cowboy_MCP_Rollback {
 				. ' during deletion was NOT re-reassigned; move it back explicitly if needed.';
 		}
 		if ( $type === 'wc_object' && null !== $row['before_state'] && null === $pre_undo ) { // Not from the trash: it keeps its id.
-			$note = 'WooCommerce object recreated with a NEW id (original id could not be preserved). Check references.';
+			$lost = $row['before_state']['_volatile']['lost'] ?? '';
+			$note = 'WooCommerce object recreated with a NEW id: ' . self::$written_id . ' (original id could not be preserved). Check references.' . ( $lost ? " Its {$lost} are lost: only a database checkpoint from before the deletion has them." : '' );
 		}
 		if ( $type === 'menu' && $row['action'] === 'delete' ) {
-			$note = 'Menu re-created with a NEW id (the original term_id could not be preserved). Items and theme location assignments were restored; check any hard-coded menu ids.';
+			$note = 'Menu re-created with a NEW id: ' . self::$written_id . ' (the original term_id could not be preserved). Items and theme location assignments were restored; check any hard-coded menu ids.';
+		}
+		$order = self::is_order( $type, $id ) && 'refunded' === ( $pre_undo['data']['status'] ?? '' ) && 'refunded' !== ( $row['before_state']['data']['status'] ?? 'refunded' )
+			? wc_get_order( (int) substr( $id, 6 ) ) : null;
+		if ( $order instanceof WC_Order && $order->get_refunds() && (float) $order->get_remaining_refund_amount() <= 0 ) {
+			$note         = trim( $note . ' WooCommerce had recorded a refund for the whole order when it became "refunded". The undo leaves that refund in place: the owner deletes it on the page of the order in wp-admin.' );
+			$verification = [ 'verified' => false, 'differences' => [ ...$verification['differences'], 'refunds' ] ];
+		}
+		if ( $location_note ) {
+			$note = trim( $note . ' ' . $location_note );
 		}
 		if ( self::menu_meta_unknown( $type, $row['before_state'] ) ) {
 			$note = trim( $note . ' This change was recorded by an older version of Cowboy MCP, which did not capture what plugins store on menu items (an icon or a visibility rule, for example). Items that were still in the menu, under the same id, kept such data as it was just before this undo. Items that were not are back without it: check them.' );
@@ -2932,6 +3094,9 @@ class Cowboy_MCP_Rollback {
 			if ( $verification['verified'] === false ) {
 				$response['differences'] = $verification['differences'];
 			}
+		}
+		if ( ! $redo_supported ) {
+			$response += [ 'redoable' => false, 'redo_note' => $redo_reason ];
 		}
 		if ( $marked === false || $marked === 0 ) {
 			$response['warning'] = 'Object restored, but the journal row could not be marked undone (possible concurrent undo).';
@@ -3659,6 +3824,10 @@ class Cowboy_MCP_Rollback {
 			return null;
 		}
 		$row['before_state'] = self::decode_blob( $row['before_state'] );
+		if ( ! empty( $row['before_state']['absent'] ) ) { // A new menu: there was none, but its locations had others.
+			$row['held']         = $row['before_state']['held'];
+			$row['before_state'] = null;
+		}
 		return $row;
 	}
 
@@ -3725,7 +3894,7 @@ class Cowboy_MCP_Rollback {
 
 		foreach ( $rows as &$row ) {
 			$state = self::decode_blob( $row['before_state'] );
-			$row['before_state'] = $state === null ? null : self::preview_state( $state, $row['object_type'], $row['object_id'] );
+			$row['before_state'] = $state === null || ! empty( $state['absent'] ) ? null : self::preview_state( $state, $row['object_type'], $row['object_id'] );
 			unset( $row['after_hash'] ); // internal detail, not useful to callers
 		}
 		unset( $row );

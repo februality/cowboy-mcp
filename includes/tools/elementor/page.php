@@ -102,8 +102,16 @@ function cowboy_mcp_elementor_page_plan( array $args ): array|WP_Error {
     }
     $updated ??= cowboy_mcp_elementor_count( $tree );
     $report = [ 'post_id' => $id, 'updated' => $updated, 'not_found' => [] ];
+    if ( ! isset( $args['updates'] ) ) {
+        [ $had, $has ] = [ cowboy_mcp_elementor_by_id( $current ), cowboy_mcp_elementor_by_id( $tree ) ];
+        $report       += [ 'added' => count( array_diff_key( $has, $had ) ), 'removed' => count( array_diff_key( $had, $has ) ) ];
+    }
     if ( $adjusted ) {
         $report['adjusted'] = $adjusted;
+    }
+    $unknown = cowboy_mcp_elementor_unknown_settings( $document, $current, $tree );
+    if ( $unknown ) {
+        $report += [ 'unknown_settings' => $unknown, 'note' => 'Elementor has no setting of the names in unknown_settings (element id, then name), so they change nothing on the page unless a plugin reads them. Check the spelling, and remove a wrong one with null.' ];
     }
     return compact( 'tree', 'stored', 'report' );
 }
@@ -296,6 +304,38 @@ function cowboy_mcp_elementor_kinds_error( \Elementor\Core\Base\Document $docume
         return $wrong;
     } );
     return $wrong ? new WP_Error( 'invalid_params', 'These settings need another kind of value, named in brackets: ' . cowboy_mcp_elementor_list( $wrong ) . '. Nothing was changed. Send each one whole, in the form wp_elementor_get_page_content shows it, or null to remove it.' ) : null;
+}
+
+/**
+ * New settings no control of the element has the name of: a typing error, most likely. Elementor stores them all the same.
+ *
+ * @return string[] "element id.setting"
+ */
+function cowboy_mcp_elementor_unknown_settings( \Elementor\Core\Base\Document $document, array $current, array $tree ): array {
+    $had     = cowboy_mcp_elementor_by_id( $current );
+    $changed = [];
+    foreach ( cowboy_mcp_elementor_by_id( $tree ) as $id => $same ) {
+        foreach ( $same as $el ) {
+            $new = array_diff_key( (array) ( $el['settings'] ?? [] ), (array) ( $had[ $id ][0]['settings'] ?? [] ) );
+            if ( $new ) {
+                $changed[] = [ $id, $el, array_map( 'strval', array_keys( $new ) ) ];
+            }
+        }
+    }
+    return ! $changed ? [] : cowboy_mcp_elementor_isolated( $document, static function () use ( $changed ): array {
+        $unknown = $controls = [];
+        foreach ( $changed as [ $id, $el, $names ] ) {
+            $type               = $el['widgetType'] ?? $el['elType'];
+            $controls[ $type ] ??= cowboy_mcp_elementor_controls( $el );
+            foreach ( $controls[ $type ] ? $names : [] as $name ) {
+                $base = preg_replace( '/_(widescreen|laptop|tablet_extra|tablet|mobile_extra|mobile)$/', '', $name ); // The same setting for a screen size.
+                if ( ! str_starts_with( $name, '__' ) && ! isset( $controls[ $type ][ $name ] ) && ! isset( $controls[ $type ][ $base ] ) ) {
+                    $unknown[] = "{$id}.{$name}";
+                }
+            }
+        }
+        return array_slice( $unknown, 0, 50 );
+    } );
 }
 
 /** The controls of an element's settings by name. None for an Elementor 4 element, whose values Elementor checks itself. */

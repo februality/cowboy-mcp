@@ -100,7 +100,7 @@ function cowboy_mcp_i18n_check_create( array $args ): array|WP_Error {
     if ( $error ) {
         return $error;
     }
-    return 'term' === $kind ? cowboy_mcp_i18n_check_term( $args ) : cowboy_mcp_i18n_check_post( $args );
+    return Cowboy_MCP_Polylang::with_slugs_of( $args['language'], static fn() => 'term' === $kind ? cowboy_mcp_i18n_check_term( $args ) : cowboy_mcp_i18n_check_post( $args ) );
 }
 
 /** An argument of the other kind would be ignored: refuse it. */
@@ -255,6 +255,12 @@ function cowboy_mcp_i18n_parent_error( WP_Post $source, string $lang ): ?WP_Erro
         ? 'The parent is in the trash: the owner restores it, or gives the page another parent, first.'
         : "Translate the parent first with this tool (source_id {$parent->ID}).";
     return new WP_Error( 'parent_not_translated', "Post {$source->ID} is under {$parent->post_type} {$parent->ID} \"{$parent->post_title}\", which has no \"{$lang}\" translation, and Polylang keeps the page parent the same in all translations: saving a translation at the top level would move the source there too. {$way}" );
+}
+
+/** Without that sync, a translation whose parent has none is made at the top level: say so. */
+function cowboy_mcp_i18n_parent_step( WP_Post $source, string $lang ): array {
+    $parent = $source->post_parent && ! cowboy_mcp_i18n_parent_for( $source, $lang ) ? get_post( $source->post_parent ) : null;
+    return $parent ? [ "The source is under {$parent->post_type} {$parent->ID} \"{$parent->post_title}\", which has no \"{$lang}\" translation, so this translation comes out at the top level. Translate the parent too (source_id {$parent->ID}), then put this translation under that one" . cowboy_mcp_i18n_with( 'wp_update_post', ' (parent)' ) . '.' ] : [];
 }
 
 /** The agent's content may not carry script unless it says so; block attributes may keep what the source has in its own. */
@@ -478,7 +484,7 @@ function cowboy_mcp_i18n_create_plan( array $args ): array|WP_Error {
         return new WP_Error( 'not_found', "Post {$args['source_id']} not found." );
     }
     $hidden  = cowboy_mcp_i18n_hidden_fields( $source );
-    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_create_waiting( $source, $args ) );
+    $steps   = array_merge( cowboy_mcp_i18n_create_offline( $source, $args ), cowboy_mcp_i18n_parent_step( $source, $args['language'] ), cowboy_mcp_i18n_create_waiting( $source, $args ) );
     return [
         'source'     => [ 'id' => $source->ID, 'title' => $source->post_title, 'language' => Cowboy_MCP_Polylang::language( 'post', $source->ID ) ],
         'language'   => $args['language'],
@@ -498,7 +504,7 @@ function cowboy_mcp_i18n_create( array $args ): array|WP_Error {
     $kind = 'term' === $args['object_type'] ? 'term' : 'post';
     return cowboy_mcp_i18n_locked( $kind, [ (int) $args['source_id'] ], static function () use ( $args, $kind ): array|WP_Error {
         $args = cowboy_mcp_i18n_recheck_create( $args );
-        return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => 'term' === $kind ? cowboy_mcp_i18n_create_term( $args ) : cowboy_mcp_i18n_create_post( $args ) );
+        return is_wp_error( $args ) ? $args : Cowboy_MCP_Polylang::without_sync( static fn() => Cowboy_MCP_Polylang::with_slugs_of( $args['language'], static fn() => 'term' === $kind ? cowboy_mcp_i18n_create_term( $args ) : cowboy_mcp_i18n_create_post( $args ) ) );
     } );
 }
 
@@ -921,6 +927,7 @@ function cowboy_mcp_i18n_next_steps( WP_Post $source, int $new, array $args, arr
     if ( $moves ) {
         $steps[] = 'Polylang gives translations the same parent on this site: saving this translation as it is (' . ( $drafts ? '' : 'with a tool, or ' ) . 'in wp-admin) would move ' . implode( ', ', $moves ) . '.';
     }
+    $steps = array_merge( $steps, cowboy_mcp_i18n_parent_step( $source, $args['language'] ) );
     if ( $open['untranslated_terms'] ) { // Before the steps that edit the translation: see the stand-in.
         $steps[] = cowboy_mcp_i18n_terms_step( $source, $new, $open['untranslated_terms'] );
     }

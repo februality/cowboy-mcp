@@ -72,6 +72,7 @@ const COWBOY_MCP_I18N_PRODUCT_OWNER_FIELDS = [
     '_customs_country_of_origin' => 'customs data',
     '_customs_description'       => 'customs data',
     '_cogs_total_value'          => 'cost of goods',
+    '_mpn'                       => 'manufacturer part number',
 ];
 
 /** Values that say no more than an empty field does. */

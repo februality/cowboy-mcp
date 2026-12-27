@@ -16,6 +16,20 @@ function cowboy_mcp_check_meta_arg( array $a ): array|WP_Error {
     return $a;
 }
 
+/** A status WordPress does not know is stored all the same, and the post is then gone from the site and from wp-admin's lists. */
+function cowboy_mcp_post_status_error( array $a ): ?WP_Error {
+    $status = $a['status'] ?? null;
+    if ( null === $status || '' === $status || ( is_string( $status ) && in_array( sanitize_key( $status ), get_post_stati(), true ) ) ) {
+        return null;
+    }
+    return new WP_Error( 'invalid_params', 'There is no status ' . wp_json_encode( $status ) . '. Use publish, draft, pending, private or future. Nothing was changed.' );
+}
+
+/** PRE_DISPATCH check for wp_create_post and wp_update_post: the status and the meta keys. */
+function cowboy_mcp_check_post_args( array $a ): array|WP_Error {
+    return cowboy_mcp_post_status_error( $a ) ?? cowboy_mcp_check_meta_arg( $a );
+}
+
 /**
  * Format a WP_Post into a consistent response shape.
  * Superset of resource_single_post(): adds meta, terms, author_id, parent, menu_order.
@@ -365,7 +379,10 @@ return [
                 }
             }
             $data = [ 'ID' => $post_id ];
-            cowboy_mcp_set_post_fields( $data, $a );
+            $lang = Cowboy_MCP_Polylang::language( 'post', $post_id );
+            Cowboy_MCP_Polylang::with_slugs_of( $lang, static function () use ( &$data, $a ): void {
+                cowboy_mcp_set_post_fields( $data, $a );
+            } );
             if ( isset( $a['date'] ) ) {
                 $when = cowboy_mcp_parse_post_date( (string) $a['date'] );
                 if ( is_wp_error( $when ) ) {
@@ -377,7 +394,7 @@ return [
 
             // Only call wp_update_post if there are fields beyond ID.
             if ( count( $data ) > 1 ) {
-                $result = wp_update_post( wp_slash( $data ), true );
+                $result = Cowboy_MCP_Polylang::with_slugs_of( $lang, static fn() => wp_update_post( wp_slash( $data ), true ) );
                 if ( is_wp_error( $result ) ) {
                     return $result;
                 }

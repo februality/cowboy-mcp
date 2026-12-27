@@ -100,14 +100,17 @@ class Cowboy_MCP_Tools {
         'wp_acf_add_row'      => 'cowboy_mcp_acf_check_args',
         'wp_acf_update_row'   => 'cowboy_mcp_acf_check_args',
         'wp_acf_delete_row'   => 'cowboy_mcp_acf_check_args',
-        'wp_create_post'        => 'cowboy_mcp_check_meta_arg',
-        'wp_update_post'        => 'cowboy_mcp_check_meta_arg',
+        'wp_create_post'        => 'cowboy_mcp_check_post_args',
+        'wp_update_post'        => 'cowboy_mcp_check_post_args',
         'wp_woo_create_product' => 'cowboy_mcp_woo_check_product_args',
         'wp_woo_update_product' => 'cowboy_mcp_woo_check_product_args',
-        'wp_woo_create_order'   => 'cowboy_mcp_check_meta_arg',
+        'wp_woo_create_variation' => 'cowboy_mcp_woo_check_product_args',
+        'wp_woo_update_variation' => 'cowboy_mcp_woo_check_product_args',
+        'wp_woo_update_setting' => 'cowboy_mcp_woo_check_setting_args',
+        'wp_woo_create_order'   => 'cowboy_mcp_woo_check_order_create_args',
         'wp_woo_update_order'   => 'cowboy_mcp_woo_check_order_update_args',
         'wp_woo_delete_order'   => 'cowboy_mcp_woo_check_order_args',
-        'wp_woo_create_refund'  => 'cowboy_mcp_woo_check_order_args',
+        'wp_woo_create_refund'  => 'cowboy_mcp_woo_check_refund_args',
         'wp_woo_add_order_note' => 'cowboy_mcp_woo_check_order_args',
         'wp_update_mcp_settings' => 'cowboy_mcp_settings_check_args',
         'wp_redirects_create'    => 'cowboy_mcp_redirects_check_create',
@@ -455,6 +458,11 @@ class Cowboy_MCP_Tools {
             }
         }
 
+        // Names the tool does not have do nothing. Said in the preview and the result, so nobody takes them for done.
+        $unknown = 'abilities' === ( self::$tool_categories[ $name ] ?? '' ) ? [] : array_slice( array_map( 'strval', array_keys(
+            array_diff_key( $args, (array) ( $tool_def['inputSchema']['properties'] ?? [] ), [ 'confirm' => 1, 'dry_run' => 1 ] )
+        ) ), 0, 20 );
+
         // confirm and allow_unfiltered_html answer a safety question, so only a clear yes counts: `"false"`,
         // `"0"`, `"no"`, a list or any other value is false (empty() would read the string "false" as a yes).
         // Every gate and handler below sees the strict boolean.
@@ -523,7 +531,7 @@ class Cowboy_MCP_Tools {
             if ( ! empty( $annotations['readOnlyHint'] ) ) {
                 return new WP_Error( 'invalid_params', 'dry_run is not applicable to read-only tools.' );
             }
-            return self::generate_dry_run_preview( $name, $args );
+            return self::generate_dry_run_preview( $name, $args, false, $unknown );
         }
 
         // The site's dry-run default: only an explicit false runs a change. A batch goes on to
@@ -531,7 +539,7 @@ class Cowboy_MCP_Tools {
         // unless it names its own dry_run.
         if ( ! empty( $settings['dry_run_default'] ) && false !== ( $args['dry_run'] ?? null ) && 'wp_batch_execute' !== $name
             && empty( self::$tool_map[ $name ]['annotations']['readOnlyHint'] ) ) {
-            return self::generate_dry_run_preview( $name, $args, true );
+            return self::generate_dry_run_preview( $name, $args, true, $unknown );
         }
 
         // Safe mode: require confirmation for destructive operations.
@@ -541,7 +549,7 @@ class Cowboy_MCP_Tools {
                 if ( null !== $drafts_ctx ) {
                     Cowboy_MCP_Drafts::abandon( $drafts_ctx );
                 }
-                $preview = self::generate_dry_run_preview( $name, $args );
+                $preview = self::generate_dry_run_preview( $name, $args, false, $unknown );
                 if ( ! empty( $preview['isError'] ) ) {
                     return $preview;
                 }
@@ -602,6 +610,10 @@ class Cowboy_MCP_Tools {
                         $result['batch_id'] = Cowboy_MCP_Rollback::$batch_id;
                     }
                 }
+            }
+
+            if ( $unknown && is_array( $result ) && ! array_is_list( $result ) ) {
+                $result['unknown_arguments'] = $unknown;
             }
 
             $text = is_string( $result ) ? $result : wp_json_encode( $result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
@@ -791,7 +803,7 @@ class Cowboy_MCP_Tools {
     /**
      * Generate a dry-run preview for a tool call without executing.
      */
-    private static function generate_dry_run_preview( string $name, array $args, bool $by_default = false ): array {
+    private static function generate_dry_run_preview( string $name, array $args, bool $by_default = false, array $unknown = [] ): array {
         // Strip prefix to extract action and resource.
         $stripped = $name;
         foreach ( self::TOOL_PREFIXES as $prefix ) {
@@ -805,10 +817,10 @@ class Cowboy_MCP_Tools {
         $action   = $parts[0] ?? 'execute';
         $resource = str_replace( '_', ' ', $parts[1] ?? 'resource' );
 
-        // Find an ID-like argument for the description.
-        $id = null;
-        foreach ( $args as $key => $val ) {
-            if ( $key === 'dry_run' ) continue;
+        // Find the ID of what the tool works on for the description. What is created has none yet.
+        $id  = null;
+        $own = substr( (string) strrchr( ' ' . $resource, ' ' ), 1 ) . '_id';
+        foreach ( in_array( $action, [ 'create', 'add' ], true ) ? [] : array_intersect_key( $args, [ $own => 1 ] ) + $args as $key => $val ) {
             if ( preg_match( '/_id$|^id$/', $key ) && is_numeric( $val ) ) {
                 $id = (int) $val;
                 break;
@@ -832,6 +844,9 @@ class Cowboy_MCP_Tools {
             'description' => $description,
             'parameters'  => $filtered_args,
         ];
+        if ( $unknown ) {
+            $preview['unknown_arguments'] = $unknown;
+        }
         if ( $by_default ) {
             $preview['dry_run_default'] = 'This site previews changes by default. Nothing ran. Resend with dry_run: false to run it.';
         }
@@ -861,6 +876,12 @@ class Cowboy_MCP_Tools {
             'wp_i18n_set_language', 'wp_i18n_link_translations' => cowboy_mcp_i18n_links_plan( $name, $filtered_args ),
             'wp_i18n_update_strings'     => cowboy_mcp_i18n_strings_plan( $filtered_args ),
             'wp_elementor_update_page'   => cowboy_mcp_elementor_page_plan( $filtered_args ),
+            'wp_undo_change'             => isset( $filtered_args['change_id'] ) && empty( $filtered_args['change_ids'] ) && empty( $filtered_args['batch_id'] )
+                ? Cowboy_MCP_Rollback::undo_plan( (int) $filtered_args['change_id'], ! empty( $filtered_args['force'] ), Cowboy_MCP_Auth::$current_key_context['key_id'] ?? 'mcp' )
+                : null,
+            'wp_restore_checkpoint', 'wp_delete_checkpoint' => Cowboy_MCP_Checkpoint::get( (int) ( $filtered_args['checkpoint_id'] ?? 0 ) )
+                ? null
+                : new WP_Error( 'not_found', 'Checkpoint #' . (int) ( $filtered_args['checkpoint_id'] ?? 0 ) . ' not found.' ),
             default                      => null,
         };
         if ( is_wp_error( $plan ) ) {
@@ -885,7 +906,18 @@ class Cowboy_MCP_Tools {
         }
         if ( $name === 'wp_elementor_update_page' ) {
             $preview['plan']        = $plan['report'];
-            $preview['description'] = "Would change {$preview['plan']['updated']} element(s) of the Elementor layout of post #{$filtered_args['post_id']}.";
+            $preview['description'] = isset( $preview['plan']['removed'] )
+                ? "Would replace the whole Elementor layout of post #{$filtered_args['post_id']}: {$preview['plan']['updated']} element(s), {$preview['plan']['added']} of them new. {$preview['plan']['removed']} element(s) the page has now would be removed."
+                : "Would change {$preview['plan']['updated']} element(s) of the Elementor layout of post #{$filtered_args['post_id']}.";
+        }
+        // One change: which one it is. The plan above has already refused what the undo would refuse.
+        if ( $name === 'wp_undo_change' && $plan ) {
+            $preview['plan']        = $plan;
+            $preview['description'] = "Would undo change #{$plan['change_id']} ({$plan['tool']}, {$plan['object_type']} {$plan['object_id']}" . ( $plan['object_label'] ? " \"{$plan['object_label']}\"" : '' ) . ').';
+        }
+        // Menu locations: the menus that would have to go.
+        if ( in_array( $name, [ 'wp_create_menu', 'wp_update_menu' ], true ) && is_array( $filtered_args['locations'] ?? null ) ) {
+            $preview['plan'] = cowboy_mcp_menu_locations_plan( (int) ( $filtered_args['menu_id'] ?? 0 ), $filtered_args['locations'] );
         }
         // Inbound abilities: Cowboy has no model of a third-party ability's effect.
         if ( ( self::$tool_categories[ $name ] ?? '' ) === 'abilities' ) {
@@ -893,6 +925,10 @@ class Cowboy_MCP_Tools {
             $preview['note']        = 'Third-party ability - Cowboy cannot simulate its effect; this preview echoes the input only.';
             $preview['provider']    = explode( '/', $name, 2 )[0];
             $preview['undoable']    = false;
+        }
+        if ( $name === 'wp_woo_delete_product' && ! empty( $filtered_args['force'] ) ) {
+            $lost            = Cowboy_MCP_Rollback::lost_with_product( (int) ( $filtered_args['product_id'] ?? 0 ) );
+            $preview['note'] = 'Deletes the product permanently. An undo makes it anew under a new ID' . ( $lost ? ", without its {$lost}" : '' ) . '. Without force it goes to the trash, and everything comes back.';
         }
         if ( $name === 'wp_woo_delete_order' && ! empty( $filtered_args['force'] ) ) {
             $preview['note']     = "Deletes the order permanently. This can't be undone; without force it goes to the trash.";
@@ -1085,7 +1121,7 @@ class Cowboy_MCP_Tools {
      */
     private static function get_error_suggestion( string $tool_name, string $error_code ): ?string {
         return match ( $error_code ) {
-            'not_found'      => 'Verify the ID exists. Use wp_cli to list resources (e.g. "wp post list", "wp user list").',
+            'not_found'      => 'Verify the ID exists: the matching list tool shows the IDs there are (wp_list_posts or wp_list_terms, for example; cowboy_discover finds the others).',
             'invalid_params' => 'Check the tool definition for required parameters and valid types.',
             'option_blocked' => 'This option is protected. Use wp_cli with "option get <name>" to read it instead.',
             'path_escape'    => 'File paths must be relative to wp-content/. Example: themes/mytheme/style.css',

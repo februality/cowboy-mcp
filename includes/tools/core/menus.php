@@ -67,25 +67,54 @@ function cowboy_mcp_menu_items_tree( int $menu_id ): array {
     return $build( 0 );
 }
 
-/**
- * Assign $menu_id to exactly $locations, releasing any other location it held.
- * Returns ['assigned' => [...], 'unknown' => [...]].
- */
-function cowboy_mcp_menu_set_locations( int $menu_id, array $locations ): array {
-    $registered = array_keys( get_registered_nav_menus() );
-    $current    = get_nav_menu_locations();
-    $assigned   = [];
-    $unknown    = [];
+/** The menu Polylang shows per language, location => [ language => menu id ], once the owner saved the menus in wp-admin. */
+function cowboy_mcp_menus_by_language(): array {
+    if ( ! Cowboy_MCP_Polylang::active() ) {
+        return [];
+    }
+    $stored = PLL()->options['nav_menus'][ get_option( 'stylesheet' ) ] ?? [];
+    return array_filter( array_map( static fn( $menus ) => array_filter( array_map( 'intval', (array) $menus ) ), (array) $stored ) );
+}
 
-    foreach ( $locations as $location ) {
-        $location = sanitize_key( $location );
-        if ( ! in_array( $location, $registered, true ) ) {
+/** What assigning a menu (0: a new one) to these locations would do, for the preview and the result. */
+function cowboy_mcp_menu_locations_plan( int $menu_id, array $locations ): array {
+    $registered = get_registered_nav_menus();
+    $current    = Cowboy_MCP_Rollback::menu_locations();
+    $polylang   = cowboy_mcp_menus_by_language();
+    $default    = $polylang ? (string) pll_default_language() : '';
+    $assigned   = $unknown = $replaced = $notes = [];
+    $names = array_map( static fn( $name ) => isset( $registered[ $name ] ) ? $name : sanitize_key( $name ), array_map( 'strval', array_filter( $locations, 'is_scalar' ) ) );
+    foreach ( array_unique( $names ) as $location ) {
+        if ( ! isset( $registered[ $location ] ) ) {
             $unknown[] = $location;
             continue;
         }
-        $current[ $location ] = $menu_id;
-        $assigned[]           = $location;
+        $assigned[] = $location;
+        $old        = (int) ( $current[ $location ] ?? 0 );
+        $old        = $old && $old !== $menu_id ? wp_get_nav_menu_object( $old ) : false;
+        if ( $old ) {
+            $replaced[] = [ 'location' => $location, 'menu_id' => (int) $old->term_id, 'name' => $old->name ];
+        }
+        $shown = $polylang[ $location ][ $default ] ?? 0;
+        if ( $shown && $shown !== $menu_id ) {
+            $notes[] = "Polylang has its own menu for {$location} (menu {$shown}) and keeps showing that one. The owner changes it in wp-admin › Appearance › Menus.";
+        }
     }
+    if ( $unknown ) {
+        $notes[] = Cowboy_MCP_Polylang::active() && str_contains( implode( ' ', $unknown ), '___' )
+            ? 'Polylang keeps the menus of the other languages itself. The owner assigns them in wp-admin › Appearance › Menus.'
+            : 'The active theme has no location ' . implode( ', ', $unknown ) . '. wp_list_menus lists those it has.';
+    }
+    return [ 'locations' => $assigned, 'unknown_locations' => $unknown ]
+        + ( $replaced ? [ 'replaced' => $replaced ] : [] )
+        + ( $notes ? [ 'note' => implode( ' ', $notes ) ] : [] );
+}
+
+/** Assign $menu_id to exactly $locations, releasing any other location it held. Returns the plan above. */
+function cowboy_mcp_menu_set_locations( int $menu_id, array $locations ): array {
+    $plan     = cowboy_mcp_menu_locations_plan( $menu_id, $locations );
+    $assigned = $plan['locations'];
+    $current  = array_fill_keys( $assigned, $menu_id ) + Cowboy_MCP_Rollback::menu_locations();
     foreach ( $current as $location => $held_by ) {
         if ( (int) $held_by === $menu_id && ! in_array( $location, $assigned, true ) ) {
             $current[ $location ] = 0;
@@ -93,7 +122,7 @@ function cowboy_mcp_menu_set_locations( int $menu_id, array $locations ): array 
     }
     set_theme_mod( 'nav_menu_locations', $current );
 
-    return [ 'assigned' => $assigned, 'unknown' => $unknown ];
+    return $plan;
 }
 
 return [
@@ -168,6 +197,7 @@ return [
                 return new WP_Error( 'forbidden', 'The authenticated user cannot manage menus.' );
             }
             $locations = get_nav_menu_locations();
+            $polylang  = cowboy_mcp_menus_by_language();
             $menus     = [];
             foreach ( wp_get_nav_menus() as $menu ) {
                 $at = [];
@@ -190,9 +220,10 @@ return [
                     'location'    => $slug,
                     'description' => $label,
                     'menu_id'     => (int) ( $locations[ $slug ] ?? 0 ),
-                ];
+                ] + ( isset( $polylang[ $slug ] ) ? [ 'menu_by_language' => $polylang[ $slug ] ] : [] );
             }
             $is_block_theme = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+            $languages      = $registered && Cowboy_MCP_Polylang::site() ? 'Polylang shows a menu of its own per language: menu_by_language, where the owner has chosen them in wp-admin › Appearance › Menus. These tools cannot change that choice.' : null;
 
             return [
                 'menus'          => $menus,
@@ -200,7 +231,7 @@ return [
                 'is_block_theme' => $is_block_theme,
                 'note'           => $is_block_theme
                     ? 'This theme is a block theme and renders navigation from wp_navigation posts, not these classic menus. Use wp_list_posts / wp_update_post with post_type: wp_navigation to edit the live navigation.'
-                    : null,
+                    : $languages,
             ];
         },
 
@@ -219,17 +250,15 @@ return [
             if ( is_wp_error( $menu_id ) ) {
                 return $menu_id;
             }
-            $applied = [ 'assigned' => [], 'unknown' => [] ];
+            $applied = [ 'locations' => [], 'unknown_locations' => [] ];
             if ( ! empty( $a['locations'] ) && is_array( $a['locations'] ) ) {
                 $applied = cowboy_mcp_menu_set_locations( (int) $menu_id, $a['locations'] );
             }
             return [
-                'created'           => true,
-                'menu_id'           => (int) $menu_id,
-                'name'              => $name,
-                'locations'         => $applied['assigned'],
-                'unknown_locations' => $applied['unknown'],
-            ];
+                'created' => true,
+                'menu_id' => (int) $menu_id,
+                'name'    => $name,
+            ] + $applied;
         },
 
         'wp_update_menu' => function ( array $a ): array|WP_Error {
@@ -250,18 +279,16 @@ return [
                     return $result;
                 }
             }
-            $applied = [ 'assigned' => [], 'unknown' => [] ];
+            $applied = [ 'locations' => [], 'unknown_locations' => [] ];
             if ( isset( $a['locations'] ) && is_array( $a['locations'] ) ) {
                 $applied = cowboy_mcp_menu_set_locations( $menu_id, $a['locations'] );
             }
             $menu = wp_get_nav_menu_object( $menu_id );
             return [
-                'updated'           => true,
-                'menu_id'           => $menu_id,
-                'name'              => $menu->name,
-                'locations'         => $applied['assigned'],
-                'unknown_locations' => $applied['unknown'],
-            ];
+                'updated' => true,
+                'menu_id' => $menu_id,
+                'name'    => $menu->name,
+            ] + $applied;
         },
 
         'wp_delete_menu' => function ( array $a ): array|WP_Error {

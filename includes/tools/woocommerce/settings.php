@@ -13,6 +13,27 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
  *  Tool definitions & handlers
  * ================================================================ */
 
+/** PRE_DISPATCH check for wp_woo_update_setting: WooCommerce keeps a switch as "yes" or "no" and reads anything else as off. */
+function cowboy_mcp_woo_check_setting_args( array $a ): array|WP_Error {
+    $key = is_string( $a['key'] ?? null ) ? $a['key'] : '';
+    $key = str_starts_with( $key, 'woocommerce_' ) ? $key : 'woocommerce_' . $key;
+    if ( Cowboy_MCP_Security::option_write_block( $key ) ) {
+        return $a; // The tool refuses it.
+    }
+    $value = is_string( $a['value'] ?? null ) ? strtolower( trim( $a['value'] ) ) : ( $a['value'] ?? null );
+    if ( in_array( get_option( $key ), [ 'yes', 'no' ], true ) ) {
+        if ( in_array( $value, [ true, 1, '1', 'true', 'yes', 'on' ], true ) ) {
+            $a['value'] = 'yes';
+        } elseif ( in_array( $value, [ false, 0, '0', 'false', 'no', 'off', '' ], true ) ) {
+            $a['value'] = 'no';
+        }
+    }
+    if ( 'woocommerce_currency' === $key && ! isset( get_woocommerce_currencies()[ is_string( $a['value'] ) ? $a['value'] : '' ] ) ) {
+        return new WP_Error( 'invalid_params', 'WooCommerce does not know this currency. Use a three-letter code such as EUR or USD. Nothing was changed.' );
+    }
+    return $a;
+}
+
 return [
     'tools' => [
         Cowboy_MCP_Tools::tool( 'wp_woo_get_tax_rates', '[WooCommerce] List tax rates by tax class with pagination.', [

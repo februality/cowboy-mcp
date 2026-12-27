@@ -952,11 +952,17 @@ class Cowboy_MCP_Checkpoint {
 		return true;
 	}
 
-	/** Enforce checkpoint_max (oldest first); pre_restore checkpoints are exempt. */
+	/**
+	 * Enforce checkpoint_max, oldest first, and those somebody made on purpose only when no older automatic one is left;
+	 * the newest one stays in any case. pre_restore checkpoints are exempt.
+	 */
 	public static function prune_excess(): int {
 		$max     = max( 1, (int) ( Cowboy_MCP_Tools::get_settings()['checkpoint_max'] ?? 5 ) );
 		$rows    = array_filter( self::list_all(), fn( $r ) => ! in_array( $r['trigger_type'], [ 'pre_restore', 'pre_repair' ], true ) );
-		$excess  = array_slice( array_values( $rows ), $max ); // list_all is newest-first
+		$old     = array_reverse( array_slice( $rows, 1 ) ); // list_all is newest-first
+		$manual  = static fn( $r ) => 'manual' === $r['trigger_type'];
+		$old     = array_merge( array_filter( $old, static fn( $r ) => ! $manual( $r ) ), array_filter( $old, $manual ) );
+		$excess  = array_slice( $old, 0, max( 0, count( $rows ) - $max ) );
 		$deleted = 0;
 		foreach ( $excess as $r ) {
 			if ( ! is_wp_error( self::delete( (int) $r['id'] ) ) ) {
@@ -1015,7 +1021,7 @@ class Cowboy_MCP_Checkpoint {
 		if ( $t['unterminated'] || preg_grep( '/^--(?:exec|require|ssh|http|config|prompt)(?:=|$)/i', $t['flags'] ) ) {
 			return false;
 		}
-		if ( [] === $words || 'help' === $words[0] ) {
+		if ( [] === $words || 'help' === $words[0] || [ 'cache', 'flush' ] === $words ) { // The object cache holds nothing of its own.
 			return true;
 		}
 		if ( 'search-replace' === $words[0] ) {

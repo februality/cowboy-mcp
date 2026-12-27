@@ -51,7 +51,72 @@ function cowboy_mcp_woo_check_order_args( array $a ): array|WP_Error {
 function cowboy_mcp_woo_check_order_update_args( array $a ): array|WP_Error {
     $a = cowboy_mcp_woo_check_order_args( $a );
 
-    return is_wp_error( $a ) ? $a : cowboy_mcp_check_meta_arg( $a );
+    return is_wp_error( $a ) ? $a : ( cowboy_mcp_woo_order_status_error( $a ) ?? cowboy_mcp_check_meta_arg( $a ) );
+}
+
+/** WooCommerce turns a status it does not know into "pending" without a word, which also puts stock back. */
+function cowboy_mcp_woo_order_status_error( array $a ): ?WP_Error {
+    if ( ! isset( $a['status'] ) ) {
+        return null;
+    }
+    $known  = array_map( static fn( $status ) => preg_replace( '/^wc-/', '', $status ), array_keys( wc_get_order_statuses() ) );
+    $status = is_string( $a['status'] ) ? preg_replace( '/^wc-/', '', $a['status'] ) : '';
+    return in_array( $status, [ ...$known, 'trash' ], true ) ? null : new WP_Error( 'invalid_params', 'This store has no order status ' . wp_json_encode( $a['status'] ) . '. It has: ' . implode( ', ', $known ) . '. Nothing was changed.' );
+}
+
+/** PRE_DISPATCH check for wp_woo_create_order: everything the order names has to exist, or it would be left out without a word. */
+function cowboy_mcp_woo_check_order_create_args( array $a ): array|WP_Error {
+    if ( '' === ( $a['status'] ?? null ) ) {
+        unset( $a['status'] ); // As when none is given: pending.
+    }
+    $error = cowboy_mcp_woo_order_status_error( $a );
+    if ( $error ) {
+        return $error;
+    }
+    $wrong    = [];
+    $customer = (int) ( $a['customer_id'] ?? 0 );
+    if ( $customer && ! get_userdata( $customer ) ) {
+        $wrong[] = "customer {$customer} does not exist (0 is a guest)";
+    }
+    foreach ( is_array( $a['line_items'] ?? null ) ? $a['line_items'] : [] as $item ) {
+        $id = (int) ( ( $item['variation_id'] ?? 0 ) ?: ( $item['product_id'] ?? 0 ) );
+        if ( ! $id || ! wc_get_product( $id ) ) {
+            $wrong[] = "product {$id} does not exist";
+        } elseif ( (int) ( $item['quantity'] ?? 1 ) < 1 ) {
+            $wrong[] = "the quantity of product {$id} must be 1 or more";
+        }
+    }
+    foreach ( is_array( $a['coupons'] ?? null ) ? $a['coupons'] : [] as $code ) {
+        $coupon = new WC_Coupon( sanitize_text_field( $code ) );
+        if ( ! $coupon->get_id() && ! $coupon->get_virtual() ) {
+            $wrong[] = 'coupon "' . sanitize_text_field( $code ) . '" does not exist';
+        }
+    }
+    return $wrong ? new WP_Error( 'invalid_params', 'The order was not created: ' . implode( '; ', array_unique( $wrong ) ) . '.' ) : cowboy_mcp_check_meta_arg( $a );
+}
+
+/** PRE_DISPATCH check for wp_woo_create_refund. Works out the amount when none is given, so the preview shows it. */
+function cowboy_mcp_woo_check_refund_args( array $a ): array|WP_Error {
+    $order = cowboy_mcp_woo_get_order( (int) ( $a['order_id'] ?? 0 ) );
+    if ( is_wp_error( $order ) ) {
+        return $order;
+    }
+    $lines = is_array( $a['line_items'] ?? null ) ? $a['line_items'] : [];
+    $items = $order->get_items( [ 'line_item', 'fee', 'shipping' ] );
+    $sum   = 0.0;
+    foreach ( $lines as $line ) {
+        $id = (int) ( $line['item_id'] ?? 0 );
+        if ( ! isset( $items[ $id ] ) ) {
+            return new WP_Error( 'invalid_params', "Order {$order->get_id()} has no line item {$id}. It has: " . implode( ', ', array_keys( $items ) ) . ' (the item ids in wp_woo_get_order, not product ids). Nothing was refunded.' );
+        }
+        $sum += (float) ( $line['refund_total'] ?? 0 );
+    }
+    $max = $order->get_remaining_refund_amount();
+    $a['amount'] ??= $lines ? wc_format_decimal( $sum, wc_get_price_decimals() ) : $max;
+    if ( ! is_numeric( $a['amount'] ) || (float) $a['amount'] <= 0 || (float) $a['amount'] > (float) $max ) {
+        return new WP_Error( 'invalid_param', "Refund amount must be greater than 0 and no more than the refundable total ({$max})." . ( $lines ? ' Give amount, or refund_total for the line items.' : '' ) );
+    }
+    return $a;
 }
 
 /**
@@ -314,9 +379,9 @@ return [
             'openWorldHint'   => false,
         ]),
 
-        Cowboy_MCP_Tools::tool( 'wp_woo_create_refund', '[WooCommerce] Create a refund for an order with optional line item specifics.', [
+        Cowboy_MCP_Tools::tool( 'wp_woo_create_refund', '[WooCommerce] Record a refund for an order, for all that is left of it, an amount, or single line items. WooCommerce mails the customer. It does not send the money back and does not restock: the owner refunds the payment with the payment provider.', [
             'order_id'   => [ 'type' => 'integer', 'description' => 'Order ID', 'required' => true ],
-            'amount'     => [ 'type' => 'string',  'description' => 'Refund amount (omit to refund full order)' ],
+            'amount'     => [ 'type' => 'string',  'description' => 'Refund amount as a plain number. Omit it to refund everything not refunded yet or, with line_items, the sum of their refund_total' ],
             'reason'     => [ 'type' => 'string',  'description' => 'Refund reason' ],
             'line_items' => [ 'type' => 'array',   'description' => 'Specific line items to refund: [{item_id, qty, refund_total}]', 'items' => [ 'type' => 'object' ] ],
         ], [
@@ -423,10 +488,7 @@ return [
                     $quantity     = (int) ( $item['quantity'] ?? 1 );
                     $variation_id = (int) ( $item['variation_id'] ?? 0 );
 
-                    $product = wc_get_product( $variation_id ?: $product_id );
-                    if ( ! $product ) {
-                        continue;
-                    }
+                    $product = wc_get_product( $variation_id ?: $product_id ); // It exists: see the check before the call.
 
                     $order->add_product( $product, $quantity );
                 }
@@ -445,7 +507,11 @@ return [
                 // Apply coupons.
                 if ( ! empty( $a['coupons'] ) && is_array( $a['coupons'] ) ) {
                     foreach ( $a['coupons'] as $code ) {
-                        $order->apply_coupon( sanitize_text_field( $code ) );
+                        $applied = $order->apply_coupon( sanitize_text_field( $code ) );
+                        if ( is_wp_error( $applied ) ) {
+                            $order->delete( true );
+                            return new WP_Error( 'coupon_refused', "Coupon \"{$code}\" can't be used for this order: " . wp_strip_all_tags( html_entity_decode( $applied->get_error_message(), ENT_QUOTES ) ) . ' The order was not created.' );
+                        }
                     }
                 }
 
@@ -557,14 +623,11 @@ return [
                 'reason'   => $a['reason'] ?? '',
             ];
 
-            if ( isset( $a['amount'] ) ) {
-                $amount = floatval( $a['amount'] );
-                $max    = (float) $order->get_total() - (float) $order->get_total_refunded();
-                if ( $amount <= 0 || $amount > $max ) {
-                    return new WP_Error( 'invalid_param', "Refund amount must be greater than 0 and no more than the refundable total ({$max})." );
-                }
-                $refund_args['amount'] = $amount;
+            $a = cowboy_mcp_woo_check_refund_args( $a );
+            if ( is_wp_error( $a ) ) {
+                return $a;
             }
+            $refund_args['amount'] = (float) $a['amount'];
 
             if ( ! empty( $a['line_items'] ) && is_array( $a['line_items'] ) ) {
                 $line_items = [];
@@ -592,6 +655,7 @@ return [
                 'order_id'  => $order_id,
                 'amount'    => $refund->get_amount(),
                 'reason'    => $refund->get_reason(),
+                'note'      => 'The refund is recorded in WooCommerce. No money was sent back and no stock was put back: the owner refunds the payment with the payment provider.',
             ];
         },
 

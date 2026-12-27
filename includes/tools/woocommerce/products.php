@@ -40,6 +40,25 @@ function cowboy_mcp_woo_normalize_gallery_image_ids( $ids ): array|WP_Error {
  * @return array<string,mixed>|WP_Error
  */
 function cowboy_mcp_woo_check_product_args( array $a ): array|WP_Error {
+    if ( isset( $a['product_id'] ) && ! wc_get_product( (int) $a['product_id'] ) ) {
+        return new WP_Error( 'not_found', 'Product not found: ' . (int) $a['product_id'] );
+    }
+    foreach ( [ 'regular_price', 'sale_price' ] as $field ) {
+        $price = $a[ $field ] ?? '';
+        if ( is_string( $price ) && ',' === wc_get_price_decimal_separator() && preg_match( '/^\s*\d+,\d+\s*$/', $price ) ) {
+            $price = $a[ $field ] = str_replace( ',', '.', trim( $price ) );
+        }
+        if ( '' !== $price && ( false === filter_var( $price, FILTER_VALIDATE_FLOAT ) || (float) $price < 0 ) ) {
+            return new WP_Error( 'invalid_params', "{$field} must be a plain number such as 12.50, without a currency sign or thousands separator. An empty text removes the price. Nothing was changed." );
+        }
+    }
+    $error = cowboy_mcp_post_status_error( $a );
+    if ( $error ) {
+        return $error;
+    }
+    if ( ! empty( $a['image_id'] ) && 'attachment' !== get_post_type( (int) $a['image_id'] ) ) {
+        return new WP_Error( 'invalid_params', 'image_id ' . (int) $a['image_id'] . ' is not in the media library. Nothing was changed.' );
+    }
     if ( array_key_exists( 'gallery_image_ids', $a ) ) {
         $ids = cowboy_mcp_woo_normalize_gallery_image_ids( $a['gallery_image_ids'] );
         if ( is_wp_error( $ids ) ) {
