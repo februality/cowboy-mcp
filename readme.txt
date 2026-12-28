@@ -348,6 +348,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code and Hermes Agent can sign in again.
 * Improved: automatic checkpoints no longer push out the ones you made yourself.
+* Improved: more natural Indonesian translation. Thanks to ademas-wahyu.
 * Fix: refunding a WooCommerce order without an amount now refunds all that is left of it, not 0. An unknown order status, product or coupon is refused.
 * Fix: WooCommerce orders your agent creates as processing, on hold or completed now take their stock.
 * Fix: changing one Elementor global color or font no longer removes the others or alters the site's custom CSS, and Primary, Secondary, Text and Accent now change in Elementor's own settings.
