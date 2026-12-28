@@ -6,9 +6,9 @@ release; older entries are kept here.
 = 1.7.12 =
 * Added support for Google Site Kit. Your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
 * Added support for Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
-* Added support for editing Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
 * Added support for Oxygen Classic (Oxygen 4). Your agent can change texts, links, images and other settings of pages and templates, add, move or remove elements, and change the site's global colors and fonts, with undo. PHP code stays off limits.
 * Added Settings and Support links on the Plugins page.
+* Improved: editing Elementor pages now has its own tool. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
 * Improved: undo now also brings back attributes, variations and stock in WooCommerce, the orders of a deleted customer, child pages and categories, menu locations, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code and Hermes Agent can sign in again.
