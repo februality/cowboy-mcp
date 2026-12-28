@@ -47,7 +47,7 @@ MCP (Model Context Protocol) is the open standard AI assistants use to work with
 * **Do the developer stuff** - run WP-CLI commands and edit files in `wp-content`.
 * **Vibe code your site** - describe the theme tweak or feature you want; your agent writes the code, checks the error log and fixes what it broke.
 * **Keep SEO tidy** - read, write and audit Yoast SEO, Rank Math, All in One SEO or SEOPress meta across the site.
-* **Read your Google numbers** - Google Analytics, Search Console and PageSpeed reports through Google's Site Kit plugin, read-only: find pages that get few clicks and rewrite their titles.
+* **Read your Google reports** - Google Analytics, Search Console and PageSpeed through Google's Site Kit plugin, read-only: find pages that get few clicks and rewrite their titles.
 * **Translate your site** - with Polylang: find what is untranslated, create linked draft translations of posts and pages, and translate categories, tags, the site title and classic widget texts.
 * **Read form entries** - see what visitors sent through your forms, with optional masking of personal details.
 * **Run your events** - create and edit The Events Calendar events, venues and organizers; with Events Calendar Pro, manage recurring series and cancel single dates.
@@ -339,11 +339,11 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 == Changelog ==
 
 = 1.7.12 =
-* New: Google numbers. With Google's Site Kit plugin connected, your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
-* New: translations with Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
-* New: edit Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
-* New: edit pages and templates made with Oxygen Classic (Oxygen 4). Your agent can change texts, links, images and other settings, add, move or remove elements, and change the site's global colors and fonts, with undo. PHP code stays off limits.
-* New: Settings and Support links on the Plugins page.
+* Added support for Google Site Kit. Your agent can read Search Console and Google Analytics reports and run PageSpeed tests. Read only.
+* Added support for Polylang. Your agent can find what is not translated yet, create linked draft translations of posts and pages, translate categories and tags, link existing translations, and translate the site title, tagline and classic widget texts, with undo.
+* Added support for editing Elementor pages. Your agent can change texts, links, images and other settings of single elements, or replace a page's layout, with undo.
+* Added support for Oxygen Classic (Oxygen 4). Your agent can change texts, links, images and other settings of pages and templates, add, move or remove elements, and change the site's global colors and fonts, with undo. PHP code stays off limits.
+* Added Settings and Support links on the Plugins page.
 * Improved: undo now also brings back attributes, variations and stock in WooCommerce, the orders of a deleted customer, child pages and categories, menu locations, unusual custom field values, HTML in category descriptions, embedded content, what other plugins store on menu items, and the styles of Elementor 4 pages.
 * Improved: several edits of the same page or product can be undone together or one after another, also when they were made seconds apart.
 * Improved: up-to-date connection steps, and the newest versions of MiniMax Code and Hermes Agent can sign in again.
