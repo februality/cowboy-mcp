@@ -13,7 +13,7 @@ Connect Claude, ChatGPT, Gemini, Cursor & any AI agent to your site. Free, secur
 
 == Description ==
 
-Cowboy MCP connects your WordPress site to Claude, ChatGPT, Cursor, Gemini or any other AI agent, so your AI assistant can run the site for you - and you can undo anything it changed. It is a free, open-source, secure **WordPress MCP server** (Model Context Protocol) that runs inside your own site: no relay, no account.
+Cowboy MCP connects your WordPress site to Claude, ChatGPT, Cursor, Gemini or any other AI agent, so your AI assistant can run the site for you - and you can undo anything it changed. It is a free, open-source, secure **WordPress MCP server** (Model Context Protocol) that runs inside your own site, no account needed.
 
 **Stop clicking around wp-admin. Just tell your AI what you want.**
 
@@ -24,7 +24,7 @@ https://www.youtube.com/watch?v=poFkhBgzq-s
 * 🔄 **Updates plugins & themes safely** - backup first, health check after, one-command undo if anything breaks.
 * 🛡️ **Secure by default** - safe mode confirms before anything destructive, you can preview any change before it runs, every key can be scoped to read-only, and every action is written to an audit log.
 * 🆓 **Free and open source** - every tool included, with deep WooCommerce, Gutenberg, ACF, Elementor, Beaver Builder, SiteOrigin, Wordfence and SEO support. No credits, no usage meter.
-* 🔒 **Your data stays yours** - self-hosted, no accounts, no relay, no phone-home. Your agent connects to your site; nothing leaves your server.
+* 🔒 **Your data stays yours** - self-hosted, no accounts, no phone-home. Your agent connects directly to your site; nothing leaves your server.
 * 🔌 **One-click sign-in** - Claude, ChatGPT, Gemini, Grok, Perplexity, Muse, Cursor, VS Code, Claude Code, Codex, n8n, OpenClaw, Hermes Agent, Kimi Code and MiniMax Code connect through your browser; no API key to paste. About two minutes, on a live site or a local one.
 
 > "More access than any other MCP offers, easy to use, LOVE the change journal and the checkpoints - safe if you break something, without having to run back ups on the host or yet another plugin." - a WordPress.org reviewer
@@ -174,7 +174,7 @@ Local, Studio, MAMP, DevKinsta, wp-env, Docker: terminal and IDE tools connect w
 
 = How Cowboy MCP is different =
 
-* **Nothing in the middle.** Cowboy MCP runs on your server, on any host: no account, no relay, no credits, no quota.
+* **Direct connection.** Cowboy MCP runs on your server, on any host: no account, no credits, no quota.
 * **Every tool is free.** Cowboy MCP ships plugins, themes, database and WooCommerce tools GPL-licensed.
 * **Typed tools with undo, not a PHP shell.** Tools that execute arbitrary PHP are built for development copies. Cowboy MCP gives the agent typed tools wrapped in safe mode, dry run, undo and checkpoints, so it can be trusted on the site that pays the bills ([compared with Novamira](https://cowboymcp.com/compare/cowboy-mcp-vs-novamira?utm_source=wporg&utm_medium=listing)).
 * **A complete server today, wired into the official pieces.** The Abilities API and the official MCP adapter are a framework; Cowboy MCP is the turnkey server and bridges both ways on WordPress 6.9+. Needs WordPress 6.2+, no Composer, Node.js or build step.
@@ -224,7 +224,7 @@ For the Claude desktop and web apps, click **Add to Claude** on the Connections 
 
 = Is it free? =
 
-Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. There is no credit system and no usage cap beyond the per-key rate limit you set yourself.
+Yes. Every tool, every integration and every safety feature is in this free plugin, licensed GPL-2.0. Nothing is locked behind a paid plan. There is no credit system and no usage cap beyond the per-key rate limit you set yourself.
 
 = Is it secure? Can the AI break my site? =
 
@@ -288,7 +288,7 @@ Yes - that is what it is built for. Your agent can write and edit theme and plug
 
 = Does it send my data anywhere? =
 
-No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. The plugin needs no account with us and no hosted relay: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
+No telemetry and no phone-home - your data stays on your server. It connects out only to WordPress.org, when your agent installs or updates plugins and themes, to any address you ask your agent to reach, and to the sign-in addresses below. The plugin needs no account with us: your AI client connects to your site directly, unless you choose to connect it through Cowboy Hub.
 
 **Browser sign-in from AI apps.** When you approve a browser sign-in from an AI app, your site fetches that app's public description file from the app's own site. This happens only while a logged-in administrator has the approval screen open, and the request includes your site's address and the plugin version. The sites it may fetch from are claude.ai, claude.com, anthropic.com, chatgpt.com, openai.com, perplexity.ai, perplexity.com, nousresearch.github.io, agent.minimax.io and opencode.ai, plus any host an administrator has added. If an administrator turns off **Only allow connections from known AI apps**, it may fetch from any https site the app names.
 
