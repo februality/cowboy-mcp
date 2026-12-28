@@ -1599,18 +1599,15 @@ class Cowboy_MCP_Rollback {
 	/**
 	 * Write a captured meta value back, always as exactly the captured text. The normal way, because hooks of other
 	 * plugins rely on it: Polylang gives the translations the field again. Text that WordPress would pack differently
-	 * (broken, or by an older PHP) is then put into the new row. Only what throws is written past the hooks: an object
-	 * whose class is not loaded or refuses.
+	 * (broken, or by an older PHP), or that a plugin cleaned on its way in, is then put into the new row. Only what
+	 * throws is written past the hooks: an object whose class is not loaded or refuses.
 	 */
 	private static function add_stored_meta( string $type, int $id, string $key, mixed $stored ): void {
 		global $wpdb;
 		$table = $wpdb->{"{$type}meta"};
 		$field = [ "{$type}_id" => $id, 'meta_key' => $key ]; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 		try {
-			$value = maybe_unserialize( $stored );
-			// Slashed twice: wp_unslash() changes objects in place.
-			$same  = ! is_string( $stored ) || maybe_serialize( wp_unslash( self::slash_deep( $value ) ) ) === $stored;
-			$value = self::slash_deep( $value );
+			$value = self::slash_deep( maybe_unserialize( $stored ) );
 		} catch ( \Throwable $e ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			$wpdb->insert( $table, $field + [ 'meta_value' => $stored ] );
@@ -1618,9 +1615,15 @@ class Cowboy_MCP_Rollback {
 			return;
 		}
 		$row = ( "add_{$type}_meta" )( $id, $key, $value );
-		if ( ! $same && is_int( $row ) ) { // A filter may return anything instead of the new row's id: never touch another field.
+		if ( ! is_string( $stored ) || ! is_int( $row ) ) { // A filter may return anything instead of the new row's id: never touch another field.
+			return;
+		}
+		$column = 'user' === $type ? 'umeta_id' : 'meta_id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$now = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$table} WHERE {$column} = %d", $row ) );
+		if ( (string) $now !== $stored ) { // get_var() answers null for an empty text.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			$wpdb->update( $table, [ 'meta_value' => $stored ], $field + [ 'user' === $type ? 'umeta_id' : 'meta_id' => $row ] );
+			$wpdb->update( $table, [ 'meta_value' => $stored ], $field + [ $column => $row ] );
 			wp_cache_delete( $id, "{$type}_meta" );
 		}
 	}
@@ -1647,6 +1650,9 @@ class Cowboy_MCP_Rollback {
 			\Elementor\Core\Files\CSS\Post::create( (int) $id )->delete();
 			foreach ( [ [ 'local', (int) $id ], [ 'global' ] ] as $path ) {
 				do_action( 'elementor/atomic-widgets/styles/clear', $path ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Elementor's own hook.
+			}
+			if ( 'kit' === get_post_meta( (int) $id, '_elementor_template_type', true ) ) {
+				\Elementor\Plugin::$instance->files_manager->clear_cache(); // Every page's stylesheet names the global colors and fonts it uses.
 			}
 			if ( function_exists( 'cowboy_mcp_elementor_mark_change' ) ) {
 				cowboy_mcp_elementor_mark_change( (int) $id );

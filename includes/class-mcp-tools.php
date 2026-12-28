@@ -125,6 +125,7 @@ class Cowboy_MCP_Tools {
         'wp_i18n_link_translations'  => 'cowboy_mcp_i18n_check_link',
         'wp_i18n_update_strings'     => 'cowboy_mcp_i18n_check_strings',
         'wp_elementor_update_page'   => 'cowboy_mcp_elementor_check_page',
+        'wp_elementor_update_global_styles' => 'cowboy_mcp_elementor_check_styles',
         'wp_oxygen_update_layout'        => 'cowboy_mcp_oxygen_check_layout',
         'wp_oxygen_update_global_styles' => 'cowboy_mcp_oxygen_check_styles',
     ];
@@ -876,6 +877,7 @@ class Cowboy_MCP_Tools {
             'wp_i18n_set_language', 'wp_i18n_link_translations' => cowboy_mcp_i18n_links_plan( $name, $filtered_args ),
             'wp_i18n_update_strings'     => cowboy_mcp_i18n_strings_plan( $filtered_args ),
             'wp_elementor_update_page'   => cowboy_mcp_elementor_page_plan( $filtered_args ),
+            'wp_elementor_update_global_styles' => cowboy_mcp_elementor_styles_plan( $filtered_args ),
             'wp_undo_change'             => isset( $filtered_args['change_id'] ) && empty( $filtered_args['change_ids'] ) && empty( $filtered_args['batch_id'] )
                 ? Cowboy_MCP_Rollback::undo_plan( (int) $filtered_args['change_id'], ! empty( $filtered_args['force'] ), Cowboy_MCP_Auth::$current_key_context['key_id'] ?? 'mcp' )
                 : null,
@@ -909,6 +911,12 @@ class Cowboy_MCP_Tools {
             $preview['description'] = isset( $preview['plan']['removed'] )
                 ? "Would replace the whole Elementor layout of post #{$filtered_args['post_id']}: {$preview['plan']['updated']} element(s), {$preview['plan']['added']} of them new. {$preview['plan']['removed']} element(s) the page has now would be removed."
                 : "Would change {$preview['plan']['updated']} element(s) of the Elementor layout of post #{$filtered_args['post_id']}.";
+        }
+        if ( $name === 'wp_elementor_update_global_styles' ) {
+            $preview['plan']        = $plan['report'];
+            $preview['description'] = isset( $preview['plan']['changes'] )
+                ? 'Would change ' . count( array_merge( ...array_values( $preview['plan']['changes'] ) ) ) . ' global color(s) or font(s) as in plan: before and after. All others stay as they are.'
+                : 'Would change nothing: the site already has these values.';
         }
         // One change: which one it is. The plan above has already refused what the undo would refuse.
         if ( $name === 'wp_undo_change' && $plan ) {

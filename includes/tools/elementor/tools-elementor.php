@@ -10,6 +10,7 @@ if ( ! Cowboy_MCP_Tools::domain_available( __FILE__ ) ) {
 }
 
 require_once __DIR__ . '/page.php';
+require_once __DIR__ . '/styles.php';
 
 /* ================================================================
  *  Helpers
@@ -263,7 +264,7 @@ return [
             'openWorldHint'   => false,
         ] ),
 
-        Cowboy_MCP_Tools::tool( 'wp_elementor_get_global_styles', '[Elementor] Get global colors and typography from the active Elementor kit.', [], [
+        Cowboy_MCP_Tools::tool( 'wp_elementor_get_global_styles', '[Elementor] Get the global colors and fonts of the active Elementor kit: the built-in ones (Primary, Secondary, Text, Accent; their _ids are in built_in) and those the site added.', [], [
             'title'           => 'Get Global Styles',
             'readOnlyHint'    => true,
             'destructiveHint' => false,
@@ -271,9 +272,9 @@ return [
             'openWorldHint'   => false,
         ] ),
 
-        Cowboy_MCP_Tools::tool( 'wp_elementor_update_global_styles', '[Elementor] Update global colors and/or typography in the active Elementor kit. Triggers CSS cache regeneration.', [
-            'colors'     => [ 'type' => 'array', 'description' => 'Array of color objects with _id, title, color keys', 'items' => [ 'type' => 'object' ] ],
-            'typography' => [ 'type' => 'array', 'description' => 'Array of typography objects with _id, title, and typography settings', 'items' => [ 'type' => 'object' ] ],
+        Cowboy_MCP_Tools::tool( 'wp_elementor_update_global_styles', '[Elementor] Change or add global colors and fonts in the active Elementor kit. Send only the entries to change, by _id; all others stay as they are. An _id the site does not have adds a new entry. Read wp_elementor_get_global_styles first for the _ids. Styles are renewed. Undoable.', [
+            'colors'     => [ 'type' => 'array', 'description' => 'Entries to change or add: { _id, color, title }. For an existing one, only the keys to change. Built-in _ids: primary, secondary, text, accent.', 'items' => [ 'type' => 'object' ] ],
+            'typography' => [ 'type' => 'array', 'description' => 'Entries to change or add: { _id, title, typography_font_family, typography_font_weight, typography_font_size, typography_line_height, ... }. For an existing one, only the keys to change; null removes a setting. Sizes are objects such as { "unit": "px", "size": 18 }, per screen size with a suffix (typography_font_size_mobile).', 'items' => [ 'type' => 'object' ] ],
         ], [
             'title'           => 'Update Global Styles',
             'readOnlyHint'    => false,
@@ -431,90 +432,13 @@ return [
 
         /* ---------- Get Global Styles ---------- */
 
-        'wp_elementor_get_global_styles' => function ( array $a ): array|WP_Error {
-            if ( ! class_exists( '\Elementor\Plugin' ) || ! isset( \Elementor\Plugin::$instance->kits_manager ) ) {
-                return new WP_Error( 'elementor_error', 'Elementor kits manager not available.' );
-            }
-
-            $kit_id = \Elementor\Plugin::$instance->kits_manager->get_active_id();
-            if ( ! $kit_id ) {
-                return new WP_Error( 'elementor_error', 'No active Elementor kit found.' );
-            }
-
-            $settings = get_post_meta( $kit_id, '_elementor_page_settings', true );
-            if ( ! is_array( $settings ) ) {
-                $settings = [];
-            }
-
-            return [
-                'kit_id'     => $kit_id,
-                'colors'     => $settings['custom_colors'] ?? $settings['system_colors'] ?? [],
-                'typography' => $settings['custom_typography'] ?? $settings['system_typography'] ?? [],
-            ];
-        },
+        'wp_elementor_get_global_styles' => static fn( array $a ): array|WP_Error => cowboy_mcp_elementor_styles_read(),
 
         /* ---------- Update Global Styles ---------- */
 
         'wp_elementor_update_global_styles' => function ( array $a ): array|WP_Error {
-            if ( ! class_exists( '\Elementor\Plugin' ) || ! isset( \Elementor\Plugin::$instance->kits_manager ) ) {
-                return new WP_Error( 'elementor_error', 'Elementor kits manager not available.' );
-            }
-
-            $kit_id = \Elementor\Plugin::$instance->kits_manager->get_active_id();
-            if ( ! $kit_id ) {
-                return new WP_Error( 'elementor_error', 'No active Elementor kit found.' );
-            }
-
-            $settings = get_post_meta( $kit_id, '_elementor_page_settings', true );
-            if ( ! is_array( $settings ) ) {
-                $settings = [];
-            }
-
-            // Kit colours and typography are printed into the site-wide CSS file and
-            // inline <style>: markup is never valid there and no flag lifts that.
-            foreach ( [ 'colors', 'typography' ] as $group ) {
-                if ( isset( $a[ $group ] ) && is_array( $a[ $group ] ) ) {
-                    $bad = false;
-                    array_walk_recursive( $a[ $group ], static function ( $v, $k ) use ( &$bad ): void {
-                        // Labels (`title`) are not printed into CSS; every other value is.
-                        if ( is_string( $v ) && ( preg_match( '#</?[a-z!/]#i', $v ) || ( ! in_array( (string) $k, [ 'title', '_id' ], true ) && preg_match( '/[{};]/', $v ) ) ) ) {
-                            $bad = true;
-                        }
-                    } );
-                    if ( $bad ) {
-                        return new WP_Error( 'unfiltered_html_blocked', "Markup and CSS punctuation ({ } ; <) are not allowed in global {$group} values." );
-                    }
-                }
-            }
-
-            $updated = [];
-
-            if ( isset( $a['colors'] ) && is_array( $a['colors'] ) ) {
-                $settings['custom_colors'] = $a['colors'];
-                $updated[] = 'colors';
-            }
-
-            if ( isset( $a['typography'] ) && is_array( $a['typography'] ) ) {
-                $settings['custom_typography'] = $a['typography'];
-                $updated[] = 'typography';
-            }
-
-            if ( empty( $updated ) ) {
-                return new WP_Error( 'no_changes', 'Supply at least one of: colors, typography.' );
-            }
-
-            update_post_meta( $kit_id, '_elementor_page_settings', $settings );
-
-            // Clear CSS cache.
-            if ( isset( \Elementor\Plugin::$instance->files_manager ) ) {
-                \Elementor\Plugin::$instance->files_manager->clear_cache();
-            }
-
-            return [
-                'updated' => true,
-                'kit_id'  => $kit_id,
-                'changed' => $updated,
-            ];
+            $plan = cowboy_mcp_elementor_styles_plan( $a );
+            return is_wp_error( $plan ) ? $plan : cowboy_mcp_elementor_styles_save( $plan );
         },
 
         /* ---------- List Widgets ---------- */

@@ -350,6 +350,7 @@ Still stuck? Paste the Doctor report into a new topic in the [support forum](htt
 * Improved: automatic checkpoints no longer push out the ones you made yourself.
 * Fix: refunding a WooCommerce order without an amount now refunds all that is left of it, not 0. An unknown order status, product or coupon is refused.
 * Fix: WooCommerce orders your agent creates as processing, on hold or completed now take their stock.
+* Fix: changing one Elementor global color or font no longer removes the others or alters the site's custom CSS, and Primary, Secondary, Text and Accent now change in Elementor's own settings.
 * Fix: events can be created and edited with a time zone offset written like UTC+5.5.
 * Fix: restoring a database checkpoint no longer fails on WooCommerce sites with a long database table prefix, or when a plugin's tables use foreign keys.
 * Fix: various fixes to tools and the console.
