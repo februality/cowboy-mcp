@@ -103,8 +103,10 @@ function cowboy_mcp_redirects_protected_reason( string $hit ): string {
 /**
  * True for a plain source on the home path's /index.php that matches any query (query ignore or pass):
  * it also catches /index.php?rest_route=…, the REST API's address under plain permalinks.
+ *
+ * @param Red_Source_Flags|\Redirection\Url\SourceFlags $flags Redirection 5.11 returns the namespaced class from Red_Item::$source_flags.
  */
-function cowboy_mcp_redirects_index_any_query( string $url, Red_Source_Flags $flags ): bool {
+function cowboy_mcp_redirects_index_any_query( string $url, Red_Source_Flags|\Redirection\Url\SourceFlags $flags ): bool {
     if ( $flags->is_query_exact() || $flags->is_query_exact_order() ) {
         return false;
     }
@@ -304,9 +306,10 @@ function cowboy_mcp_redirects_literal_start( string $branch ): string {
  * start of every alternative: a pattern whose fixed start is already a protected path (such as
  * ^/wp-login\.php\?login=) can only match URLs there, whatever shape of query it needs.
  *
+ * @param Red_Source_Flags|\Redirection\Url\SourceFlags $flags Redirection 5.11 returns the namespaced class from Red_Item::$source_flags.
  * @return array{0: string, 1: string}|null
  */
-function cowboy_mcp_redirects_regex_protected_hit( string $url, Red_Source_Flags $flags ): ?array {
+function cowboy_mcp_redirects_regex_protected_hit( string $url, Red_Source_Flags|\Redirection\Url\SourceFlags $flags ): ?array {
     $source = new Red_Url( $url );
     $home   = cowboy_mcp_redirects_home_path();
     foreach ( cowboy_mcp_redirects_probe_paths() as $probe ) {
